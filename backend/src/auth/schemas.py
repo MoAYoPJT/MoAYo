@@ -1,0 +1,51 @@
+"""
+Pydantic 스키마
+"""
+from pydantic import BaseModel, ConfigDict
+from datetime import datetime
+from typing import Optional
+
+class UserBase(BaseModel):
+    """
+    사용자 기본 스키마
+    """
+    username: str
+    email: str
+
+class UserCreate(UserBase):
+    """
+    사용자 생성 스키마
+    """
+    password: str
+
+class User(UserBase):
+    """
+    사용자 정보 스키마
+    """
+    id: int
+    is_email_verified: bool
+    role: str
+    created_at: datetime
+    updated_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+class Token(BaseModel):
+    """
+    토큰 스키마
+    """
+    access_token: str
+    token_type: str
+
+class TokenData(BaseModel):
+    """
+    토큰 데이터 스키마
+    """
+    username: Optional[str] = None
+
+class UserLogin(BaseModel):
+    """
+    사용자 로그인 스키마
+    """
+    username: str
+    password: str
