@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # 데이터베이스 연결 URL
-DATABASE_URL = f"postgresql+asyncpg://{os.getenv('DB_USER')}:{os.getenv('DB_PASSWORD')}@{os.getenv('DB_HOST')}:{os.getenv('DB_PORT')}/{os.getenv('DB_NAME')}"
+DATABASE_URL = f"postgresql+asyncpg://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}@{os.getenv('POSTGRES_HOST')}:{os.getenv('POSTGRES_PORT')}/{os.getenv('POSTGRES_NAME')}"
 
 # 비동기 데이터베이스 엔진 생성
 engine = create_async_engine(DATABASE_URL, echo=True)
