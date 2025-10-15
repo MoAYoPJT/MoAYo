@@ -2,6 +2,7 @@
 메인 애플리케이션 파일
 """
 from fastapi import FastAPI, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 import os
