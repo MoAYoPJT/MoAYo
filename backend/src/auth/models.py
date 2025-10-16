@@ -20,6 +20,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     username: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
     is_email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    bio: Mapped[Optional[str]] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20), nullable=False, default='user')
     location: Mapped[Optional[str]] = mapped_column(String(64))
     email_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False)

@@ -1,6 +1,7 @@
 """
 인증 관련 라우터
 """
+import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -12,13 +13,23 @@ from .service import create_access_token, create_user
 from fastapi import status
 from ..auth.dependencies import get_current_user
 
+# 로거 설정
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 @router.post("/register", response_model=User, status_code=status.HTTP_201_CREATED)
 async def register(user: UserCreate, db: AsyncSession = Depends(get_db)):
     """
-    새로운 사용자를 등록합니다.
+    역할: 새로운 사용자를 시스템에 등록합니다.
+    사용처: 사용자가 회원가입을 요청할 때 호출됩니다.
+    입력:
+        - user (UserCreate): 이메일, 비밀번호, 사용자 이름 등 회원가입에 필요한 정보.
+        - db (AsyncSession): 데이터베이스 세션 의존성.
+    출력:
+        - User: 생성된 사용자 정보 (비밀번호 제외).
     """
+    logger.info("사용자 등록 요청: %s", user.email)
     db_user = await create_user(db=db, user=user)
     return db_user
 
