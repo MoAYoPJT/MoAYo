@@ -1,7 +1,7 @@
 """
 Pydantic 스키마
 """
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr
 from datetime import datetime
 from typing import Optional
 
@@ -10,13 +10,17 @@ class UserBase(BaseModel):
     사용자 기본 스키마
     """
     username: str
-    email: str
+    email: EmailStr
 
 class UserCreate(UserBase):
     """
     사용자 생성 스키마
     """
     password: str
+    confirmPassword: str
+    emailAlarm: bool # This should probably be email_opt_in to match the model
+    bio: Optional[str] = None
+    region: str
 
 class User(UserBase):
     """
@@ -24,9 +28,11 @@ class User(UserBase):
     """
     id: int
     is_email_verified: bool
+    email_opt_in: bool
     role: str
     created_at: datetime
     updated_at: datetime | None = None
+    location: str
 
     model_config = ConfigDict(from_attributes=True)
 

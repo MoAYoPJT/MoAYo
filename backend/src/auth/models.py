@@ -3,7 +3,7 @@
 """
 from typing import Optional
 from sqlalchemy import Integer, String, DateTime, func, Boolean
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import Mapped, mapped_column
 
 Base = declarative_base()
