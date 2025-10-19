@@ -4,12 +4,14 @@
 import logging
 from datetime import datetime, timedelta, timezone
 import jwt
+import secrets
+from uuid import uuid4
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
-from .config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
-from .models import User as DBUser
+from .config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
+from .models import User as DBUser, RefreshToken
 from .schemas import UserCreate
 from .utils import get_password_hash
 from .exceptions import DuplicateUsernameException, DuplicateEmailException, PasswordNotMatchException
@@ -34,19 +36,88 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
+def create_refresh_token():
+    """
+    리프레시 토큰을 생성합니다.
+
+    :return: 생성된 리프레시 토큰
+    """
+    return str(uuid4())
+
+async def save_refresh_token(db: AsyncSession, user_id: int, refresh_token: str) -> None:
+    """
+    리프레시 토큰을 데이터베이스에 저장합니다.
+
+    :param db: 데이터베이스 세션
+    :param user_id: 사용자 ID
+    :param refresh_token: 리프레시 토큰
+    """
+    token_hash = get_password_hash(refresh_token)  # 해싱하여 저장
+    expires_at = datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+
+    # 동일 사용자의 기존 토큰들을 무효화
+    await db.execute(
+        RefreshToken.__table__.update().where(RefreshToken.user_id == user_id).values(is_revoked=True)
+    )
+
+    # 새로운 토큰 저장
+    db_token = RefreshToken(
+        token_hash=token_hash,
+        user_id=user_id,
+        expires_at=expires_at
+    )
+    db.add(db_token)
+    await db.commit()
+    await db.refresh(db_token)
+
+async def validate_refresh_token(db: AsyncSession, refresh_token: str) -> Optional[DBUser]:
+    """
+    리프레시 토큰의 유효성을 검사합니다.
+
+    :param db: 데이터베이스 세션
+    :param refresh_token: 리프레시 토큰
+    :return: 유효하면 사용자 객체, 그렇지 않으면 None
+    """
+    token_hash = get_password_hash(refresh_token)
+
+    result = await db.execute(
+        select(RefreshToken).where(
+            RefreshToken.token_hash == token_hash,
+            RefreshToken.is_revoked == False,
+            RefreshToken.expires_at > datetime.now(timezone.utc)
+        )
+    )
+    db_token = result.scalars().first()
+
+    if db_token:
+        return db_token.user
+    return None
+
+async def revoke_refresh_token(db: AsyncSession, user_id: int) -> None:
+    """
+    사용자의 모든 리프레시 토큰을 무효화합니다.
+
+    :param db: 데이터베이스 세션
+    :param user_id: 사용자 ID
+    """
+    await db.execute(
+        RefreshToken.__table__.update().where(RefreshToken.user_id == user_id).values(is_revoked=True)
+    )
+    await db.commit()
+
 async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
     """
     역할: 사용자 생성 요청을 처리하고 데이터베이스에 저장합니다.
     사용처: '/register' 엔드포인트에서 호출되어 실제 사용자 생성 로직을 수행합니다.
     입력:
-        - db (AsyncSession): 데이터베이스 세션.
-        - user (UserCreate): 생성할 사용자의 정보.
+    - db (AsyncSession): 데이터베이스 세션.
+    - user (UserCreate): 생성할 사용자의 정보.
     출력:
-        - DBUser: 데이터베이스에 저장된 새로운 사용자 객체.
+    - DBUser: 데이터베이스에 저장된 새로운 사용자 객체.
     예외:
-        - PasswordNotMatchException: 비밀번호와 확인용 비밀번호가 일치하지 않을 때 발생합니다.
-        - DuplicateUsernameException: 사용자 이름이 이미 존재할 때 발생합니다.
-        - DuplicateEmailException: 이메일이 이미 존재할 때 발생합니다.
+    - PasswordNotMatchException: 비밀번호와 확인용 비밀번호가 일치하지 않을 때 발생합니다.
+    - DuplicateUsernameException: 사용자 이름이 이미 존재할 때 발생합니다.
+    - DuplicateEmailException: 이메일이 이미 존재할 때 발생합니다.
     """
     logger.info("사용자 생성 시작: username=%s, email=%s", user.username, user.email)
     # 1. 비밀번호 일치 여부 확인
