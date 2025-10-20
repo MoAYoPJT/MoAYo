@@ -5,6 +5,8 @@ import logging
 from datetime import datetime, timedelta, timezone
 import jwt
 import secrets
+from sqlalchemy import select
+from .models import TokenBlacklist, RefreshToken
 from uuid import uuid4
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,7 +34,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
         expire = datetime.now(timezone.utc) + expires_delta
     else:
         expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
+    to_encode.update({"exp": expire, "jti": str(uuid4())})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
@@ -173,3 +175,46 @@ async def is_username_taken(db: AsyncSession, username: str) -> bool:
     if user:
         return True
     return False
+
+async def add_token_to_blacklist(db: AsyncSession, token: str) -> None:
+    """
+    액세스 토큰을 블랙리스트에 추가합니다.
+
+    :param db: 데이터베이스 세션
+    :param token: 블랙리스트에 추가할 액세스 토큰
+    """
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"verify_exp": False})
+        jti = payload.get("jti")
+        exp = payload.get("exp")
+        if jti and exp:
+            expires_at = datetime.fromtimestamp(exp, tz=timezone.utc)
+            db_token = TokenBlacklist(jti=jti, expires_at=expires_at)
+            db.add(db_token)
+            await db.commit()
+            logger.info("토큰이 블랙리스트에 추가되었습니다: jti=%s", jti)
+    except jwt.InvalidTokenError as e:
+        logger.warning("블랙리스트 추가 실패 (유효하지 않은 토큰): %s", e)
+
+async def is_token_blacklisted(db: AsyncSession, jti: str) -> bool:
+    """토큰이 블랙리스트에 있는지 확인합니다."""
+    result = await db.execute(select(TokenBlacklist).where(TokenBlacklist.jti == jti))
+    return result.scalars().first() is not None
+
+async def cleanup_expired_blacklist_tokens(db: AsyncSession) -> int:
+    """
+    만료된 블랙리스트 토큰을 데이터베이스에서 삭제합니다.
+
+    :param db: 데이터베이스 세션
+    :return: 삭제된 토큰의 수
+    """
+    from sqlalchemy import delete
+
+    now = datetime.now(timezone.utc)
+    stmt = delete(TokenBlacklist).where(TokenBlacklist.expires_at < now)
+    result = await db.execute(stmt)
+    await db.commit()
+    deleted_count = result.rowcount
+    if deleted_count > 0:
+        logger.info("%d개의 만료된 블랙리스트 토큰이 삭제되었습니다.", deleted_count)
+    return deleted_count

@@ -48,12 +48,3 @@ async def check_username(username: str, db: AsyncSession = Depends(get_db)):
     except Exception as e:
         logger.error("사용자 이름 중복 확인 실패: %s", e)
         raise HTTPException(status_code=500, detail="서버 오류")
-
-
-
-@router.get("/logout")
-async def logout(current_user: DBUser = Depends(get_current_user)):
-    """
-    사용자 로그아웃을 처리합니다.
-    """
-    return {"status_code": status.HTTP_200_OK}

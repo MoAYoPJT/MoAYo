@@ -1,19 +1,26 @@
 """
 메인 애플리케이션 파일
 """
+import asyncio
+import logging
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 import os
 from dotenv import load_dotenv
-from .database import get_db, engine
+
+from .auth.service import cleanup_expired_blacklist_tokens
+from .database import get_db, engine, async_session
 from .auth.models import Base
 from .auth.router import router as auth
 from .users.router import router as users
 
 # .env 파일에서 환경 변수 로드
 load_dotenv()
+
+# 로거 설정
+logger = logging.getLogger(__name__)
 
 # FastAPI 앱 생성
 app = FastAPI(
@@ -36,6 +43,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+async def periodic_cleanup_task():
+    """
+    주기적으로 만료된 블랙리스트 토큰을 정리하는 백그라운드 작업.
+    """
+    while True:
+        try:
+            async with async_session() as session:
+                logger.info("만료된 블랙리스트 토큰 정리 작업 시작...")
+                await cleanup_expired_blacklist_tokens(session)
+                logger.info("만료된 블랙리스트 토큰 정리 작업 완료.")
+        except Exception as e:
+            logger.error(f"백그라운드 정리 작업 중 오류 발생: {e}", exc_info=True)
+        # 24시간 대기 (86400초)
+        await asyncio.sleep(86400)
+
 @app.on_event("startup")
 async def startup():
     """
@@ -45,7 +67,10 @@ async def startup():
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
     except Exception as e:
-        print(f"데이터베이스 연결 실패: {e}")
+        logger.error(f"데이터베이스 연결 또는 테이블 생성 실패: {e}", exc_info=True)
+
+    # 백그라운드에서 주기적인 정리 작업 시작
+    asyncio.create_task(periodic_cleanup_task())
 
 # 라우터 포함
 app.include_router(auth, prefix="/api/auth", tags=["auth"])
