@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
 from ..auth.schemas import User, UserLogin, Token
 from ..auth.models import User as DBUser
-from ..auth.service import create_access_token, create_refresh_token, save_refresh_token, validate_refresh_token, revoke_refresh_token
+from ..auth.service import create_access_token, create_refresh_token, save_refresh_token, validate_refresh_token, revoke_refresh_token, add_token_to_blacklist
 from ..auth.utils import verify_password
 from .exceptions import InvalidCredentialsException, EmailNotVerifiedException
 from .schemas import LoginResponse, RefreshTokenRequest
@@ -91,4 +91,21 @@ async def refresh_access_token(refresh_token_str: str, db: AsyncSession) -> Toke
         return Token(access_token=new_access_token, refresh_token=new_refresh_token)
     except Exception as e:
         logger.exception("Unexpected error during token refresh: %s", str(e))
+        raise
+
+async def logout_user(db: AsyncSession, user_id: int, token: str):
+    """
+    사용자 로그아웃을 처리합니다.
+    리프레시 토큰을 무효화하고 액세스 토큰을 블랙리스트에 추가합니다.
+    """
+    logger.info("로그아웃 요청: user_id=%d", user_id)
+    try:
+        # 1. 모든 리프레시 토큰 무효화
+        await revoke_refresh_token(db, user_id)
+        # 2. 현재 액세스 토큰을 블랙리스트에 추가
+        await add_token_to_blacklist(db, token)
+        logger.info("로그아웃 성공: user_id=%d", user_id)
+    except Exception as e:
+        logger.exception("로그아웃 처리 중 예외 발생: user_id=%d, error=%s", user_id, str(e))
+        # 여기서 직접 HTTPException을 발생시키기보다, router에서 처리하도록 예외를 다시 발생시킬 수 있습니다.
         raise

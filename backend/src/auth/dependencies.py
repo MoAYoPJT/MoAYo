@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from ..database import get_db
 from .models import User as DBUser
+from .service import is_token_blacklisted
 from .config import SECRET_KEY, ALGORITHM
 
 # OAuth2 비밀번호 베어러 스키마
@@ -32,7 +33,11 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username: str = payload.get("sub")
-        if username is None:
+        jti: str = payload.get("jti")
+        if username is None or jti is None:
+            raise credentials_exception
+
+        if await is_token_blacklisted(db, jti):
             raise credentials_exception
     except InvalidTokenError:
         raise credentials_exception

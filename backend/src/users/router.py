@@ -2,12 +2,13 @@
 사용자 관련 라우터
 """
 import logging
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..database import get_db
 from ..auth.schemas import User, UserLogin, Token
-from ..auth.dependencies import get_current_active_user
-from .service import authenticate_user, get_current_user_info, refresh_access_token
+from ..auth.dependencies import get_current_user, oauth2_scheme
+from ..auth.service import revoke_refresh_token, add_token_to_blacklist
+from .service import authenticate_user, get_current_user_info, refresh_access_token, logout_user
 from .schemas import LoginResponse, RefreshTokenRequest
 
 # 로거 설정
@@ -38,7 +39,7 @@ async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends
         raise
 
 @router.get("/me", response_model=User)
-async def read_users_me(current_user: User = Depends(get_current_active_user)):
+async def read_users_me(current_user: User = Depends(get_current_user)):
     """
     현재 로그인된 사용자의 정보를 반환합니다.
     """
@@ -47,3 +48,15 @@ async def read_users_me(current_user: User = Depends(get_current_active_user)):
     except Exception as e:
         logger.exception("Unexpected error during user info retrieval for user %s: %s", current_user.username, str(e))
         raise
+
+@router.get("/logout")
+async def logout(
+    current_user: User = Depends(get_current_user), # User 스키마 사용
+    token: str = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    사용자 로그아웃을 처리하고 토큰을 무효화합니다.
+    """
+    await logout_user(db, current_user.id, token)
+    return {"message": "로그아웃 되었습니다."}
