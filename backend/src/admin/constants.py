@@ -1,0 +1,29 @@
+from enum import Enum
+
+class SiteStatus(str, Enum):
+    """사이트 상태 열거형"""
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    MAINTENANCE = "maintenance"
+
+class SiteRegionCode(str, Enum):
+    """지역 코드 열거형 (주요 도시 예시)"""
+    SEOUL = "11000"
+    BUSAN = "26000"
+    DAEGU = "27000"
+    INCHEON = "28000"
+    GWANGJU = "29000"
+    DAEJEON = "30000"
+    ULSAN = "31000"
+    GYEONGGI = "41000"
+
+# 기본값 상수
+DEFAULT_PAGE_SIZE = 10
+MAX_PAGE_SIZE = 100
+DEFAULT_SITE_STATUS = SiteStatus.ACTIVE
+
+# 검증 상수
+MAX_SITE_NAME_LENGTH = 200
+MAX_SITE_DESCRIPTION_LENGTH = 1000
+MAX_URL_TAG_LENGTH = 100
+MAX_URL_TAGS_COUNT = 50
