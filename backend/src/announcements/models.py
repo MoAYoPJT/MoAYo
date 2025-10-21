@@ -3,7 +3,6 @@ from datetime import datetime
 from sqlalchemy import BigInteger, Text, String, DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-# 프로젝트 공용 Base 재사용
 from src.auth.models import Base
 
 class SourceSite(Base):
