@@ -44,10 +44,10 @@ def create_mock_session(user_to_return: Optional[DBUser]):
     Helper to create a mock AsyncSession that returns a specific user.
     특정 사용자를 반환하는 모의(mock) AsyncSession을 생성하는 헬퍼 함수
     데이터베이스 세션을 모방하여 테스트 환경에서 사용
-    
+
     Args:
         user_to_return: 모의 세션이 반환할 사용자 객체 (없을 수도 있음)
-    
+
     Returns:
         MagicMock: 모의된 AsyncSession 객체
     """
@@ -66,14 +66,14 @@ def override_db_dependency(request):
     Fixture to override the get_db dependency for a test.
     테스트에 대한 get_db 종속성을 재정의하는 fixture
     request.param을 사용하여 모의 DB가 어떤 사용자(또는 없음)를 반환할지 결정
-    
+
     Args:
         request: pytest request 객체로부터 param을 가져옴
     """
-    
+
     # 테스트 함수의 마커에서 반환할 사용자 가져오기
     user_to_return = request.param if hasattr(request, 'param') else TEST_USER
-    
+
     mock_session = create_mock_session(user_to_return)
 
     async def override_get_db():
@@ -99,7 +99,7 @@ def test_successful_login(client, override_db_dependency):
         "/auth/login",
         json={"username": TEST_USERNAME, "password": TEST_PASSWORD}
     )
-    
+
     assert response.status_code == 200
     data = response.json()
     assert "access_token" in data
@@ -117,7 +117,7 @@ def test_login_incorrect_password(client, override_db_dependency):
         "/auth/login",
         json={"username": TEST_USERNAME, "password": "wrongpassword"}
     )
-    
+
     assert response.status_code == 401
     assert response.json()["detail"] == "사용자 이름 또는 비밀번호가 잘못되었습니다."
 
@@ -133,6 +133,6 @@ def test_login_non_existent_user(client, override_db_dependency):
         "/auth/login",
         json={"username": "nonexistent", "password": "anypassword"}
     )
-    
+
     assert response.status_code == 401
     assert response.json()["detail"] == "사용자 이름 또는 비밀번호가 잘못되었습니다."
