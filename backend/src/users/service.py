@@ -107,5 +107,4 @@ async def logout_user(db: AsyncSession, user_id: int, token: str):
         logger.info("로그아웃 성공: user_id=%d", user_id)
     except Exception as e:
         logger.exception("로그아웃 처리 중 예외 발생: user_id=%d, error=%s", user_id, str(e))
-        # 여기서 직접 HTTPException을 발생시키기보다, router에서 처리하도록 예외를 다시 발생시킬 수 있습니다.
         raise
