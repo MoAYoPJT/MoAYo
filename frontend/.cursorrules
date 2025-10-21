@@ -202,3 +202,38 @@ toaster.create({
 - Prefer modern React patterns (hooks, functional components)
 - Always use VStack/HStack, not Stack
 - Use compound components for complex components
+
+## MR (Merge Request) 규칙
+
+### MR 제목 규칙
+- 커밋 메시지와 동일한 형식을 따른다: `[JIRA-KEY] <type>: <명령형 요약>`
+- 예: `[S13P31S301-83] feat: 프론트엔드 프로젝트 초기 설정 및 Chakra UI v3 구성`
+
+### MR 설명 템플릿
+```markdown
+## 📋 작업 내용
+- 주요 작업 내용을 간단히 나열
+- 기술적 변경사항 요약
+
+## ✨ 주요 변경사항
+### 카테고리별 변경사항
+- 구체적인 변경 내용 나열
+- 새로 추가된 기능이나 컴포넌트
+
+### 개발 환경
+- 개발 도구 설정
+- 테스트 환경 구성
+- 기타 개발 관련 설정
+
+## 📝 관련 이슈
+- JIRA 이슈 키와 간단한 설명
+- 여러 이슈가 있는 경우 모두 나열
+
+```
+
+### MR 작성 가이드라인
+- 이모지를 사용하여 가독성 향상
+- 변경사항을 카테고리별로 명확히 구분
+- 관련 이슈는 반드시 링크와 함께 명시
+- 체크리스트를 통해 완료 상태 확인
+- 코드 리뷰어가 이해하기 쉽도록 상세한 설명 제공
