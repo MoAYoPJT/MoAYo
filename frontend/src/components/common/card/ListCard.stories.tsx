@@ -6,15 +6,15 @@ const meta: Meta<typeof ListCard> = {
   component: ListCard,
   tags: ["autodocs"],
   args: {
-    date: "2025.10.15",
+    label: "2025.10.15",
     title: "AI로 10초 만에 백내장 진단...",
     content:
       "축제 상세 텍스트 축제 상세 텍스트 축제 상세 텍스트 축제 상세 텍스트 축제 상세 텍스트 축제 상세 텍스트축제 상세 텍스트 축제 상세 텍스트 축제 상세 텍스트축제 상세 텍스트 축제 상세 텍스트 축제 상세 텍스트",
   },
   argTypes: {
-    date: {
+    label: {
       control: { type: "text" },
-      description: "카드 상단에 표시될 날짜",
+      description: "카드 상단에 표시될 라벨 (날짜, 카테고리 등)",
     },
     title: {
       control: { type: "text" },
@@ -36,9 +36,9 @@ type Story = StoryObj<typeof ListCard>;
 
 export const Default: Story = {};
 
-export const WithoutDate: Story = {
+export const WithoutLabel: Story = {
   args: {
-    date: undefined,
+    label: undefined,
     title: "기술 혁신의 새로운 시대",
     content:
       "인공지능 기술이 우리의 일상생활을 어떻게 변화시키고 있는지 살펴보겠습니다.",
@@ -68,22 +68,22 @@ export const DifferentTopics: Story = {
       <ListCard
         title="기술 뉴스"
         content="최신 AI 기술 소식입니다."
-        date="2025.10.15"
+        label="2025.10.15"
       />
       <ListCard
         title="의료 뉴스"
         content="의료 분야의 새로운 발전입니다."
-        date="2025.10.14"
+        label="2025.10.14"
       />
       <ListCard
         title="환경 뉴스"
         content="지속가능한 기술 개발 소식입니다."
-        date="2025.10.13"
+        label="2025.10.13"
       />
       <ListCard
         title="경제 뉴스"
         content="경제 동향과 시장 분석입니다."
-        date="2025.10.12"
+        label="2025.10.12"
       />
     </div>
   ),
@@ -139,7 +139,7 @@ export const DarkMode: Story = {
       <ListCard
         title="다크 모드 카드"
         content="다크 모드에서 사용할 수 있는 카드입니다."
-        date="2025.10.15"
+        label="2025.10.15"
       />
     </div>
   ),

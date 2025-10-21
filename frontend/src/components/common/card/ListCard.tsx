@@ -2,8 +2,8 @@ import { forwardRef } from "react";
 import { Card, Text, Link } from "@chakra-ui/react";
 
 export interface ListCardProps {
-  /** 날짜 (예: 2025.10.15) */
-  date?: string;
+  /** 상단 라벨 (예: 날짜, 카테고리 등) */
+  label?: string;
   /** 메인 제목 */
   title: string;
   /** 본문 내용 */
@@ -16,7 +16,7 @@ export interface ListCardProps {
 }
 
 const ListCard = forwardRef<HTMLDivElement, ListCardProps>(
-  ({ date, title, content, onClick, className, style }, ref) => {
+  ({ label, title, content, onClick, className, style }, ref) => {
     return (
       <Card.Root
         ref={ref}
@@ -41,10 +41,10 @@ const ListCard = forwardRef<HTMLDivElement, ListCardProps>(
         style={style}
       >
         <Card.Body gap={4}>
-          {/* 날짜 */}
-          {date && (
+          {/* 라벨 */}
+          {label && (
             <Text fontSize="sm" color="gray.500" fontWeight="medium" mb={3}>
-              {date}
+              {label}
             </Text>
           )}
 
