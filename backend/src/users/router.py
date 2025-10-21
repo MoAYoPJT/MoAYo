@@ -24,7 +24,7 @@ async def login(user: UserLogin, db: AsyncSession = Depends(get_db)):
     try:
         return await authenticate_user(user, db)
     except Exception as e:
-        logger.exception("Unexpected error during login for user %s: %s", user.username, str(e))
+        logger.exception("사용자 %s 로그인 중 예상치 못한 오류 발생: %s", user.username, str(e))
         raise
 
 @router.post("/refresh", response_model=Token)
@@ -35,7 +35,7 @@ async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends
     try:
         return await refresh_access_token(request.refresh_token, db)
     except Exception as e:
-        logger.exception("Unexpected error during token refresh: %s", str(e))
+        logger.exception("토큰 리프레시 중 예상치 못한 오류 발생: %s", str(e))
         raise
 
 @router.get("/me", response_model=User)
@@ -46,7 +46,7 @@ async def read_users_me(current_user: User = Depends(get_current_user)):
     try:
         return get_current_user_info(current_user)
     except Exception as e:
-        logger.exception("Unexpected error during user info retrieval for user %s: %s", current_user.username, str(e))
+        logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
         raise
 
 @router.get("/logout")
