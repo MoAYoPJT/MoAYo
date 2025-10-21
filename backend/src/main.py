@@ -11,6 +11,8 @@ from .database import get_db, engine
 from .auth.models import Base
 from .auth.router import router as auth
 from .users.router import router as users
+from .admin.router import router as admin
+from .admin import models as admin_models
 from .announcements.router import router as announcements
 
 # .env 파일에서 환경 변수 로드
@@ -49,6 +51,7 @@ async def startup():
 # 라우터 포함
 app.include_router(auth, prefix="/auth", tags=["auth"])
 app.include_router(users, prefix="/users", tags=["users"])
+app.include_router(admin, prefix="/admin", tags=["admin"])
 app.include_router(announcements, prefix="/announcements", tags=["announcements"])
 
 @app.get("/")
