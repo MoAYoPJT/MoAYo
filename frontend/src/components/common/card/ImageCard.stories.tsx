@@ -6,7 +6,7 @@ const meta: Meta<typeof ImageCard> = {
   component: ImageCard,
   tags: ["autodocs"],
   args: {
-    date: "2025.10.15",
+    label: "2025.10.15",
     title: "AI로 10초 만에 백내장 진단...",
     content: "축제 상세 텍스트 축제 상세 텍스트 축제 상세 텍스트",
     imageUrl:
@@ -14,9 +14,9 @@ const meta: Meta<typeof ImageCard> = {
     imageAlt: "AI 기술 부스 전시회",
   },
   argTypes: {
-    date: {
+    label: {
       control: { type: "text" },
-      description: "카드 상단에 표시될 날짜",
+      description: "카드 상단에 표시될 라벨 (날짜, 카테고리 등)",
     },
     title: {
       control: { type: "text" },
@@ -46,9 +46,9 @@ type Story = StoryObj<typeof ImageCard>;
 
 export const Default: Story = {};
 
-export const WithoutDate: Story = {
+export const WithoutLabel: Story = {
   args: {
-    date: undefined,
+    label: undefined,
     title: "기술 혁신의 새로운 시대",
     content:
       "인공지능 기술이 우리의 일상생활을 어떻게 변화시키고 있는지 살펴보겠습니다.",

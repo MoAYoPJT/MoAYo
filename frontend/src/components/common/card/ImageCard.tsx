@@ -3,8 +3,8 @@ import { Card, Text, Image } from "@chakra-ui/react";
 import type { ImageProps } from "@chakra-ui/react";
 
 export interface ImageCardProps {
-  /** 날짜 (예: 2025.10.15) */
-  date?: string;
+  /** 상단 라벨 (예: 날짜, 카테고리 등) */
+  label?: string;
   /** 메인 제목 */
   title: string;
   /** 본문 내용 */
@@ -25,7 +25,7 @@ export interface ImageCardProps {
 const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
   (
     {
-      date,
+      label,
       title,
       content,
       imageUrl,
@@ -61,9 +61,9 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
       >
         {/* 텍스트 섹션 */}
         <Card.Body gap={3}>
-          {date && (
+          {label && (
             <Text fontSize="sm" color="gray.500" fontWeight="medium" mb={3}>
-              {date}
+              {label}
             </Text>
           )}
 
