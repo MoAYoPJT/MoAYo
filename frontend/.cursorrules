@@ -1,0 +1,239 @@
+---
+description: AI 친화적 개발을 위한 포괄적인 코딩 규칙
+globs: "*.tsx,*.ts,*.js,*.jsx"
+alwaysApply: false
+---
+
+# AI 친화적 개발을 위한 포괄적인 코딩 규칙
+
+## JIRA 키를 자동으로 넣지 않지만, 반드시 포함하도록 Cursor에 인식시키는 규칙
+
+### 커밋 메시지 규칙
+
+- 모든 커밋 메시지는 다음 형식을 따라야 한다.: `[JIRA-KEY] <type>: <명령형 요약>`
+- type은 영어로 요약은 한글로 내용도 한글로 써야한다.
+- 예: `[S13P11B105-56] feat: 로그인 기능 추가`
+- 자동 추출은 하지 않으며, 사용자가 직접 이슈 키를 입력해야 한다.
+- 패턴: `^(\\[[A-Za-z0-9\\-]+\\])\\s(feat|fix|docs|style|design|test|refactor|build|ci|perf|chore|rename|remove):\\s.+$`
+
+**좋은 예시:**
+
+- `[S13P11B105-56] feat: 로그인 기능 추가`
+- `[S13P11B105-78] fix: 비밀번호 검증 로직 수정`
+
+**나쁜 예시:**
+
+- `feat: 로그인 기능 추가`
+- `fix: login issue`
+
+**권장사항:**
+
+- JIRA 이슈 키를 항상 대괄호([])로 감싸서 메시지 맨 앞에 작성한다.
+- 커밋 요약은 한글로, 명사형 종결로 작성한다.
+- 메시지는 40자 내외를 권장한다.
+- 필요 시 `- 내용` 형태로 세부 내용을 추가할 수 있다.
+
+### 허용된 커밋 타입
+
+- feat: 새로운 기능 추가
+- fix: 버그 수정
+- docs: 문서 수정
+- style: 코드 스타일 변경 (코드 포매팅, 세미콜론 누락 등)
+- design: 사용자 UI 디자인 변경 (CSS 등)
+- test: 테스트 코드, 리팩토링 (Test Code)
+- refactor: 리팩토링 (Production Code)
+- build: 빌드 파일 수정
+- ci: CI 설정 파일 수정
+- perf: 성능 개선
+- chore: 자잘한 수정이나 빌드 업데이트
+- rename: 파일 혹은 폴더명을 수정만 한 경우
+- remove: 파일을 삭제만 한 경우
+
+### PR 제목 규칙
+
+- PR 제목도 동일한 커밋 메시지 규칙을 따른다.
+- 자동 생성 시에도 JIRA 키를 수동으로 포함시켜야 한다.
+
+## AI 개발 규칙
+
+### 코드 이해 및 수정 용이성
+
+- 모든 컴포넌트는 명확한 TypeScript 타입을 가져야 한다
+- 함수와 변수명은 의미가 명확해야 한다 (축약어 사용 금지)
+- 복잡한 로직은 주석으로 설명해야 한다
+- 컴포넌트는 단일 책임 원칙을 따라야 한다
+- 재사용 가능한 컴포넌트는 별도 폴더에 분리한다
+- API 호출은 별도 서비스 함수로 분리한다
+- 에러 처리는 명시적으로 구현한다
+- 모든 사용자 상호작용에 대한 피드백을 제공한다
+
+### 코드 구조 규칙
+
+**파일명 규칙:**
+
+- 컴포넌트 파일명: PascalCase (예: UserProfile.tsx)
+- 훅 파일명: camelCase with 'use' prefix (예: useAuth.ts)
+- 유틸리티 파일명: camelCase (예: formatDate.ts)
+- 상수 파일명: UPPER_SNAKE_CASE (예: API_ENDPOINTS.ts)
+
+**폴더 구조:**
+
+- components/: 재사용 가능한 UI 컴포넌트
+- pages/: 라우트별 페이지 컴포넌트
+- hooks/: 커스텀 훅
+- services/: API 호출 및 비즈니스 로직
+- utils/: 유틸리티 함수
+- types/: TypeScript 타입 정의
+- constants/: 상수 정의
+
+# Chakra UI v3 Rules
+
+This project uses Chakra UI v3. Follow these rules:
+
+## Core Migration Rules
+
+### Package Changes
+
+- Remove @emotion/styled and framer-motion dependencies
+- Icons: Use lucide-react or react-icons instead of @chakra-ui/icons
+- Hooks: Use react-use or usehooks-ts instead of @chakra-ui/hooks
+- Next.js: Use asChild prop instead of @chakra-ui/next-js package
+
+### Import Sources
+
+Always use correct import sources:
+
+**From @chakra-ui/react:**
+Alert, Avatar, Button, Card, Field, Table, Input, NativeSelect, Tabs, Textarea, Separator, useDisclosure, Box, Flex, Stack, HStack, VStack, Text, Heading, Icon
+
+**From components/ui (relative imports):**
+Provider, Toaster, ColorModeProvider, Tooltip, PasswordInput
+
+## Component Rules
+
+### Toast System
+
+```tsx
+// ✅ New v3 way
+import { toaster } from "./components/ui/toaster";
+toaster.create({
+  title: "Title",
+  type: "error", // status → type
+  meta: { closable: true }, // isClosable → meta.closable
+  placement: "top-end", // top-right → top-end
+});
+```
+
+### Dialog (formerly Modal)
+
+```tsx
+// ✅ New v3
+<Dialog.Root open={isOpen} onOpenChange={onOpenChange} placement="center">
+  <Dialog.Backdrop />
+  <Dialog.Content>
+    <Dialog.Header>
+      <Dialog.Title>Title</Dialog.Title>
+    </Dialog.Header>
+    <Dialog.Body>Content</Dialog.Body>
+  </Dialog.Content>
+</Dialog.Root>
+```
+
+### Button Icons
+
+```tsx
+// ✅ New v3
+<Button>
+  <Mail /> Email <ChevronRight />
+</Button>
+```
+
+## Prop Name Rules
+
+### Boolean Props
+
+- `isOpen` → `open`
+- `isDisabled` → `disabled`
+- `isInvalid` → `invalid`
+- `isRequired` → `required`
+- `isActive` → `data-active`
+- `isLoading` → `loading`
+- `isChecked` → `checked`
+- `isIndeterminate` → `indeterminate`
+
+### Style Props
+
+- `colorScheme` → `colorPalette`
+- `spacing` → `gap`
+- `noOfLines` → `lineClamp`
+- `truncated` → `truncate`
+- `thickness` → `borderWidth`
+- `speed` → `animationDuration`
+
+### Component-Specific
+
+- Divider → Separator
+- Modal → Dialog
+- Collapse → Collapsible
+- Tags → Badge
+- useToast → toaster.create()
+
+## Style System Rules
+
+### Nested Styles
+
+```tsx
+// ✅ New v3 (the & is required)
+<Box css={{ "& svg": { color: "red.500" } }} />
+```
+
+### Gradients
+
+```tsx
+// ✅ New v3
+<Box bgGradient="to-r" gradientFrom="red.200" gradientTo="pink.500" />
+```
+
+## Project Rules
+
+- Use Chakra UI v3 components and patterns
+- Follow React 19 best practices
+- Use TypeScript for all components
+- Prefer modern React patterns (hooks, functional components)
+- Always use VStack/HStack, not Stack
+- Use compound components for complex components
+
+## MR (Merge Request) 규칙
+
+### MR 제목 규칙
+- 커밋 메시지와 동일한 형식을 따른다: `[JIRA-KEY] <type>: <명령형 요약>`
+- 예: `[S13P31S301-83] feat: 프론트엔드 프로젝트 초기 설정 및 Chakra UI v3 구성`
+
+### MR 설명 템플릿
+```markdown
+## 📋 작업 내용
+- 주요 작업 내용을 간단히 나열
+- 기술적 변경사항 요약
+
+## ✨ 주요 변경사항
+### 카테고리별 변경사항
+- 구체적인 변경 내용 나열
+- 새로 추가된 기능이나 컴포넌트
+
+### 개발 환경
+- 개발 도구 설정
+- 테스트 환경 구성
+- 기타 개발 관련 설정
+
+## 📝 관련 이슈
+- JIRA 이슈 키와 간단한 설명
+- 여러 이슈가 있는 경우 모두 나열
+
+```
+
+### MR 작성 가이드라인
+- 이모지를 사용하여 가독성 향상
+- 변경사항을 카테고리별로 명확히 구분
+- 관련 이슈는 반드시 링크와 함께 명시
+- 체크리스트를 통해 완료 상태 확인
+- 코드 리뷰어가 이해하기 쉽도록 상세한 설명 제공
