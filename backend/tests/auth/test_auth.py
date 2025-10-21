@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import MagicMock
-from sqlalchemy.extasyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
 # Import the main app and dependencies

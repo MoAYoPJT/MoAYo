@@ -1,10 +1,6 @@
 import os
 from typing import Optional
 
-# 페이지네이션 설정
-SITES_PER_PAGE = int(os.getenv("SITES_PER_PAGE", "10"))
-MAX_SITES_PER_PAGE = int(os.getenv("MAX_SITES_PER_PAGE", "100"))
-
 # 사이트 관리 설정
 DEFAULT_SITE_ACTIVE_STATUS = os.getenv("DEFAULT_SITE_ACTIVE_STATUS", "true").lower() == "true"
 AUTO_GENERATE_SITE_ID = os.getenv("AUTO_GENERATE_SITE_ID", "true").lower() == "true"
