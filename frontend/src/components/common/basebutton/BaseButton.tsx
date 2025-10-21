@@ -18,16 +18,13 @@ const BaseButton = forwardRef<HTMLButtonElement, BaseButtonProps>(
         ref={ref}
         w="full"
         size="lg"
-        borderRadius="full"
-        bg="accent.500"
-        color="black"
+        bg="blue.500"
+        color="white"
         textStyle="body_sm"
-        border="1px solid gray.500"
-        boxShadow="0px 2px 4px rgba(0, 0, 0, 0.2)"
-        rounded="xl"
-        _hover={{ bg: "purple.600" }}
-        _active={{ bg: "purple.700" }}
-        _disabled={{ opacity: 0.6, cursor: "not-allowed" }}
+        rounded="md"
+        _hover={{ bg: "blue.600" }}
+        _active={{ bg: "blue.700" }}
+        _disabled={{ opacity: 0.5, cursor: "not-allowed", bg: "gray.300" }}
         {...rest}
       >
         {children}
