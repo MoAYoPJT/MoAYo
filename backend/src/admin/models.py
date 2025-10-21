@@ -1,6 +1,7 @@
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, JSON
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
+from sqlalchemy.orm import Mapped, relationship
 from src.auth.models import Base
 
 class SourceSite(Base):
@@ -17,5 +18,7 @@ class SourceSite(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, comment="생성 시각")
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False, comment="수정 시각")
     
+    announcements: Mapped[list["Announcement"]] = relationship(back_populates="site")
+
     def __repr__(self):
         return f"<SourceSite(site_id={self.site_id}, name='{self.name}', base_url='{self.base_url}')>"
