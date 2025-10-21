@@ -5,9 +5,9 @@ import logging
 
 from . import service, schemas, exceptions
 from .dependencies import (
-    get_db, 
-    get_site_by_id_dependency, 
-    get_pagination_params, 
+    get_db,
+    get_site_by_id_dependency,
+    get_pagination_params,
     get_site_filter_params,
     get_admin_user
 )
@@ -16,7 +16,7 @@ from ..auth.models import User
 # 로거 설정
 logger = logging.getLogger(__name__)
 
-router = APIRouter(tags=["admin-sites"])
+router = APIRouter()
 
 @router.post("/site", response_model=schemas.SiteResponse, status_code=status.HTTP_201_CREATED)
 async def create_site(
@@ -26,14 +26,14 @@ async def create_site(
 ):
     """
     크롤링 사이트 생성
-    
+
     Args:
         site_data: 사이트 생성 요청 데이터
         db: 데이터베이스 세션
-    
+
     Returns:
         schemas.SiteResponse: 생성된 사이트 정보
-    
+
     Raises:
         DuplicateSiteUrlException: 중복 URL 시
         SiteValidationException: 데이터 검증 실패 시
@@ -52,32 +52,32 @@ async def get_sites(
 ):
     """
     크롤링 사이트 목록 조회
-    
+
     Args:
         pagination: 페이지네이션 파라미터
         filters: 필터 파라미터
         db: 데이터베이스 세션
-    
+
     Returns:
         schemas.SiteListResponse: 사이트 목록과 페이징 정보
     """
     logger.info(f"사이트 목록 조회 API 호출: admin_user={admin_user.username}, skip={pagination['skip']}, limit={pagination['limit']}, is_active={filters['is_active']}")
-    
+
     skip = pagination["skip"]
     limit = pagination["limit"]
     is_active = filters["is_active"]
-    
+
     # 사이트 목록 조회
     sites = await service.get_sites(db, skip=skip, limit=limit, is_active=is_active)
-    
+
     # 전체 개수 조회
     total = await service.get_sites_count(db, is_active=is_active)
-    
+
     # 페이지 계산
     page = (skip // limit) + 1
-    
+
     logger.info(f"사이트 목록 조회 API 완료: total={total}, returned={len(sites)}")
-    
+
     return schemas.SiteListResponse(
         sites=[schemas.SiteResponse.model_validate(site) for site in sites],
         total=total,
@@ -92,10 +92,10 @@ async def get_site(
 ):
     """
     특정 크롤링 사이트 조회
-    
+
     Args:
         site: 의존성 주입으로 받은 사이트 정보
-    
+
     Returns:
         schemas.SiteResponse: 사이트 정보
     """
@@ -112,15 +112,15 @@ async def update_site(
 ):
     """
     크롤링 사이트 수정
-    
+
     Args:
         site_id: 사이트 ID
         site_data: 사이트 수정 요청 데이터
         db: 데이터베이스 세션
-    
+
     Returns:
         schemas.SiteResponse: 수정된 사이트 정보
-    
+
     Raises:
         SiteNotFoundException: 사이트를 찾을 수 없을 때
         DuplicateSiteUrlException: 중복 URL일 때
@@ -139,14 +139,14 @@ async def delete_site(
 ):
     """
     크롤링 사이트 삭제
-    
+
     Args:
         site_id: 사이트 ID
         db: 데이터베이스 세션
-    
+
     Returns:
         dict: 삭제 성공 메시지
-    
+
     Raises:
         SiteNotFoundException: 사이트를 찾을 수 없을 때
         SiteValidationException: 삭제 실패 시
