@@ -20,8 +20,10 @@ load_dotenv()
 
 # FastAPI 앱 생성
 app = FastAPI(
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
     servers=[
-        {"url": "http://localhost:8080", "description": "Local development server"},
+        {"url": "http://127.0.0.1:8000", "description": "Local development server"},
     ]
 )
 
@@ -49,19 +51,19 @@ async def startup():
         print(f"데이터베이스 연결 실패: {e}")
 
 # 라우터 포함
-app.include_router(auth, prefix="/auth", tags=["auth"])
-app.include_router(users, prefix="/users", tags=["users"])
-app.include_router(admin, prefix="/admin", tags=["admin"])
-app.include_router(announcements, prefix="/announcements", tags=["announcements"])
+app.include_router(auth, prefix="/api/auth", tags=["auth"])
+app.include_router(users, prefix="/api/users", tags=["users"])
+app.include_router(admin, prefix="/api/admin", tags=["admin"])
+app.include_router(announcements, prefix="/api/announcements", tags=["announcements"])
 
-@app.get("/")
+@app.get("/api")
 def read_root():
     """
     루트 엔드포인트
     """
     return {"Hello": "World"}
 
-@app.get("/test-db")
+@app.get("/api/test-db")
 async def test_db(db: AsyncSession = Depends(get_db)):
     """
     데이터베이스 연결을 테스트합니다.
