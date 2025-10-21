@@ -23,10 +23,10 @@ async def register(user: UserCreate, db: AsyncSession = Depends(get_db)):
     역할: 새로운 사용자를 시스템에 등록합니다.
     사용처: 사용자가 회원가입을 요청할 때 호출됩니다.
     입력:
-        - user (UserCreate): 이메일, 비밀번호, 사용자 이름 등 회원가입에 필요한 정보.
-        - db (AsyncSession): 데이터베이스 세션 의존성.
+    - user (UserCreate): 이메일, 비밀번호, 사용자 이름 등 회원가입에 필요한 정보.
+    - db (AsyncSession): 데이터베이스 세션 의존성.
     출력:
-        - User: 생성된 사용자 정보 (비밀번호 제외).
+    - User: 생성된 사용자 정보 (비밀번호 제외).
     """
     logger.info("사용자 등록 요청: %s", user.email)
     db_user = await create_user(db=db, user=user)
@@ -50,17 +50,6 @@ async def check_username(username: str, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=500, detail="서버 오류")
 
 
-@router.post("/login", response_model=Token)
-async def login(user: UserLogin, db: AsyncSession = Depends(get_db)):
-    """
-    사용자 로그인을 처리하고 액세스 토큰을 반환합니다.
-    """
-    result = await db.execute(select(DBUser).where(DBUser.username == user.username))
-    db_user = result.scalars().first()
-    if not db_user or not verify_password(user.password, db_user.password_hash):
-        raise HTTPException(status_code=401, detail="사용자 이름 또는 비밀번호가 잘못되었습니다.")
-    access_token = create_access_token(data={"sub": db_user.username})
-    return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/logout")
 async def logout(current_user: DBUser = Depends(get_current_user)):

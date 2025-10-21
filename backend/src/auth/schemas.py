@@ -32,6 +32,7 @@ class User(UserBase):
     role: str
     created_at: datetime
     updated_at: datetime | None = None
+    bio: Optional[str] = None
     location: str
 
     model_config = ConfigDict(from_attributes=True)
@@ -41,7 +42,8 @@ class Token(BaseModel):
     토큰 스키마
     """
     access_token: str
-    token_type: str
+    refresh_token: str
+    token_type: str = "bearer"
 
 class TokenData(BaseModel):
     """
