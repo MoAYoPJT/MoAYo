@@ -4,8 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..database import get_db
 from ..auth.dependencies import get_current_active_user
 from ..auth.models import User
-from . import service, schemas, exceptions
-from .config import SITES_PER_PAGE, MAX_SITES_PER_PAGE
+from . import service, schemas, exceptions, constants
 
 async def get_site_by_id_dependency(
     site_id: int,
@@ -22,19 +21,16 @@ async def get_site_by_id_dependency(
         schemas.SiteResponse: 사이트 정보
         
     Raises:
-        HTTPException: 사이트를 찾을 수 없을 때
+        SiteNotFoundException: 사이트를 찾을 수 없을 때
     """
-    try:
-        site = await service.get_site_by_id(db, site_id)
-        if not site:
-            raise HTTPException(status_code=404, detail=f"Site with id {site_id} not found")
-        return schemas.SiteResponse.model_validate(site)
-    except exceptions.SiteNotFoundException:
-        raise HTTPException(status_code=404, detail=f"Site with id {site_id} not found")
+    site = await service.get_site_by_id(db, site_id)
+    if not site:
+        raise exceptions.SiteNotFoundException(site_id)
+    return schemas.SiteResponse.model_validate(site)
 
 def get_pagination_params(
     skip: int = Query(0, ge=0, description="건너뛸 개수"),
-    limit: int = Query(SITES_PER_PAGE, ge=1, le=MAX_SITES_PER_PAGE, description="조회할 개수")
+    limit: int = Query(constants.DEFAULT_PAGE_SIZE, ge=1, le=constants.MAX_PAGE_SIZE, description="조회할 개수")
 ) -> dict:
     """
     페이지네이션 파라미터 의존성

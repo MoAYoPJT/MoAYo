@@ -50,7 +50,7 @@ async def startup():
 # 라우터 포함
 app.include_router(auth, prefix="/auth", tags=["auth"])
 app.include_router(users, prefix="/users", tags=["users"])
-app.include_router(admin, tags=["admin"])
+app.include_router(admin, prefix="/admin", tags=["admin"])
 
 @app.get("/")
 def read_root():

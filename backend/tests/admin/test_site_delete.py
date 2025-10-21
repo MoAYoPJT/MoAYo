@@ -17,7 +17,7 @@ def test_delete_site_success(client, override_db_dependency_for_site, override_a
     site_id = 1
     response = client.delete(f"/admin/site/{site_id}", headers=admin_auth_headers)
     
-    assert response.status_code == 204
+    assert response.status_code == 200
 
 
 @pytest.mark.parametrize("override_db_dependency_for_site", 
@@ -37,20 +37,24 @@ def test_delete_site_not_found(client, override_db_dependency_for_site, override
 
 @pytest.mark.parametrize("override_db_dependency_for_site", 
                         [{"site": TEST_SITE_DB, "exception": False}], indirect=True)
-def test_delete_site_verify_no_content(client, override_db_dependency_for_site, override_auth_dependency, admin_auth_headers):
+def test_delete_site_verify_response(client, override_db_dependency_for_site, override_auth_dependency, admin_auth_headers):
     """
-    사이트 삭제 시 No Content 응답 테스트
-    삭제 성공 시 204 No Content를 반환하는지 확인
+    사이트 삭제 시 응답 테스트
+    삭제 성공 시 200 OK와 성공 메시지를 반환하는지 확인
     """
     site_id = 1
     
     # 삭제
-    delete_response = client.delete(f"/admin/site/{site_id}")
+    delete_response = client.delete(f"/admin/site/{site_id}", headers=admin_auth_headers)
     
-    # 204 No Content 반환 확인
-    assert delete_response.status_code == 204
-    # 204는 응답 본문이 없어야 함
-    assert delete_response.content == b''
+    # 200 OK 반환 확인
+    assert delete_response.status_code == 200
+    
+    # 응답 메시지 확인
+    data = delete_response.json()
+    assert "message" in data
+    assert "site_id" in data
+    assert data["site_id"] == site_id
 
 
 @pytest.mark.parametrize("override_db_dependency_for_site", 
