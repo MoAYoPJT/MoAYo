@@ -1,4 +1,5 @@
 import { createSystem, defaultConfig, defineConfig } from "@chakra-ui/react";
+import { typographyTokens } from "./typograpy";
 
 const config = defineConfig({
   theme: {
@@ -18,11 +19,9 @@ const config = defineConfig({
           950: { value: "#001a33" },
         },
       },
-      fonts: {
-        heading: { value: "Inter, system-ui, sans-serif" },
-        body: { value: "Inter, system-ui, sans-serif" },
-      },
+      ...typographyTokens,
     },
+    textStyles: typographyTokens.textStyles,
     semanticTokens: {
       colors: {
         brand: {
