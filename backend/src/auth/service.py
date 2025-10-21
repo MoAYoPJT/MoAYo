@@ -88,3 +88,17 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
     await db.refresh(db_user)
     logger.info("사용자 생성 완료: user_id=%d, username=%s", db_user.id, db_user.username)
     return db_user
+
+async def is_username_taken(db: AsyncSession, username: str) -> bool:
+    """
+    주어진 사용자 이름이 이미 데이터베이스에 존재하는지 확인합니다.
+
+    :param db: 데이터베이스 세션
+    :param username: 확인할 사용자 이름
+    :return: 사용자 이름이 존재하면 True, 그렇지 않으면 False
+    """
+    result = await db.execute(select(DBUser).where(DBUser.username == username))
+    user = result.scalars().first()
+    if user:
+        return True
+    return False

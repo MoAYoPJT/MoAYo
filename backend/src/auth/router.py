@@ -8,8 +8,7 @@ from sqlalchemy import select
 from ..database import get_db
 from .models import User as DBUser
 from .schemas import UserCreate, User, Token, UserLogin
-from .utils import verify_password
-from .service import create_access_token, create_user
+from .service import create_access_token, create_user, is_username_taken
 from fastapi import status
 from ..auth.dependencies import get_current_user
 
@@ -32,6 +31,24 @@ async def register(user: UserCreate, db: AsyncSession = Depends(get_db)):
     logger.info("사용자 등록 요청: %s", user.email)
     db_user = await create_user(db=db, user=user)
     return db_user
+
+@router.get("/username/check", status_code=status.HTTP_200_OK)
+async def check_username(username: str, db: AsyncSession = Depends(get_db)):
+    """
+    사용자 이름이 사용 가능한지 확인합니다.
+    - 사용 가능: 200 OK와 함께 `{"available": True}`를 반환합니다.
+    - 사용 불가: 200 OK와 함께 `{"available": False}`를 반환합니다.
+    """
+    try:
+        logger.info("사용자 이름 중복 확인 요청: %s", username)
+        is_taken = await is_username_taken(db=db, username=username)
+        if is_taken:
+            return {"available": False}
+        return {"available": True}
+    except Exception as e:
+        logger.error("사용자 이름 중복 확인 실패: %s", e)
+        raise HTTPException(status_code=500, detail="서버 오류")
+
 
 @router.post("/login", response_model=Token)
 async def login(user: UserLogin, db: AsyncSession = Depends(get_db)):
