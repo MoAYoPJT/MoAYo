@@ -53,7 +53,7 @@ async def authenticate_user(user: UserLogin, db: AsyncSession) -> LoginResponse:
 
         return LoginResponse(access_token=access_token, refresh_token=refresh_token, username=db_user.username, region=db_user.location)
     except Exception as e:
-        logger.exception("Unexpected error during authentication for user %s: %s", user.username, str(e))
+        logger.exception("사용자 %s 인증 중 예상치 못한 오류 발생: %s", user.username, str(e))
         raise
 
 def get_current_user_info(current_user: User) -> User:
@@ -63,7 +63,7 @@ def get_current_user_info(current_user: User) -> User:
     try:
         return current_user
     except Exception as e:
-        logger.exception("Unexpected error retrieving user info for user %s: %s", current_user.username, str(e))
+        logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
         raise
 
 async def refresh_access_token(refresh_token_str: str, db: AsyncSession) -> Token:
@@ -90,5 +90,5 @@ async def refresh_access_token(refresh_token_str: str, db: AsyncSession) -> Toke
 
         return Token(access_token=new_access_token, refresh_token=new_refresh_token)
     except Exception as e:
-        logger.exception("Unexpected error during token refresh: %s", str(e))
+        logger.exception("토큰 리프레시 중 예상치 못한 오류 발생: %s", str(e))
         raise
