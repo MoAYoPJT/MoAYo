@@ -22,7 +22,15 @@ router = APIRouter()
 )
 async def get_main_announcements(db: AsyncSession = Depends(get_db)):
     """
-    메인 페이지용: 최신 공지 3개 + 행사 3개
+    메인 페이지용으로 최신 공지(NOTICE) 3건과 행사(FESTIVAL) 3건을 조회하여 반환합니다.
+    내부적으로 서비스 레이어를 호출해 타입별 최신 N개(=MAIN_LIMIT)를 가져오며,
+    성공 시 공지/행사 각각의 개수를 로그로 남깁니다.
+
+    Args:
+        db (AsyncSession, optional): 비동기 데이터베이스 세션 의존성. Defaults to Depends(get_db).
+
+    Returns:
+        MainAnnouncementsResponse: notices(공지 3건)와 festivals(행사 3건)를 포함한 응답 객체.
     """
     notices = await fetch_latest_by_type(db, AnnouncementType.NOTICE, MAIN_LIMIT)
     festivals = await fetch_latest_by_type(db, AnnouncementType.FESTIVAL, MAIN_LIMIT)

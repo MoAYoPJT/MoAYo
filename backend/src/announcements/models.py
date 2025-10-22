@@ -1,16 +1,27 @@
 from __future__ import annotations
 
 from datetime import datetime
-from sqlalchemy.orm import Mapped, mapped_column, declarative_base
-from sqlalchemy import BigInteger, Text, String, DateTime, text, Index
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer, ForeignKey
 
-Base = declarative_base()
+from src.auth.models import Base
+
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    # 타입 체크시에만 임포트(순환 참조 방지)
+    from src.admin.models import SourceSite
 
 class Announcement(Base):
     __tablename__ = "announcements"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    site_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    site_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("source_sites.site_id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
     origin_url: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str | None] = mapped_column(Text)
     content_hash: Mapped[str | None] = mapped_column(Text)
@@ -31,6 +42,12 @@ class Announcement(Base):
     updated_at: Mapped["datetime | None"] = mapped_column(
         DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"),
         server_onupdate=text("CURRENT_TIMESTAMP")
+    )
+
+    site: Mapped[SourceSite | None] = relationship(
+        "SourceSite",
+        back_populates="announcements",
+        lazy="joined",
     )
 
 # 조회 최적화 인덱스

@@ -11,11 +11,13 @@ from .exceptions import db_query_failed
 logger = logging.getLogger(__name__)
 
 SELECT_COLUMNS = (
+    Announcement.id,
     Announcement.title,
     Announcement.summary,
     Announcement.location,
     Announcement.posted_at,
     Announcement.announcement_type,
+    Announcement.thumbnail_url,
 )
 
 async def fetch_latest_by_type(
@@ -46,11 +48,13 @@ async def fetch_latest_by_type(
     # pydantic 모델로 변환하여 shape 고정
     items = [
         AnnouncementItemResponse(
+            id = r.get("id"),
             title=r.get("title"),
             summary=r.get("summary"),
             location=r.get("location"),
             posted_at=r.get("posted_at"),
             announcement_type=r.get("announcement_type"),
+            thumbnail_url=r.get("thumbnail_url"),
         )
         for r in rows
     ]

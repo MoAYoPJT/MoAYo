@@ -16,19 +16,23 @@ def iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).isoformat()
 
 def make_row(
+    id: int,
     title: str,
     summary: str,
     location: str,
     posted_at: datetime,
     announcement_type: str,
+    thumbnail_url: str | None = None,
 ) -> Dict[str, Any]:
     """컨트롤러가 반환하는 각 아이템의 shape을 고정"""
     return {
+        "id": id,
         "title": title,
         "summary": summary,
         "location": location,
         "posted_at": iso(posted_at),
         "announcement_type": announcement_type,
+        "thumbnail_url": thumbnail_url,
     }
 
 def create_mock_session_for_main(
@@ -84,15 +88,15 @@ def override_db_dependency(request):
 NOW = datetime(2025, 10, 9, 12, 0, tzinfo=timezone.utc)
 
 NOTICES_3_DESC = [
-    make_row("공지-최신3", "요약", "제주", NOW - timedelta(minutes=1), "NOTICE"),
-    make_row("공지-최신2", "요약", "부산", NOW - timedelta(minutes=2), "NOTICE"),
-    make_row("공지-최신1", "요약", "서울", NOW - timedelta(minutes=3), "NOTICE"),
+    make_row(3, "공지-최신3", "요약", "제주", NOW - timedelta(minutes=1), "NOTICE", "thumbnail3.jpg"),
+    make_row(2, "공지-최신2", "요약", "부산", NOW - timedelta(minutes=2), "NOTICE", "thumbnail2.jpg"),
+    make_row(1, "공지-최신1", "요약", "서울", NOW - timedelta(minutes=3), "NOTICE", "thumbnail1.jpg"),
 ]  # posted_at 내림차순이라고 가정된 순서
 
 FESTIVALS_3_DESC = [
-    make_row("행사-최신3", "요약", "제주", NOW - timedelta(hours=1), "FESTIVAL"),
-    make_row("행사-최신2", "요약", "부산", NOW - timedelta(hours=2), "FESTIVAL"),
-    make_row("행사-최신1", "요약", "서울", NOW - timedelta(hours=3), "FESTIVAL"),
+    make_row(3, "행사-최신3", "요약", "제주", NOW - timedelta(hours=1), "FESTIVAL", "thumbnail3.jpg"),
+    make_row(2, "행사-최신2", "요약", "부산", NOW - timedelta(hours=2), "FESTIVAL", "thumbnail2.jpg"),
+    make_row(1, "행사-최신1", "요약", "서울", NOW - timedelta(hours=3), "FESTIVAL", "thumbnail1.jpg"),
 ]
 
 # =========================
