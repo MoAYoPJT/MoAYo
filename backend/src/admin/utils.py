@@ -80,52 +80,36 @@ def sanitize_site_description(description: str) -> str:
     
     return description
 
-def validate_url_tags(url_tags: List[Dict[str, str]]) -> List[Dict[str, str]]:
+def validate_crawl_rule_json(crawl_rule_json: Dict[str, Any]) -> Dict[str, Any]:
     """
-    URL 태그 리스트 검증 및 정리
+    크롤링 규칙 JSON 검증 및 정리
     
     Args:
-        url_tags: 검증할 URL 태그 리스트
+        crawl_rule_json: 검증할 크롤링 규칙 JSON
         
     Returns:
-        List[Dict[str, str]]: 정리된 URL 태그 리스트
+        Dict[str, Any]: 정리된 크롤링 규칙 JSON
     """
-    if not url_tags:
-        return []
+    if not crawl_rule_json:
+        return None
     
-    validated_tags = []
-    seen_names = set()
+    if not isinstance(crawl_rule_json, dict):
+        return None
     
-    for tag in url_tags:
-        if not isinstance(tag, dict):
-            continue
-            
-        name = tag.get('name', '').strip()
-        url = tag.get('url', '').strip()
-        
-        # 필수 필드 검증
-        if not name or not url:
-            continue
-            
-        # 중복 이름 제거
-        if name in seen_names:
-            continue
-            
-        # 길이 제한
-        if len(name) > MAX_URL_TAG_LENGTH:
-            name = name[:MAX_URL_TAG_LENGTH]
-            
-        # URL 형식 검증
-        if not validate_url_format(url):
-            continue
-            
-        validated_tags.append({
-            'name': name,
-            'url': normalize_url(url)
-        })
-        seen_names.add(name)
+    # 기본적인 JSON 구조 검증
+    validated_rules = {}
     
-    return validated_tags
+    # 필요한 필드들 검증 (예시)
+    if 'selectors' in crawl_rule_json:
+        validated_rules['selectors'] = crawl_rule_json['selectors']
+    
+    if 'pagination' in crawl_rule_json:
+        validated_rules['pagination'] = crawl_rule_json['pagination']
+    
+    if 'filters' in crawl_rule_json:
+        validated_rules['filters'] = crawl_rule_json['filters']
+    
+    return validated_rules if validated_rules else None
 
 def format_site_response_data(site_data: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -152,8 +136,8 @@ def format_site_response_data(site_data: Dict[str, Any]) -> Dict[str, Any]:
     if 'base_url' in site_data:
         site_data['base_url'] = normalize_url(site_data['base_url'])
     
-    # URL 태그 정리
-    if 'url_tags' in site_data:
-        site_data['url_tags'] = validate_url_tags(site_data['url_tags'])
+    # 크롤링 규칙 JSON 정리
+    if 'crawl_rule_json' in site_data:
+        site_data['crawl_rule_json'] = validate_crawl_rule_json(site_data['crawl_rule_json'])
     
     return site_data

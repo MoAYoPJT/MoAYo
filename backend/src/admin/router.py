@@ -40,7 +40,7 @@ async def create_site(
     """
     logger.info(f"사이트 생성 API 호출: admin_user={admin_user.username}, site_name={site_data.name}")
     new_site = await service.create_site(db, site_data)
-    logger.info(f"사이트 생성 API 완료: site_id={new_site.site_id}")
+    logger.info(f"사이트 생성 API 완료: site_id={new_site.id}")
     return schemas.SiteResponse.model_validate(new_site)
 
 @router.get("/site", response_model=schemas.SiteListResponse, status_code=status.HTTP_200_OK)
@@ -99,7 +99,7 @@ async def get_site(
     Returns:
         schemas.SiteResponse: 사이트 정보
     """
-    logger.info(f"사이트 단일 조회 API 호출: admin_user={admin_user.username}, site_id={site.site_id}")
+    logger.info(f"사이트 단일 조회 API 호출: admin_user={admin_user.username}, site_id={site.id}")
     logger.info(f"사이트 단일 조회 API 완료: site_name={site.name}")
     return site
 
