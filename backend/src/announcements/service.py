@@ -1,12 +1,12 @@
 import logging
-from sqlalchemy import select, desc, func
+from sqlalchemy import select, desc, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
 
 from .models import Announcement
-from .schemas import AnnouncementItemResponse, NoticeSearchItem, NoticeSearchResponse, PaginationMeta
+from .schemas import AnnouncementItemResponse, NoticeSearchItem, NoticeSearchResponse, PaginationMeta, AnnouncementDetailResponse
 from .constants import AnnouncementType
-from .exceptions import db_query_failed
+from .exceptions import db_query_failed, announcement_not_found
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +130,7 @@ async def search_notice(
         meta=PaginationMeta(page=page, page_size=page_size, total=total),
     )
 
-    logger.info("✅ 공지 검색 성공: page=%d, size=%d, total=%d", page, page_size, total)
+    logger.info("공지 검색 성공: page=%d, size=%d, total=%d", page, page_size, total)
     return response
 
 
@@ -199,3 +199,75 @@ async def search_festival(
 
     logger.info("행사 검색 성공: page=%d, size=%d, total=%d", page, page_size, total)
     return response
+
+
+DETAIL_COLUMNS = (
+    Announcement.title,
+    Announcement.content_text,
+    Announcement.location,
+    Announcement.origin_url,
+    Announcement.posted_at,
+    Announcement.announcement_type,
+    Announcement.view_count,
+    Announcement.start_at,   # FESTIVAL일 때만 의미
+    Announcement.end_at,     # FESTIVAL일 때만 의미
+)
+
+async def get_announcement_detail(
+    db: AsyncSession, announcement_id: int
+) -> AnnouncementDetailResponse:
+    """
+    단일 게시물을 id로 조회합니다.
+    - 공통 필드: title, content_text, location, origin_url, posted_at, announcement_type, view_count
+    - FESTIVAL일 때만 start_at, end_at 값을 포함합니다(그 외 타입은 None).
+    """
+    logger.info("상세 조회 요청: id=%s", announcement_id)
+
+    stmt = select(*DETAIL_COLUMNS).where(Announcement.id == announcement_id)
+
+    try:
+        result = await db.execute(stmt)
+        row = result.mappings().first()
+        if not row:
+            logger.warning("상세 조회 실패(미존재): id=%s", announcement_id)
+            raise announcement_not_found()
+    except SQLAlchemyError:
+        logger.exception("상세 조회 중 DB 오류: id=%s", announcement_id)
+        raise db_query_failed()
+
+    # 조회수 1 증가 시도
+    new_view_count = row.get("view_count") or 0
+    try:
+        inc_stmt = (
+            update(Announcement)
+            .where(Announcement.id == announcement_id)
+            .values(view_count=Announcement.view_count + 1)
+            .returning(Announcement.view_count)
+        )
+        new_view_count = (await db.execute(inc_stmt)).scalar_one()
+        await db.commit()
+        logger.info("조회수 증가: id=%s -> %d", announcement_id, new_view_count)
+    except SQLAlchemyError:
+        # 조회수 증가는 부가기능이므로 실패해도 상세 응답은 제공
+        await db.rollback()
+        logger.warning("조회수 증가 실패: id=%s (기존 값 사용: %d)", announcement_id, new_view_count)
+
+    # 타입에 따라 start/end 포함 여부 결정
+    a_type = row.get("announcement_type")
+    start_at = row.get("start_at") if a_type == AnnouncementType.FESTIVAL.value else None
+    end_at = row.get("end_at") if a_type == AnnouncementType.FESTIVAL.value else None
+
+    resp = AnnouncementDetailResponse(
+        title=row.get("title"),
+        content_text=row.get("content_text"),
+        location=row.get("location"),
+        origin_url=row.get("origin_url"),
+        posted_at=row.get("posted_at"),
+        announcement_type=a_type,
+        view_count=new_view_count,  # 증가된 값 반영
+        start_at=start_at,
+        end_at=end_at,
+    )
+
+    logger.info("상세 조회 성공: id=%s, type=%s", announcement_id, a_type)
+    return resp

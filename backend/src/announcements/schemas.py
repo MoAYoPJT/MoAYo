@@ -41,3 +41,21 @@ class PaginationMeta(BaseModel):
 class NoticeSearchResponse(BaseModel):
     items: list[NoticeSearchItem]
     meta: PaginationMeta
+
+
+# 공지사항 상세 조회 응답 스키마
+class AnnouncementDetailResponse(BaseModel):
+    title: str | None = None
+    content_text: str | None = None
+    location: str | None = None
+    origin_url: str
+    posted_at: datetime | None = Field(default=None)
+    announcement_type: str
+    view_count: int | None = None
+
+    # FESTIVAL일 때만 값이 존재, 그 외에는 None
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+
+    class Config:
+        from_attributes = True

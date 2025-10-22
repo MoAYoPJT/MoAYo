@@ -1,10 +1,10 @@
 import logging
-from fastapi import APIRouter, Depends, status, Query
+from fastapi import APIRouter, Depends, status, Query, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
-from .schemas import MainAnnouncementsResponse, NoticeSearchResponse
-from .service import fetch_latest_by_type, search_notice, search_festival
+from .schemas import MainAnnouncementsResponse, NoticeSearchResponse, AnnouncementDetailResponse
+from .service import fetch_latest_by_type, search_notice, search_festival, get_announcement_detail
 from .constants import AnnouncementType, MAIN_LIMIT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 
 logger = logging.getLogger(__name__)
@@ -100,3 +100,32 @@ async def search_festival_endpoint(
     """
     logger.info("[API 호출] /search/festival page=%d, size=%d", page, page_size)
     return await search_festival(db=db, page=page, page_size=page_size)
+
+
+@router.get(
+    "/{announcement_id}",
+    response_model=AnnouncementDetailResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "단일 게시물 상세 정보를 반환합니다."},
+        404: {"description": "요청한 게시물을 찾을 수 없습니다."},
+        500: {"description": "데이터베이스 조회 중 내부 서버 오류가 발생했습니다."},
+    },
+)
+async def get_announcement_detail_endpoint(
+    announcement_id: int = Path(..., ge=1, description="조회할 게시물 ID"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    _summary_
+
+    Args:
+        announcement_id (int): 조회할 게시물 ID.
+        db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
+
+    Returns:
+        AnnouncementDetailResponse: 요청한 게시물 상세 정보.
+            - `announcement_type`이 `FESTIVAL`일 경우에만 `start_at`, `end_at`이 포함됩니다.
+    """
+    logger.info("[API 호출] GET /announcements/%s", announcement_id)
+    return await get_announcement_detail(db=db, announcement_id=announcement_id)
