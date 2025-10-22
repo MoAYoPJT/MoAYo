@@ -1,4 +1,4 @@
-import { Box, Text, Heading, IconButton } from "@chakra-ui/react";
+import { Box, Text, Heading, IconButton, Flex } from "@chakra-ui/react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination } from "swiper/modules";
@@ -9,9 +9,12 @@ import type { Swiper as SwiperType } from "swiper";
 import SectionHeader from "@/components/common/section/SectionHeader";
 import ListCard from "@/components/common/card/ListCard";
 import ImageCard from "@/components/common/card/ImageCard";
+import MoreButton from "@/components/common/button/morebutton/MoreButton";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const MainPage = () => {
+  const navigate = useNavigate();
   const [swiper, setSwiper] = useState<SwiperType | null>(null);
   const [isBeginning, setIsBeginning] = useState(true);
   const [isEnd, setIsEnd] = useState<boolean>(false);
@@ -167,19 +170,29 @@ const MainPage = () => {
   };
 
   return (
-    <Box p={8}>
+    <Box px="pageX" py={8}>
       <Heading textStyle="heading-xl" mb={4}>
         메인 페이지 - 캐러셀 영역
       </Heading>
       <Text textStyle="body-md" mb={8}>
         메인 페이지입니다.
       </Text>
-
       <Box>
-        <SectionHeader
-          title="관심 지역 공지사항"
-          sub="관심 지역의 공지사항을 확인해보세요!"
-        />
+        <Flex
+          justify="space-between"
+          align="flex-start"
+          pt={4}
+          pb={4}
+          minHeight="124px"
+        >
+          <Box>
+            <SectionHeader
+              title="관심 지역 공지사항"
+              sub="관심 지역의 공지사항을 확인해보세요!"
+            />
+          </Box>
+          <MoreButton mt={1} onClick={() => navigate("/notice")} />
+        </Flex>
         <Box width="100%" position="relative">
           <Swiper
             modules={[Navigation, Pagination]}
@@ -278,10 +291,21 @@ const MainPage = () => {
 
       {/* 축제소식 섹션 */}
       <Box mt={12}>
-        <SectionHeader
-          title="축제소식"
-          sub="다양한 축제 정보를 확인해보세요!"
-        />
+        <Flex
+          justify="space-between"
+          align="flex-start"
+          pt={4}
+          pb={4}
+          minHeight="124px"
+        >
+          <Box>
+            <SectionHeader
+              title="축제소식"
+              sub="다양한 축제 정보를 확인해보세요!"
+            />
+          </Box>
+          <MoreButton mt={1} onClick={() => navigate("/festival")} />
+        </Flex>
 
         <Box width="100%" position="relative">
           <Swiper
