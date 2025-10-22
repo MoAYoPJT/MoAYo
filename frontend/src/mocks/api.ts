@@ -3,6 +3,7 @@ import mainData from "./main.json";
 
 // 메인 페이지 데이터 타입 정의
 export type MainItem = {
+  id: number;
   title: string;
   summary: string;
   location: string;

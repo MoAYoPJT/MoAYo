@@ -180,12 +180,13 @@ const MainPage = () => {
               borderRadius: "8px",
             }}
           >
-            {noticeData.map((notice, index) => (
-              <SwiperSlide key={index}>
+            {noticeData.map((notice) => (
+              <SwiperSlide key={notice.id}>
                 <ListCard
                   title={notice.title}
                   content={notice.summary}
                   label={formatDate(notice.posted_at)}
+                  onClick={() => navigate(`/notice/${notice.id}`)}
                 />
               </SwiperSlide>
             ))}
@@ -294,14 +295,15 @@ const MainPage = () => {
               borderRadius: "8px",
             }}
           >
-            {festivalData.map((festival, index) => (
-              <SwiperSlide key={index}>
+            {festivalData.map((festival) => (
+              <SwiperSlide key={festival.id}>
                 <ImageCard
                   title={festival.title}
                   content={festival.summary}
                   label={formatDate(festival.posted_at)}
                   imageUrl={festival.thumbnail_url}
                   imageAlt={festival.title}
+                  onClick={() => navigate(`/festival/${festival.id}`)}
                 />
               </SwiperSlide>
             ))}
