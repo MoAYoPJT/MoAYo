@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Box } from "@chakra-ui/react";
-import MoreButton from "../MoreButton";
+import MoreButton from "./MoreButton";
 
 const meta: Meta<typeof MoreButton> = {
   title: "Components/Button/MoreButton",
