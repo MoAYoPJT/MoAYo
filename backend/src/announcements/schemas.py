@@ -1,6 +1,7 @@
 from datetime import datetime
 from pydantic import BaseModel, Field
 
+#메인 페이지 공지사항/행사 응답 스키마
 class AnnouncementItemResponse(BaseModel):
     id: int | None = None
     title: str | None = None
@@ -16,3 +17,26 @@ class AnnouncementItemResponse(BaseModel):
 class MainAnnouncementsResponse(BaseModel):
     notices: list[AnnouncementItemResponse]
     festivals: list[AnnouncementItemResponse]
+
+
+# 공지사항 조회 검색 응답 스키마
+class NoticeSearchItem(BaseModel):
+    title: str | None = None
+    summary: str | None = None
+    location: str | None = None
+    posted_at: datetime | None = Field(default=None)
+    announcement_type: str
+    thumbnail_url: str | None = None
+    view_count: int | None = None
+
+    class Config:
+        from_attributes = True
+
+class PaginationMeta(BaseModel):
+    page: int
+    page_size: int
+    total: int
+
+class NoticeSearchResponse(BaseModel):
+    items: list[NoticeSearchItem]
+    meta: PaginationMeta
