@@ -19,6 +19,9 @@ const config = defineConfig({
           950: { value: "#001a33" },
         },
       },
+      spacing: {
+        pageX: { value: "40px" }, // 페이지 좌우 패딩
+      },
       ...typographyTokens,
     },
     textStyles: typographyTokens.textStyles,
