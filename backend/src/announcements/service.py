@@ -66,6 +66,7 @@ async def fetch_latest_by_type(
 
 
 NOTICE_SELECT_COLUMNS = (
+    Announcement.id,
     Announcement.title,
     Announcement.summary,
     Announcement.location,
@@ -84,7 +85,7 @@ async def search_notice(
     공지사항(NOTICE)만 페이지네이션으로 조회합니다.
     정렬: posted_at DESC
     """
-    logger.info("📥 공지 검색 요청: page=%d, page_size=%d", page, page_size)
+    logger.info("공지 검색 요청: page=%d, page_size=%d", page, page_size)
 
     offset = (page - 1) * page_size
 
@@ -112,6 +113,7 @@ async def search_notice(
 
     items = [
         NoticeSearchItem(
+            id=r.get("id"),
             title=r.get("title"),
             summary=r.get("summary"),
             location=r.get("location"),
@@ -133,6 +135,7 @@ async def search_notice(
 
 
 FESTIVAL_SELECT_COLUMNS = (
+    Announcement.id,
     Announcement.title,
     Announcement.summary,
     Announcement.location,
@@ -177,6 +180,7 @@ async def search_festival(
 
     items = [
         NoticeSearchItem(  # 스키마 재사용 (필드 동일)
+            id=r.get("id"),
             title=r.get("title"),
             summary=r.get("summary"),
             location=r.get("location"),

@@ -21,6 +21,7 @@ class MainAnnouncementsResponse(BaseModel):
 
 # 공지사항 조회 검색 응답 스키마
 class NoticeSearchItem(BaseModel):
+    id: int | None = None
     title: str | None = None
     summary: str | None = None
     location: str | None = None
