@@ -1,13 +1,16 @@
 import { Box } from "@chakra-ui/react";
+import { BrowserRouter } from "react-router-dom";
 import NavBar from "./components/NavBar";
-import TypographyDemoPage from "./components/TypographyDemoPage";
+import AppRouter from "./routes/AppRouter";
 
 function App() {
   return (
-    <Box w="100%" minH="100vh">
-      <NavBar />
-      <TypographyDemoPage />
-    </Box>
+    <BrowserRouter>
+      <Box w="100%" minH="100vh">
+        <NavBar />
+        <AppRouter />
+      </Box>
+    </BrowserRouter>
   );
 }
 
