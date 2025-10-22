@@ -1,0 +1,51 @@
+/**
+ * src/api/requests.ts
+ * 독립적인 API 요청 함수들
+ * @param url 요청할 API 경로 (예: /todos/1)
+ * @param config Axios 설정 객체 (선택)
+ * @returns 응답 데이터
+ */
+
+import axios from "axios";
+import type { AxiosRequestConfig } from "axios";
+
+// 독립적인 API 클라이언트
+const api = axios.create({
+  baseURL: import.meta.env.VITE_BASE_URL || "/api",
+  timeout: 10000,
+  withCredentials: true,
+});
+
+export const getRequest = async <T = unknown>(
+  url: string,
+  config?: AxiosRequestConfig
+): Promise<T> => {
+  const response = await api.get<T>(url, config);
+  return response.data;
+};
+
+export const postRequest = async <T = unknown, D = unknown>(
+  url: string,
+  data?: D,
+  config?: AxiosRequestConfig
+): Promise<T> => {
+  const response = await api.post<T>(url, data, config);
+  return response.data;
+};
+
+export const patchRequest = async <T = unknown, D = unknown>(
+  url: string,
+  data?: D,
+  config?: AxiosRequestConfig
+): Promise<T> => {
+  const response = await api.patch<T>(url, data, config);
+  return response.data;
+};
+
+export const deleteRequest = async <T = unknown>(
+  url: string,
+  config?: AxiosRequestConfig
+): Promise<T> => {
+  const response = await api.delete<T>(url, config);
+  return response.data;
+};

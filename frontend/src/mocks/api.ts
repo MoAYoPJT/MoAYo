@@ -1,0 +1,28 @@
+// Mock API 함수들
+import mainData from "./main.json";
+
+// 메인 페이지 데이터 타입 정의
+export type MainItem = {
+  title: string;
+  summary: string;
+  location: string;
+  posted_at: string;
+  announcement_type: string;
+  thumbnail_url: string;
+};
+
+export type MainResponse = {
+  notices: MainItem[];
+  festivals: MainItem[];
+};
+
+// 메인 페이지 데이터 조회 API Mock 함수
+export const getMainData = async (): Promise<MainResponse> => {
+  // 실제 API 호출을 시뮬레이션하기 위한 지연
+  await new Promise((resolve) => setTimeout(resolve, 500));
+
+  return {
+    notices: mainData.notices,
+    festivals: mainData.festivals,
+  };
+};
