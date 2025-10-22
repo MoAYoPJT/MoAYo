@@ -3,6 +3,9 @@ import {
   InputGroup,
   IconButton,
   Field,
+  HStack,
+  Button,
+  Box,
   type InputProps,
 } from "@chakra-ui/react";
 import * as React from "react";
@@ -14,8 +17,12 @@ interface TextInputProps extends InputProps {
   type?: "text" | "password" | "email" | "number" | "tel";
   label?: string;
   errorText?: string;
+  successText?: string;
   helperText?: string;
   required?: boolean;
+  showDuplicateCheck?: boolean;
+  onDuplicateCheck?: () => void;
+  duplicateCheckDisabled?: boolean;
 }
 
 const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>(
@@ -27,8 +34,12 @@ const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>(
       type = "text",
       label,
       errorText,
+      successText,
       helperText,
       required,
+      showDuplicateCheck = false,
+      onDuplicateCheck,
+      duplicateCheckDisabled = false,
       ...rest
     },
     ref
@@ -123,19 +134,40 @@ const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>(
       );
     };
 
-    // label이나 errorText, helperText가 있으면 Field로 감싸기
-    if (label || errorText || helperText) {
+    // label이나 errorText, successText, helperText가 있으면 Field로 감싸기
+    if (label || errorText || successText || helperText) {
       return (
-        <Field.Root required={required} invalid={!!errorText}>
+        <Field.Root required={required} invalid={!!errorText} minH="85px">
           {label && (
             <Field.Label>
               {label}
               {required && <Field.RequiredIndicator />}
             </Field.Label>
           )}
-          {renderInput()}
+          {showDuplicateCheck ? (
+            <HStack gap={2} align="center" w="full">
+              <Box flex={1}>{renderInput()}</Box>
+              <Button
+                size="sm"
+                variant="outline"
+                colorPalette="gray"
+                onClick={onDuplicateCheck}
+                disabled={duplicateCheckDisabled}
+                minW="80px"
+                h="36px"
+                alignSelf="flex-end"
+              >
+                중복확인
+              </Button>
+            </HStack>
+          ) : (
+            renderInput()
+          )}
           {helperText && <Field.HelperText>{helperText}</Field.HelperText>}
           {errorText && <Field.ErrorText>{errorText}</Field.ErrorText>}
+          {successText && !errorText && (
+            <Field.HelperText color="green.500">{successText}</Field.HelperText>
+          )}
         </Field.Root>
       );
     }
