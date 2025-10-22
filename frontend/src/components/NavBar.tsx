@@ -6,15 +6,110 @@ import {
   useBreakpointValue,
   Drawer,
   IconButton,
-  Link,
 } from "@chakra-ui/react";
+import { Link } from "react-router-dom";
 import BaseButton from "./common/basebutton/BaseButton";
 import { FiMapPin, FiMenu } from "react-icons/fi";
+import { LuArrowLeft, LuLogOut } from "react-icons/lu";
 import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const NavBar = () => {
   const isMobile = useBreakpointValue({ base: true, md: false });
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // 관리자 페이지에서는 NavBar를 숨김
+  const isAdminPage = location.pathname.startsWith("/admin");
+
+  const handleLogout = () => {
+    // 로그아웃 로직 (인증 없이 간단히 처리)
+    navigate("/");
+  };
+
+  // 관리자 네비게이션
+  if (isAdminPage) {
+    return (
+      <Box
+        position="sticky"
+        top="0"
+        zIndex="1000"
+        bg="gray.900"
+        color="white"
+        borderBottom="1px solid"
+        borderColor="gray.700"
+        px={{ base: "4", md: "6" }}
+        py="4"
+      >
+        <Flex justify="space-between" align="center" maxW="1200px" mx="auto">
+          {location.pathname === "/admin" ? (
+            // 관리자 메인 페이지
+            <>
+              <Text
+                fontSize={{ base: "lg", md: "xl" }}
+                fontWeight="bold"
+                color="white"
+                cursor="pointer"
+                _hover={{ color: "gray.300" }}
+                transition="color 0.2s"
+              >
+                관리자 대시보드
+              </Text>
+              <BaseButton
+                onClick={handleLogout}
+                color="gray.300"
+                fontWeight="medium"
+                _hover={{ bg: "gray.800", color: "white" }}
+                w="auto"
+                bg="transparent"
+                border="none"
+                boxShadow="none"
+                _active={{ bg: "gray.700" }}
+                _disabled={{ opacity: 1 }}
+              >
+                <LuLogOut style={{ marginRight: "8px" }} />
+                로그아웃
+              </BaseButton>
+            </>
+          ) : (
+            // 관리자 하위 페이지 (크롤링 등)
+            <>
+              <HStack gap="4">
+                <Link to="/admin" style={{ textDecoration: "none" }}>
+                  <LuArrowLeft size="20px" color="white" />
+                </Link>
+                <Text
+                  fontSize={{ base: "lg", md: "xl" }}
+                  fontWeight="bold"
+                  color="white"
+                >
+                  {location.pathname === "/admin/crawling"
+                    ? "크롤링 사이트 관리"
+                    : "관리자 페이지"}
+                </Text>
+              </HStack>
+              <BaseButton
+                onClick={handleLogout}
+                color="gray.300"
+                fontWeight="medium"
+                _hover={{ bg: "gray.800", color: "white" }}
+                w="auto"
+                bg="transparent"
+                border="none"
+                boxShadow="none"
+                _active={{ bg: "gray.700" }}
+                _disabled={{ opacity: 1 }}
+              >
+                <LuLogOut style={{ marginRight: "8px" }} />
+                로그아웃
+              </BaseButton>
+            </>
+          )}
+        </Flex>
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -29,7 +124,7 @@ const NavBar = () => {
     >
       <Flex justify="space-between" align="center">
         {/* 왼쪽 섹션 - 우리 소식 제목 */}
-        <Link href="/" _hover={{ textDecoration: "none" }}>
+        <Link to="/" style={{ textDecoration: "none" }}>
           <Text
             fontSize={{ base: "lg", md: "xl" }}
             fontWeight="bold"
