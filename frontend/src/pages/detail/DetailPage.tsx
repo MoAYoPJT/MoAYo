@@ -1,6 +1,6 @@
 import { Container, VStack } from "@chakra-ui/react";
 import BackButton from "@/components/common/backbutton/BackButton";
-import DetailCard from "@/components/common/card/DetailCard";
+import DetailCard from "@/components/features/detail/DetailCard";
 
 export interface DetailPageProps {
   // 기본 정보
