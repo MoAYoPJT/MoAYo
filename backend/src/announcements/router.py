@@ -1,11 +1,11 @@
 import logging
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
-from .schemas import MainAnnouncementsResponse
-from .service import fetch_latest_by_type
-from .constants import AnnouncementType, MAIN_LIMIT
+from .schemas import MainAnnouncementsResponse, NoticeSearchResponse
+from .service import fetch_latest_by_type, search_notice, search_festival
+from .constants import AnnouncementType, MAIN_LIMIT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 
 logger = logging.getLogger(__name__)
 
@@ -42,3 +42,61 @@ async def get_main_announcements(db: AsyncSession = Depends(get_db)):
     )
 
     return MainAnnouncementsResponse(notices=notices, festivals=festivals)
+
+
+@router.get(
+    "/search/notice",
+    response_model=NoticeSearchResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "공지사항(NOTICE) 목록을 페이지네이션으로 반환합니다."},
+        500: {"description": "데이터베이스 조회 중 내부 서버 오류가 발생했습니다."},
+    },
+)
+async def search_notice_endpoint(
+    page: int = Query(1, ge=1, description="조회할 페이지(1부터)"),
+    page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="페이지 크기"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    _summary_
+
+    Args:
+        page (int, optional): 조회할 페이지(1부터). Defaults to 1.
+        page_size (int, optional): 페이지 크기. Defaults to DEFAULT_PAGE_SIZE.
+        db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
+
+    Returns:
+        NoticeSearchResponse: items(목록) + meta(페이지/전체 개수) 응답.
+    """
+    logger.info("[API 호출] /search/notice page=%d, size=%d", page, page_size)
+    return await search_notice(db=db, page=page, page_size=page_size)
+
+
+@router.get(
+    "/search/festival",
+    response_model=NoticeSearchResponse,  # 스키마 재사용
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "행사(FESTIVAL) 목록을 페이지네이션으로 반환합니다."},
+        500: {"description": "데이터베이스 조회 중 내부 서버 오류가 발생했습니다."},
+    },
+)
+async def search_festival_endpoint(
+    page: int = Query(1, ge=1, description="조회할 페이지(1부터)"),
+    page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="페이지 크기"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    메인 목록과 별도로, 행사(FESTIVAL) 공지만 페이지네이션하여 반환합니다.
+
+    Args:
+        page (int, optional): 조회할 페이지(1부터). Defaults to 1.
+        page_size (int, optional): 페이지 크기. Defaults to DEFAULT_PAGE_SIZE.
+        db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
+
+    Returns:
+        NoticeSearchResponse: items(목록) + meta(페이지/전체 개수) 응답.
+    """
+    logger.info("[API 호출] /search/festival page=%d, size=%d", page, page_size)
+    return await search_festival(db=db, page=page, page_size=page_size)
