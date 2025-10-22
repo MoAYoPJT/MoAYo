@@ -24,10 +24,10 @@ const NavBar = () => {
       bg="white"
       borderBottom="1px solid"
       borderColor="gray.200"
-      px={{ base: "4", md: "6" }}
+      px="pageX"
       py="4"
     >
-      <Flex justify="space-between" align="center" maxW="1200px" mx="auto">
+      <Flex justify="space-between" align="center">
         {/* 왼쪽 섹션 - 우리 소식 제목 */}
         <Link href="/" _hover={{ textDecoration: "none" }}>
           <Text
