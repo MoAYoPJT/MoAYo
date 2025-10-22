@@ -1,0 +1,37 @@
+import type { Meta, StoryObj } from "@storybook/react";
+import SignupStep3 from "./SignupStep3";
+
+const meta: Meta<typeof SignupStep3> = {
+  title: "Pages/Signup/Step3",
+  component: SignupStep3,
+  parameters: {
+    layout: "fullscreen",
+    docs: {
+      description: {
+        component: "회원가입 3단계 - 최종 확인 페이지입니다. (추후 구현 예정)",
+      },
+    },
+  },
+  argTypes: {
+    onPrevious: { action: "previous clicked" },
+    onComplete: { action: "complete clicked" },
+  },
+};
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {
+  args: {},
+};
+
+export const WithPlaceholderContent: Story = {
+  args: {},
+  parameters: {
+    docs: {
+      description: {
+        story: "3단계는 현재 빈 상태로, 추후 구현 예정입니다.",
+      },
+    },
+  },
+};
