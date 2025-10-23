@@ -11,7 +11,8 @@ class Announcement(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     site_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("source_sites.site_id", ondelete="SET NULL"), nullable=True
+        # BigInteger, ForeignKey("source_sites.site_id", ondelete="SET NULL"), nullable=True
+        BigInteger, ForeignKey("source_sites.id", ondelete="SET NULL"), nullable=True
     )
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
     content_text: Mapped[str | None] = mapped_column(Text, nullable=True)

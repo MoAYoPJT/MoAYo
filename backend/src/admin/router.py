@@ -154,4 +154,4 @@ async def delete_site(
     logger.info(f"사이트 삭제 API 호출: admin_user={admin_user.username}, site_id={site_id}")
     await service.delete_site(db, site_id)
     logger.info(f"사이트 삭제 API 완료: site_id={site_id}")
-    return {"message": "사이트가 성공적으로 삭제되었습니다", "site_id": site_id}
+    return {"message": "사이트가 성공적으로 삭제되었습니다", "id": site_id}

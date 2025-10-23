@@ -1,7 +1,7 @@
 import re
 from typing import List, Dict, Any, Optional
 from urllib.parse import urlparse
-from .constants import MAX_SITE_NAME_LENGTH, MAX_SITE_DESCRIPTION_LENGTH, MAX_URL_TAG_LENGTH
+from .constants import MAX_SITE_NAME_LENGTH, MAX_SITE_DESCRIPTION_LENGTH, MAX_CRAWL_RULE_JSON_SIZE
 
 def validate_url_format(url: str) -> bool:
     """
@@ -94,6 +94,12 @@ def validate_crawl_rule_json(crawl_rule_json: Dict[str, Any]) -> Dict[str, Any]:
         return None
     
     if not isinstance(crawl_rule_json, dict):
+        return None
+    
+    # JSON 크기 검증
+    import json
+    json_str = json.dumps(crawl_rule_json, ensure_ascii=False)
+    if len(json_str.encode('utf-8')) > MAX_CRAWL_RULE_JSON_SIZE:
         return None
     
     # 기본적인 JSON 구조 검증
