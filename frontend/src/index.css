@@ -78,3 +78,27 @@ button:focus-visible {
     background-color: #f9f9f9;
   }
 }
+
+/* Swiper 커스텀 스타일 */
+.swiper-pagination {
+  position: static !important;
+  margin-top: 16px;
+}
+
+.swiper-pagination .swiper-pagination-bullet {
+  background: #e2e8f0 !important;
+  opacity: 1 !important;
+  width: 8px !important;
+  height: 8px !important;
+  margin: 0 4px !important;
+}
+
+.swiper-pagination .swiper-pagination-bullet-active {
+  background: #268eff !important;
+}
+
+/* Swiper 네비게이션 버튼 숨기기 (커스텀 버튼 사용) */
+.swiper-button-next,
+.swiper-button-prev {
+  display: none !important;
+}
