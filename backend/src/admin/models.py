@@ -4,6 +4,11 @@ from sqlalchemy.sql import func
 from sqlalchemy.orm import Mapped, relationship
 from src.auth.models import Base
 
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    # 타입 체크시에만 임포트(순환 참조 방지)
+    from src.announcements.models import Announcement
+
 class SourceSite(Base):
     """크롤링 사이트 모델"""
     __tablename__ = "source_sites"
@@ -16,8 +21,13 @@ class SourceSite(Base):
     crawl_rule_json = Column(JSONB, nullable=True, comment="크롤링 규칙 JSON")
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, comment="생성 시각")
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False, comment="수정 시각")
-    
-    announcements: Mapped[list["Announcement"]] = relationship(back_populates="site")
+
+    announcements: Mapped[list["Announcement"]] = relationship(
+        "Announcement",
+        back_populates="site",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
 
     def __repr__(self):
         return f"<SourceSite(id={self.id}, name='{self.name}', base_url='{self.base_url}')>"
