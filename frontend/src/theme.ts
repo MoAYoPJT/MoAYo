@@ -6,17 +6,16 @@ const config = defineConfig({
     tokens: {
       colors: {
         brand: {
-          50: { value: "#e6f2ff" },
-          100: { value: "#bfdeff" },
-          200: { value: "#99caff" },
-          300: { value: "#73b6ff" },
-          400: { value: "#4da2ff" },
-          500: { value: "#268eff" },
-          600: { value: "#1f7ae6" },
-          700: { value: "#1966cc" },
-          800: { value: "#1352b3" },
-          900: { value: "#0d3e99" },
-          950: { value: "#001a33" },
+          50: { value: "#fff2ec" },
+          100: { value: "#ffe8db" },
+          200: { value: "#ffd5c0" },
+          300: { value: "#ffb999" },
+          400: { value: "#ff9364" },
+          500: { value: "#ff6600" },
+          600: { value: "#e14d00" },
+          700: { value: "#b93901" },
+          800: { value: "#862b00" },
+          900: { value: "#471601" },
         },
       },
       spacing: {
