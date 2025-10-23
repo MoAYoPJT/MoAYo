@@ -123,7 +123,7 @@ const NavBar = () => {
       py="4"
     >
       <Flex justify="space-between" align="center">
-        {/* 왼쪽 섹션 - 우리 소식 제목 */}
+        {/* 왼쪽 섹션 - 제목 */}
         <Link to="/" style={{ textDecoration: "none" }}>
           <Text
             fontSize={{ base: "lg", md: "xl" }}
@@ -133,7 +133,7 @@ const NavBar = () => {
             _hover={{ color: "brand.500" }}
             transition="color 0.2s"
           >
-            우리 소식
+            모아요
           </Text>
         </Link>
 
@@ -282,6 +282,10 @@ const NavBar = () => {
                           검색
                         </BaseButton> */}
                         <BaseButton
+                          onClick={() => {
+                            navigate("/login");
+                            setIsDrawerOpen(false);
+                          }}
                           color="gray.700"
                           fontWeight="medium"
                           _hover={{ bg: "gray.50" }}
@@ -303,6 +307,7 @@ const NavBar = () => {
             </>
           ) : (
             <BaseButton
+              onClick={() => navigate("/login")}
               color="gray.700"
               fontWeight="medium"
               _hover={{ bg: "gray.50" }}
