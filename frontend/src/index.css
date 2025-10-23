@@ -13,6 +13,19 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* 가변 폰트 우선 → 정적 폰트 → 시스템 폴백 */
+html,
+body,
+#root {
+  font-family: "Pretendard Variable", Pretendard, -apple-system,
+    BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI",
+    "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
 a {
   font-weight: 500;
   color: #646cff;
@@ -24,10 +37,9 @@ a:hover {
 
 body {
   margin: 0;
-  display: flex;
-  place-items: center;
   min-width: 320px;
   min-height: 100vh;
+  width: 100%;
 }
 
 h1 {
@@ -65,4 +77,28 @@ button:focus-visible {
   button {
     background-color: #f9f9f9;
   }
+}
+
+/* Swiper 커스텀 스타일 */
+.swiper-pagination {
+  position: static !important;
+  margin-top: 16px;
+}
+
+.swiper-pagination .swiper-pagination-bullet {
+  background: #e2e8f0 !important;
+  opacity: 1 !important;
+  width: 8px !important;
+  height: 8px !important;
+  margin: 0 4px !important;
+}
+
+.swiper-pagination .swiper-pagination-bullet-active {
+  background: #268eff !important;
+}
+
+/* Swiper 네비게이션 버튼 숨기기 (커스텀 버튼 사용) */
+.swiper-button-next,
+.swiper-button-prev {
+  display: none !important;
 }

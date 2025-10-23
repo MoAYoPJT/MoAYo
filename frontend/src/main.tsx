@@ -4,6 +4,7 @@ import { ChakraProvider } from "@chakra-ui/react";
 import { system } from "./theme";
 import "./index.css";
 import App from "./App.tsx";
+import "pretendard/dist/web/variable/pretendardvariable.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -1,0 +1,137 @@
+import { forwardRef } from "react";
+import {
+  Select as ChakraSelect,
+  Portal,
+  createListCollection,
+} from "@chakra-ui/react";
+
+export interface DropdownOption {
+  label: string;
+  value: string;
+  disabled?: boolean;
+}
+
+export interface DropdownProps {
+  /**
+   * 드롭다운 옵션 목록
+   */
+  options: DropdownOption[];
+  /**
+   * 라벨 텍스트
+   */
+  label?: string;
+  /**
+   * placeholder 텍스트
+   * @default "선택하세요"
+   */
+  placeholder?: string;
+  /**
+   * 크기
+   * @default "md"
+   */
+  size?: "xs" | "sm" | "md" | "lg";
+  /**
+   * 변형 스타일
+   * @default "outline"
+   */
+  variant?: "outline" | "subtle";
+  /**
+   * 비활성화 여부
+   * @default false
+   */
+  disabled?: boolean;
+  /**
+   * 필수 입력 여부
+   * @default false
+   */
+  required?: boolean;
+  /**
+   * 전체 너비 사용 여부
+   * @default false
+   */
+  fullWidth?: boolean;
+  /**
+   * 선택된 값
+   */
+  value?: string[];
+  /**
+   * 기본 선택 값
+   */
+  defaultValue?: string[];
+  /**
+   * 값 변경 핸들러
+   */
+  onValueChange?: (details: { value: string[] }) => void;
+  /**
+   * name 속성 (form 제출용)
+   */
+  name?: string;
+}
+
+const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
+  (
+    {
+      options,
+      label,
+      placeholder = "선택하세요",
+      size = "md",
+      variant = "outline",
+      disabled = false,
+      required = false,
+      fullWidth = false,
+      value,
+      defaultValue,
+      onValueChange,
+      name,
+    },
+    ref
+  ) => {
+    const collection = createListCollection({
+      items: options,
+    });
+
+    return (
+      <ChakraSelect.Root
+        ref={ref}
+        collection={collection}
+        size={size}
+        variant={variant}
+        disabled={disabled}
+        required={required}
+        width={fullWidth ? "full" : undefined}
+        value={value}
+        defaultValue={defaultValue}
+        onValueChange={onValueChange}
+        name={name}
+        positioning={{ sameWidth: true }}
+      >
+        <ChakraSelect.HiddenSelect />
+        {label && <ChakraSelect.Label>{label}</ChakraSelect.Label>}
+        <ChakraSelect.Control>
+          <ChakraSelect.Trigger>
+            <ChakraSelect.ValueText placeholder={placeholder} />
+          </ChakraSelect.Trigger>
+          <ChakraSelect.IndicatorGroup>
+            <ChakraSelect.Indicator />
+          </ChakraSelect.IndicatorGroup>
+        </ChakraSelect.Control>
+        <Portal>
+          <ChakraSelect.Positioner>
+            <ChakraSelect.Content>
+              {options.map((option) => (
+                <ChakraSelect.Item key={option.value} item={option}>
+                  {option.label}
+                  <ChakraSelect.ItemIndicator />
+                </ChakraSelect.Item>
+              ))}
+            </ChakraSelect.Content>
+          </ChakraSelect.Positioner>
+        </Portal>
+      </ChakraSelect.Root>
+    );
+  }
+);
+
+Dropdown.displayName = "Dropdown";
+
+export default Dropdown;
