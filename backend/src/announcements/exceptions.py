@@ -11,3 +11,6 @@ def db_query_failed(detail: str = "데이터베이스 조회 중 오류가 발�
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         detail=detail,
     )
+
+def announcement_not_found(detail: str = "요청한 게시물을 찾을 수 없습니다."):
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
