@@ -90,7 +90,7 @@ const DetailCard = ({
           </HStack>
 
           {/* 제목 */}
-          <Heading as="h1" size="xl" color="gray.900">
+          <Heading as="h1" textStyle="heading-lg" color="gray.900">
             {title}
           </Heading>
 
