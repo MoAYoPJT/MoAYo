@@ -60,3 +60,46 @@ async def logout(
     """
     await logout_user(db, current_user.id, token)
     return {"message": "로그아웃 되었습니다."}
+
+
+# 미구현 API들
+
+@router.patch("/me", status_code=status.HTTP_200_OK)
+async def update_me(
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    현재 사용자의 정보를 수정합니다. (미구현 — 추후 구현 예정)
+    """
+    logger.info("사용자 정보 수정 요청(미구현): user_id=%s, payload_keys=%s", current_user.id, list(payload.keys()) if isinstance(payload, dict) else None)
+    # TODO: implement actual update logic
+    return {"message": "사용자 정보 수정은 아직 구현되지 않았습니다."}
+
+
+@router.patch("/password", status_code=status.HTTP_200_OK)
+async def change_password(
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    현재 사용자의 비밀번호를 변경합니다. (미구현 — 추후 구현 예정)
+    """
+    logger.info("비밀번호 변경 요청(미구현): user_id=%s, payload_keys=%s", current_user.id, list(payload.keys()) if isinstance(payload, dict) else None)
+    # TODO: implement password change logic
+    return {"message": "비밀번호 변경은 아직 구현되지 않았습니다."}
+
+
+@router.delete("/me", status_code=status.HTTP_200_OK)
+async def delete_me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    현재 사용자의 계정을 삭제합니다. (미구현 — 추후 구현 예정)
+    """
+    logger.info("계정 삭제 요청(미구현): user_id=%s", current_user.id)
+    # TODO: implement account deletion logic
+    return {"message": "계정 탈퇴는 아직 구현되지 않았습니다."}
