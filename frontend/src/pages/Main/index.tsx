@@ -12,6 +12,10 @@ import ImageCard from "@/components/common/card/ImageCard";
 import MoreButton from "@/components/common/button/morebutton/MoreButton";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  getMainAnnouncements,
+  type AnnouncementItem,
+} from "@/api/announcements";
 import { getMainData, type MainItem } from "@/mocks/api";
 
 const MainPage = () => {
@@ -25,27 +29,52 @@ const MainPage = () => {
   const [isFestivalEnd, setIsFestivalEnd] = useState<boolean>(false);
 
   // API로부터 가져온 데이터
-  const [noticeData, setNoticeData] = useState<MainItem[]>([]);
-  const [festivalData, setFestivalData] = useState<MainItem[]>([]);
+  const [noticeData, setNoticeData] = useState<(MainItem | AnnouncementItem)[]>(
+    []
+  );
+  const [festivalData, setFestivalData] = useState<
+    (MainItem | AnnouncementItem)[]
+  >([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Mock API 사용 여부 확인 (환경 변수)
+  // VITE_USE_MOCK_API=false 이면 실제 API 사용
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
 
   // 데이터 로드
   useEffect(() => {
     const fetchData = async () => {
       try {
         setIsLoading(true);
-        const data = await getMainData();
-        setNoticeData(data.notices);
-        setFestivalData(data.festivals);
+
+        // 환경 변수에 따라 실제 API 또는 Mock API 사용
+        if (useMockAPI) {
+          console.log("Mock API 사용");
+          const data = await getMainData();
+          setNoticeData(data.notices);
+          setFestivalData(data.festivals);
+        } else {
+          console.log("실제 API 호출: /api/announcements/main");
+          const data = await getMainAnnouncements();
+          setNoticeData(data.notices);
+          setFestivalData(data.festivals);
+          console.log("API 데이터 로드 성공:", {
+            notices: data.notices.length,
+            festivals: data.festivals.length,
+          });
+        }
       } catch (error) {
         console.error("메인 데이터 로드 실패:", error);
+        // 에러 발생 시 빈 배열로 설정
+        setNoticeData([]);
+        setFestivalData([]);
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchData();
-  }, []);
+  }, [useMockAPI]);
 
   // 날짜 포맷 변환 함수 (ISO 8601 -> YYYY.MM.DD)
   const formatDate = (isoDate: string): string => {
@@ -301,7 +330,7 @@ const MainPage = () => {
                   title={festival.title}
                   content={festival.summary}
                   label={formatDate(festival.posted_at)}
-                  imageUrl={festival.thumbnail_url}
+                  imageUrl={festival.thumbnail_url || ""}
                   imageAlt={festival.title}
                   onClick={() => navigate(`/festival/${festival.id}`)}
                 />
