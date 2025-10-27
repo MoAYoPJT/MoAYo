@@ -53,6 +53,10 @@ class AnnouncementDetailResponse(BaseModel):
     announcement_type: str
     view_count: int | None = None
 
+    # 임시 추가 로직
+    # 이미지 URL 목록 (프론트에서 여러 이미지를 노출할 수 있도록 텍스트 URL 리스트 형태로 반환)
+    image_urls: list[str] = []
+
     # FESTIVAL일 때만 값이 존재, 그 외에는 None
     start_at: datetime | None = None
     end_at: datetime | None = None
