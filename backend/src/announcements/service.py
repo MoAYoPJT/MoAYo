@@ -236,7 +236,7 @@ async def get_announcement_detail(
         raise db_query_failed("상세 정보 조회 중 데이터베이스 오류가 발생했습니다.")
 
     # 조회수 1 증가 시도
-    new_view_count = row.get("view_count") or 0
+    view_count = row.get("view_count") or 0
     try:
         inc_stmt = (
             update(Announcement)
@@ -246,11 +246,12 @@ async def get_announcement_detail(
         )
         new_view_count = (await db.execute(inc_stmt)).scalar_one()
         await db.commit()
-        logger.info("조회수 증가: announcement_id=%d -> %d", announcement_id, new_view_count)
+        logger.info("조회수 증가 성공: announcement_id=%d (%d -> %d)", announcement_id, view_count, new_view_count)
     except SQLAlchemyError:
         # 조회수 증가는 부가기능이므로 실패해도 상세 응답은 제공
         await db.rollback()
-        logger.warning("조회수 증가 실패: announcement_id=%d (기존 값 사용: %d)", announcement_id, new_view_count)
+        new_view_count = view_count  # 실패 시 원래 조회수 사용
+        logger.warning("조회수 증가 실패: announcement_id=%d (조회수 유지: %d)", announcement_id, view_count)
 
     # 타입에 따라 start/end 포함 여부 결정
     a_type = row.get("announcement_type")
