@@ -108,7 +108,7 @@ async def search_notice(
         rows = (await db.execute(list_stmt)).mappings().all()
         logger.debug("공지 검색 결과: total=%d, returned=%d", total, len(rows))
     except SQLAlchemyError:
-        logger.exception("공지 검색 중 DB 오류")
+        logger.exception("공지 검색 중 DB 오류 발생: page=%d, page_size=%d", page, page_size)
         raise db_query_failed("공지 검색 중 데이터베이스 오류가 발생했습니다.")
 
     items = [
@@ -175,7 +175,7 @@ async def search_festival(
         rows = (await db.execute(list_stmt)).mappings().all()
         logger.debug("행사 검색 결과: total=%d, returned=%d", total, len(rows))
     except SQLAlchemyError:
-        logger.exception("행사 검색 중 DB 오류")
+        logger.exception("행사 검색 중 DB 오류 발생: page=%d, page_size=%d", page, page_size)
         raise db_query_failed("행사 검색 중 데이터베이스 오류가 발생했습니다.")
 
     items = [
@@ -209,8 +209,8 @@ DETAIL_COLUMNS = (
     Announcement.posted_at,
     Announcement.announcement_type,
     Announcement.view_count,
-    Announcement.start_at,   # FESTIVAL일 때만 의미
-    Announcement.end_at,     # FESTIVAL일 때만 의미
+    Announcement.start_at,   # FESTIVAL일 때만 포함
+    Announcement.end_at,     # FESTIVAL일 때만 포함
 )
 
 async def get_announcement_detail(
@@ -221,7 +221,7 @@ async def get_announcement_detail(
     - 공통 필드: title, content_text, location, origin_url, posted_at, announcement_type, view_count
     - FESTIVAL일 때만 start_at, end_at 값을 포함합니다(그 외 타입은 None).
     """
-    logger.info("상세 조회 요청: id=%s", announcement_id)
+    logger.info("상세 조회 요청: announcement_id=%d", announcement_id)
 
     stmt = select(*DETAIL_COLUMNS).where(Announcement.id == announcement_id)
 
@@ -229,11 +229,11 @@ async def get_announcement_detail(
         result = await db.execute(stmt)
         row = result.mappings().first()
         if not row:
-            logger.warning("상세 조회 실패(미존재): id=%s", announcement_id)
+            logger.warning("상세 조회 실패(미존재): announcement_id=%d", announcement_id)
             raise announcement_not_found()
     except SQLAlchemyError:
-        logger.exception("상세 조회 중 DB 오류: id=%s", announcement_id)
-        raise db_query_failed()
+        logger.exception("상세 조회 중 DB 오류 발생: announcement_id=%d", announcement_id)
+        raise db_query_failed("상세 정보 조회 중 데이터베이스 오류가 발생했습니다.")
 
     # 조회수 1 증가 시도
     new_view_count = row.get("view_count") or 0
@@ -246,11 +246,11 @@ async def get_announcement_detail(
         )
         new_view_count = (await db.execute(inc_stmt)).scalar_one()
         await db.commit()
-        logger.info("조회수 증가: id=%s -> %d", announcement_id, new_view_count)
+        logger.info("조회수 증가: announcement_id=%d -> %d", announcement_id, new_view_count)
     except SQLAlchemyError:
         # 조회수 증가는 부가기능이므로 실패해도 상세 응답은 제공
         await db.rollback()
-        logger.warning("조회수 증가 실패: id=%s (기존 값 사용: %d)", announcement_id, new_view_count)
+        logger.warning("조회수 증가 실패: announcement_id=%d (기존 값 사용: %d)", announcement_id, new_view_count)
 
     # 타입에 따라 start/end 포함 여부 결정
     a_type = row.get("announcement_type")
@@ -269,5 +269,5 @@ async def get_announcement_detail(
         end_at=end_at,
     )
 
-    logger.info("상세 조회 성공: id=%s, type=%s", announcement_id, a_type)
+    logger.info("상세 조회 성공: announcement_id=%d, type=%s", announcement_id, a_type)
     return resp
