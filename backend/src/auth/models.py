@@ -1,9 +1,12 @@
 """
 데이터베이스 모델
 """
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 from sqlalchemy import Integer, String, DateTime, func, Boolean, ForeignKey
 from sqlalchemy.orm import declarative_base, Mapped, mapped_column, relationship
+
+if TYPE_CHECKING:
+    from src.bookmark.models import Bookmark
 
 Base = declarative_base()
 
@@ -28,6 +31,9 @@ class User(Base):
 
     # Token relationships
     refresh_tokens: Mapped[list["RefreshToken"]] = relationship("RefreshToken", back_populates="user", cascade="all, delete-orphan")
+    
+    # Bookmark relationships
+    bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="user", cascade="all, delete-orphan")
 
 class RefreshToken(Base):
     """

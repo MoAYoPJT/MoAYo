@@ -1,0 +1,160 @@
+"""
+북마크 서비스 로직
+"""
+from typing import Optional, List
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+import logging
+
+from .models import Bookmark
+from src.announcements.models import Announcement
+
+logger = logging.getLogger(__name__)
+
+
+async def get_bookmark(
+    db: AsyncSession,
+    user_id: int,
+    announcement_id: int
+) -> Optional[Bookmark]:
+    """
+    특정 북마크 조회
+    
+    Args:
+        db: 데이터베이스 세션
+        user_id: 사용자 ID
+        announcement_id: 공지사항 ID
+        
+    Returns:
+        Optional[Bookmark]: 북마크 객체 또는 None
+    """
+    query = select(Bookmark).where(
+        Bookmark.user_id == user_id,
+        Bookmark.announcement_id == announcement_id
+    )
+    result = await db.execute(query)
+    return result.scalar_one_or_none()
+
+
+async def create_bookmark(
+    db: AsyncSession,
+    user_id: int,
+    announcement_id: int
+) -> Bookmark:
+    """
+    북마크 생성
+    
+    Args:
+        db: 데이터베이스 세션
+        user_id: 사용자 ID
+        announcement_id: 공지사항 ID
+        
+    Returns:
+        Bookmark: 생성된 북마크 객체
+        
+    Raises:
+        IntegrityError: 중복 북마크 시도
+        BookmarkNotFoundException: 공지사항이 존재하지 않을 때
+    """
+    logger.info(f"북마크 생성 시도: user_id={user_id}, announcement_id={announcement_id}")
+    
+    try:
+        # 공지사항이 존재하는지 확인
+        announcement_query = select(Announcement).where(Announcement.id == announcement_id)
+        announcement_result = await db.execute(announcement_query)
+        announcement = announcement_result.scalar_one_or_none()
+        
+        if not announcement:
+            from .exceptions import BookmarkNotFoundException
+            raise BookmarkNotFoundException(announcement_id)
+        
+        # 이미 북마크가 있는지 확인
+        existing_bookmark = await get_bookmark(db, user_id, announcement_id)
+        if existing_bookmark:
+            from .exceptions import BookmarkAlreadyExistsException
+            raise BookmarkAlreadyExistsException(announcement_id)
+        
+        # 북마크 생성
+        new_bookmark = Bookmark(
+            user_id=user_id,
+            announcement_id=announcement_id
+        )
+        db.add(new_bookmark)
+        await db.commit()
+        await db.refresh(new_bookmark)
+        
+        logger.info(f"북마크 생성 성공: user_id={user_id}, announcement_id={announcement_id}")
+        return new_bookmark
+        
+    except IntegrityError as e:
+        await db.rollback()
+        logger.error(f"북마크 생성 중 무결성 오류: {e}")
+        from .exceptions import BookmarkAlreadyExistsException
+        raise BookmarkAlreadyExistsException(announcement_id)
+    except Exception as e:
+        await db.rollback()
+        logger.error(f"북마크 생성 중 예상치 못한 오류: {e}")
+        raise
+
+
+# async def delete_bookmark(
+#     db: AsyncSession,
+#     user_id: int,
+#     announcement_id: int
+# ) -> bool:
+#     """
+#     북마크 삭제
+#     
+#     Args:
+#         db: 데이터베이스 세션
+#         user_id: 사용자 ID
+#         announcement_id: 공지사항 ID
+#         
+#     Returns:
+#         bool: 삭제 성공 여부
+#         
+#     Raises:
+#         BookmarkNotFoundException: 북마크를 찾을 수 없을 때
+#     """
+#     logger.info(f"북마크 삭제 시도: user_id={user_id}, announcement_id={announcement_id}")
+#     
+#     bookmark = await get_bookmark(db, user_id, announcement_id)
+#     if not bookmark:
+#         from .exceptions import BookmarkNotFoundException
+#         raise BookmarkNotFoundException(announcement_id)
+#     
+#     await db.delete(bookmark)
+#     await db.commit()
+#     
+#     logger.info(f"북마크 삭제 성공: user_id={user_id}, announcement_id={announcement_id}")
+#     return True
+
+
+# async def get_user_bookmarks(
+#     db: AsyncSession,
+#     user_id: int,
+#     skip: int = 0,
+#     limit: int = 10
+# ) -> List[Bookmark]:
+#     """
+#     사용자의 북마크 목록 조회
+#     
+#     Args:
+#         db: 데이터베이스 세션
+#         user_id: 사용자 ID
+#         skip: 건너뛸 개수
+#         limit: 조회할 개수
+#         
+#     Returns:
+#         List[Bookmark]: 북마크 목록
+#     """
+#     query = select(Bookmark).where(
+#         Bookmark.user_id == user_id
+#     ).order_by(
+#         Bookmark.created_at.desc()
+#     ).offset(skip).limit(limit)
+#     
+#     result = await db.execute(query)
+#     return result.scalars().all()
+

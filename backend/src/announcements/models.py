@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     # 타입 체크시에만 임포트(순환 참조 방지)
     from src.admin.models import SourceSite
+    from src.bookmark.models import Bookmark
 
 class Announcement(Base):
     __tablename__ = "announcements"
@@ -49,6 +50,9 @@ class Announcement(Base):
         back_populates="announcements",
         lazy="joined",
     )
+    
+    # Bookmark relationships
+    bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="announcement", cascade="all, delete-orphan")
 
 # 조회 최적화 인덱스
 Index("ix_announcements_type_posted", Announcement.announcement_type, Announcement.posted_at.desc())
