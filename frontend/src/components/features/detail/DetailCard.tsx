@@ -5,14 +5,15 @@ import {
   HStack,
   Heading,
   Icon,
+  IconButton,
   Image,
   Link,
   Separator,
-  Tag,
   Text,
   VStack,
 } from "@chakra-ui/react";
-import { Calendar, Eye, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import { FiBookmark } from "react-icons/fi";
 
 export interface DetailCardProps {
   // 기본 정보
@@ -35,6 +36,7 @@ export interface DetailCardProps {
     alt: string;
   };
   thumbnailUrl?: string;
+  children?: React.ReactNode; // 커스텀 이미지 영역 (예: ImageCarousel)
 
   // 분류 및 상태
   category?: string;
@@ -52,88 +54,94 @@ const DetailCard = ({
   source,
   image,
   thumbnailUrl,
-  category,
-  status,
+  children,
   onViewAllPosts,
 }: DetailCardProps) => {
   return (
-    <Card.Root>
-      <Card.Body p={8}>
-        <VStack gap={6} align="stretch">
-          {/* 카테고리, 상태, 메타데이터 */}
-          <HStack justify="space-between" align="center">
-            <HStack gap={2}>
-              {category && (
-                <Tag.Root colorPalette="green" size="sm">
-                  <Tag.Label>{category}</Tag.Label>
-                </Tag.Root>
-              )}
-              {status && (
-                <Tag.Root colorPalette="blue" size="sm">
-                  <Tag.Label>{status}</Tag.Label>
-                </Tag.Root>
-              )}
-            </HStack>
-
-            <HStack gap={4} color="gray.600" fontSize="sm">
-              {views && (
-                <HStack gap={1}>
-                  <Icon as={Eye} boxSize={4} />
-                  <Text>{views.toLocaleString()}</Text>
-                </HStack>
-              )}
-              <HStack gap={1}>
-                <Icon as={Calendar} boxSize={4} />
-                <Text>{date}</Text>
-              </HStack>
-            </HStack>
+    <Card.Root variant="subtle" border="none" boxShadow="none" bg="transparent">
+      <Card.Body p={{ base: 4, md: 8 }}>
+        <VStack gap={4} align="stretch">
+          {/* 제목과 북마크 */}
+          <HStack justify="space-between" align="flex-start" pb={4}>
+            <Heading
+              as="h1"
+              fontSize={{ base: "xl", md: "2xl" }}
+              fontWeight="bold"
+              color="gray.900"
+              lineHeight="1.4"
+              flex={1}
+            >
+              {title}
+            </Heading>
+            <IconButton
+              aria-label="북마크"
+              variant="ghost"
+              size="lg"
+              color="gray.600"
+              _hover={{ color: "brand.500", bg: "gray.50" }}
+              _active={{ color: "brand.600" }}
+            >
+              <FiBookmark size={24} />
+            </IconButton>
           </HStack>
 
-          {/* 제목 */}
-          <Heading as="h1" textStyle="heading-lg" color="gray.900">
-            {title}
-          </Heading>
+          {/* 구분선 (상단) */}
+          <Separator borderColor="gray.300" />
 
-          {/* 출처 */}
-          {source && (
-            <HStack gap={2} justify="flex-end">
-              <Text fontSize="sm" color="gray.600">
-                작성자:
+          {/* 메타 정보 테이블 (한 행) */}
+          <HStack
+            py={3}
+            borderBottom="1px solid"
+            borderColor="gray.300"
+            gap={{ base: 4, md: 8 }}
+            flexWrap="wrap"
+            fontSize="sm"
+          >
+            {/* 작성일 */}
+            <HStack gap={2}>
+              <Text color="gray.600" fontWeight="medium">
+                작성일
               </Text>
-              <Link
-                href={source.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                color="blue.500"
-                fontSize="sm"
-                _hover={{ textDecoration: "underline" }}
-              >
-                <HStack gap={1}>
-                  <Text>{source.name}</Text>
-                  <Icon as={ExternalLink} boxSize={3} />
-                </HStack>
-              </Link>
+              <Text color="gray.700">{date}</Text>
             </HStack>
-          )}
 
-          <Separator />
+            {/* 출처 */}
+            {source && (
+              <HStack gap={2}>
+                <Text color="gray.600" fontWeight="medium">
+                  출처
+                </Text>
+                <Link
+                  href={source.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  color="blue.500"
+                  _hover={{ textDecoration: "underline" }}
+                >
+                  <HStack gap={1}>
+                    <Text>{source.name}</Text>
+                    <Icon as={ExternalLink} boxSize={3} />
+                  </HStack>
+                </Link>
+              </HStack>
+            )}
 
-          {/* 이미지 */}
-          {(image || thumbnailUrl) && (
-            <Box>
-              <Image
-                src={image?.src || thumbnailUrl}
-                alt={image?.alt || title}
-                borderRadius="lg"
-                w="full"
-                h="auto"
-                objectFit="cover"
-              />
-            </Box>
-          )}
+            {/* 조회수 */}
+            {views && (
+              <HStack gap={2}>
+                <Text color="gray.600" fontWeight="medium">
+                  조회수
+                </Text>
+                <Text color="gray.700">{views.toLocaleString()}회</Text>
+              </HStack>
+            )}
+          </HStack>
 
-          {/* 내용 */}
-          <Box>
+          {/* 구분선 (하단) - 제거하거나 유지 */}
+          {/* <Separator borderColor="gray.300" /> */}
+
+          {/* 본문 내용 */}
+          <Box py={4}>
             <Text
               whiteSpace="pre-line"
               lineHeight="1.8"
@@ -144,33 +152,46 @@ const DetailCard = ({
             </Text>
           </Box>
 
-          <Separator />
+          {/* 커스텀 children (예: ImageCarousel) 또는 기본 이미지 */}
+          {children ? (
+            <Box>{children}</Box>
+          ) : (
+            (image || thumbnailUrl) && (
+              <Box>
+                <Image
+                  src={image?.src || thumbnailUrl}
+                  alt={image?.alt || title}
+                  borderRadius="md"
+                  w="full"
+                  h="auto"
+                  objectFit="cover"
+                />
+              </Box>
+            )
+          )}
 
-          {/* 액션 버튼들 */}
-          <HStack gap={4} justify="center">
-            {onViewAllPosts && (
-              <Button
-                variant="outline"
-                colorPalette="blue"
-                onClick={onViewAllPosts}
-                flex={1}
-                maxW="200px"
-              >
-                전체 게시글 보기
-              </Button>
-            )}
-            {source && (
-              <Button
-                variant="outline"
-                colorPalette="brand"
-                onClick={() => window.open(source.url, "_blank")}
-                flex={1}
-                maxW="200px"
-              >
-                원본 공지글 보러가기
-              </Button>
-            )}
-          </HStack>
+          {/* 하단 구분선 */}
+          <Separator borderColor="gray.200" />
+
+          {/* 하단 액션 버튼 (옵션) */}
+          {(onViewAllPosts || source) && (
+            <HStack gap={3} justify="center" pt={2}>
+              {onViewAllPosts && (
+                <Button variant="outline" size="sm" onClick={onViewAllPosts}>
+                  전체 게시글 보기
+                </Button>
+              )}
+              {source && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.open(source.url, "_blank")}
+                >
+                  원본 공지글 보러가기
+                </Button>
+              )}
+            </HStack>
+          )}
         </VStack>
       </Card.Body>
     </Card.Root>

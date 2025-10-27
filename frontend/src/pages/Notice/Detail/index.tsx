@@ -60,6 +60,7 @@ const NoticeDetailPage = () => {
     title: displayNotice.title,
     content: displayNotice.summary,
     date: new Date(displayNotice.posted_at).toLocaleDateString("ko-KR"),
+    views: 3104, // 임시 조회수
     source: {
       name: displayNotice.location,
       url: "#",

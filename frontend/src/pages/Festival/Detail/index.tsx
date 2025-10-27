@@ -1,7 +1,7 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { Container, VStack } from "@chakra-ui/react";
-import BackButton from "@/components/common/backbutton/BackButton";
 import DetailCard from "@/components/features/detail/DetailCard";
+import ImageCarousel from "@/components/features/detail/ImageCarousel";
 import mockData from "@/mocks/main.json";
 
 export interface FestivalDetailPageProps {
@@ -60,6 +60,7 @@ const FestivalDetailPage = () => {
     title: displayFestival.title,
     content: displayFestival.summary,
     date: new Date(displayFestival.posted_at).toLocaleDateString("ko-KR"),
+    views: 3104, // 임시 조회수
     source: {
       name: displayFestival.location,
       url: "#",
@@ -73,7 +74,6 @@ const FestivalDetailPage = () => {
   return (
     <Container maxW="4xl" py={8}>
       <VStack gap={6} align="stretch">
-        <BackButton onBack={detailProps.onBack} />
         <DetailCard
           title={detailProps.title}
           content={detailProps.content}
@@ -85,7 +85,15 @@ const FestivalDetailPage = () => {
           category={detailProps.category}
           status={detailProps.status}
           onViewAllPosts={detailProps.onViewAllPosts}
-        />
+        >
+          {/* 이미지 캐러셀을 children으로 전달 */}
+          {displayFestival.images && displayFestival.images.length > 0 && (
+            <ImageCarousel
+              images={displayFestival.images}
+              alt={displayFestival.title}
+            />
+          )}
+        </DetailCard>
       </VStack>
     </Container>
   );

@@ -10,6 +10,7 @@ export type MainItem = {
   posted_at: string;
   announcement_type: string;
   thumbnail_url: string;
+  images?: string[]; // 축제용 이미지 배열 (선택적)
 };
 
 export type MainResponse = {

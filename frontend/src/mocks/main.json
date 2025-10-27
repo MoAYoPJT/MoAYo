@@ -99,7 +99,13 @@
       "location": "서울특별시 강남구 삼성동",
       "posted_at": "2025-10-20T18:15:00Z",
       "announcement_type": "축제",
-      "thumbnail_url": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&h=300&fit=crop",
+      "images": [
+        "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=800&h=600&fit=crop"
+      ]
     },
     {
       "id": 102,
@@ -108,7 +114,13 @@
       "location": "서울특별시 강남구 삼성동",
       "posted_at": "2025-10-19T17:00:00Z",
       "announcement_type": "축제",
-      "thumbnail_url": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=400&h=300&fit=crop",
+      "images": [
+        "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=800&h=600&fit=crop"
+      ]
     },
     {
       "id": 103,
@@ -117,7 +129,13 @@
       "location": "서울특별시 강남구 청담동",
       "posted_at": "2025-10-18T15:30:00Z",
       "announcement_type": "축제",
-      "thumbnail_url": "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=400&h=300&fit=crop",
+      "images": [
+        "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1558769132-cb1aea3c7e5d?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1509631179647-0177331693ae?w=800&h=600&fit=crop"
+      ]
     },
     {
       "id": 104,
@@ -126,7 +144,13 @@
       "location": "서울특별시 강남구 논현동",
       "posted_at": "2025-10-17T19:00:00Z",
       "announcement_type": "축제",
-      "thumbnail_url": "https://images.unsplash.com/photo-1542831371-d531d36971e6?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1542831371-d531d36971e6?w=400&h=300&fit=crop",
+      "images": [
+        "https://images.unsplash.com/photo-1542831371-d531d36971e6?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1555243896-c709bfa0b564?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&h=600&fit=crop"
+      ]
     },
     {
       "id": 105,
@@ -135,7 +159,13 @@
       "location": "서울특별시 강남구",
       "posted_at": "2025-10-16T16:00:00Z",
       "announcement_type": "축제",
-      "thumbnail_url": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&h=300&fit=crop",
+      "images": [
+        "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1511192336575-5a79af67a629?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1506157786151-b8491531f063?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1501612780327-45045538702b?w=800&h=600&fit=crop"
+      ]
     },
     {
       "id": 106,
@@ -144,7 +174,13 @@
       "location": "서울특별시 강남구 삼성동",
       "posted_at": "2025-10-15T12:00:00Z",
       "announcement_type": "축제",
-      "thumbnail_url": "https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=400&h=300&fit=crop",
+      "images": [
+        "https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1495446815901-a7297e633e8d?w=800&h=600&fit=crop"
+      ]
     },
     {
       "id": 107,
@@ -153,7 +189,13 @@
       "location": "서울특별시 강남구",
       "posted_at": "2025-10-14T18:15:00Z",
       "announcement_type": "축제",
-      "thumbnail_url": "https://images.unsplash.com/photo-1489599808001-5b4b0b5b5b5b?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1489599808001-5b4b0b5b5b5b?w=400&h=300&fit=crop",
+      "images": [
+        "https://images.unsplash.com/photo-1489599808001-5b4b0b5b5b5b?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1485846234645-a62644f84728?w=800&h=600&fit=crop"
+      ]
     },
     {
       "id": 108,
@@ -162,7 +204,13 @@
       "location": "서울특별시 강남구 신사동",
       "posted_at": "2025-10-13T17:00:00Z",
       "announcement_type": "축제",
-      "thumbnail_url": "https://images.unsplash.com/photo-1472653431158-6364773b2a56?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1472653431158-6364773b2a56?w=400&h=300&fit=crop",
+      "images": [
+        "https://images.unsplash.com/photo-1472653431158-6364773b2a56?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1508700929628-666bc8bd84ea?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1504609773096-104ff2c73ba4?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1545128485-c400e7702796?w=800&h=600&fit=crop"
+      ]
     },
     {
       "id": 109,
@@ -171,7 +219,13 @@
       "location": "서울특별시 강남구",
       "posted_at": "2025-10-12T19:30:00Z",
       "announcement_type": "축제",
-      "thumbnail_url": "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=400&h=300&fit=crop",
+      "images": [
+        "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1482192596544-9eb780fc7f66?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=800&h=600&fit=crop"
+      ]
     }
   ]
 }

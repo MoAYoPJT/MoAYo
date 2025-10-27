@@ -102,3 +102,8 @@ button:focus-visible {
 .swiper-button-prev {
   display: none !important;
 }
+
+/* Swiper Thumbs 커스텀 스타일 */
+.swiper-slide-thumb-active {
+  border-color: #268eff !important;
+}
