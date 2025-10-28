@@ -98,37 +98,37 @@ async def create_bookmark(
         raise
 
 
-# async def delete_bookmark(
-#     db: AsyncSession,
-#     user_id: int,
-#     announcement_id: int
-# ) -> bool:
-#     """
-#     북마크 삭제
-#     
-#     Args:
-#         db: 데이터베이스 세션
-#         user_id: 사용자 ID
-#         announcement_id: 공지사항 ID
-#         
-#     Returns:
-#         bool: 삭제 성공 여부
-#         
-#     Raises:
-#         BookmarkNotFoundException: 북마크를 찾을 수 없을 때
-#     """
-#     logger.info(f"북마크 삭제 시도: user_id={user_id}, announcement_id={announcement_id}")
-#     
-#     bookmark = await get_bookmark(db, user_id, announcement_id)
-#     if not bookmark:
-#         from .exceptions import BookmarkNotFoundException
-#         raise BookmarkNotFoundException(announcement_id)
-#     
-#     await db.delete(bookmark)
-#     await db.commit()
-#     
-#     logger.info(f"북마크 삭제 성공: user_id={user_id}, announcement_id={announcement_id}")
-#     return True
+async def delete_bookmark(
+    db: AsyncSession,
+    user_id: int,
+    announcement_id: int
+) -> bool:
+    """
+    북마크 삭제
+    
+    Args:
+        db: 데이터베이스 세션
+        user_id: 사용자 ID
+        announcement_id: 공지사항 ID
+        
+    Returns:
+        bool: 삭제 성공 여부
+        
+    Raises:
+        BookmarkNotFoundException: 북마크를 찾을 수 없을 때
+    """
+    logger.info(f"북마크 삭제 시도: user_id={user_id}, announcement_id={announcement_id}")
+    
+    bookmark = await get_bookmark(db, user_id, announcement_id)
+    if not bookmark:
+        from .exceptions import BookmarkNotFoundException
+        raise BookmarkNotFoundException(announcement_id)
+    
+    await db.delete(bookmark)
+    await db.commit()
+    
+    logger.info(f"북마크 삭제 성공: user_id={user_id}, announcement_id={announcement_id}")
+    return True
 
 
 # async def get_user_bookmarks(

@@ -47,33 +47,33 @@ async def create_bookmark(
     }
 
 
-# @router.delete("/bookmark/{announcement_id}", status_code=status.HTTP_200_OK)
-# async def delete_bookmark(
-#     announcement_id: int,
-#     db: AsyncSession = Depends(get_db),
-#     current_user: User = Depends(get_current_user)
-# ):
-#     """
-#     북마크 삭제 (게시글 상세 페이지에서 사용)
-#     
-#     Args:
-#         announcement_id: 북마크 해제할 공지사항 ID
-#         db: 데이터베이스 세션
-#         current_user: 현재 로그인한 사용자
-#         
-#     Returns:
-#         dict: 삭제 결과 메시지
-#     """
-#     logger.info(f"북마크 삭제 API 호출: user_id={current_user.id}, announcement_id={announcement_id}")
-#     
-#     await service.delete_bookmark(db, current_user.id, announcement_id)
-#     
-#     logger.info(f"북마크 삭제 완료: user_id={current_user.id}, announcement_id={announcement_id}")
-#     return {
-#         "message": "북마크가 삭제되었습니다.",
-#         "user_id": current_user.id,
-#         "announcement_id": announcement_id
-#     }
+@router.delete("/bookmark/{announcement_id}", status_code=status.HTTP_200_OK)
+async def delete_bookmark(
+    announcement_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    북마크 삭제 (게시글 상세 페이지에서 사용)
+    
+    Args:
+        announcement_id: 북마크 해제할 공지사항 ID
+        db: 데이터베이스 세션
+        current_user: 현재 로그인한 사용자
+        
+    Returns:
+        dict: 삭제 결과 메시지
+    """
+    logger.info(f"북마크 삭제 API 호출: user_id={current_user.id}, announcement_id={announcement_id}")
+    
+    await service.delete_bookmark(db, current_user.id, announcement_id)
+    
+    logger.info(f"북마크 삭제 완료: user_id={current_user.id}, announcement_id={announcement_id}")
+    return {
+        "message": "북마크가 삭제되었습니다.",
+        "user_id": current_user.id,
+        "announcement_id": announcement_id
+    }
 #
 #
 # @router.get("/bookmark", status_code=status.HTTP_200_OK)
