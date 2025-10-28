@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import { VStack, HStack, Text, Link, Icon } from "@chakra-ui/react";
 import { LuArrowLeft, LuMapPin } from "react-icons/lu";
-import BaseButton from "../../components/common/basebutton/BaseButton";
-import Dropdown from "../../components/common/dropdown/Dropdown";
-import SignupHeader from "../../components/features/signup/SignupHeader";
-import SignupLayout from "../../components/features/signup/SignupLayout";
+import BaseButton from "@/components/common/basebutton/BaseButton";
+import Dropdown from "@/components/common/dropdown/Dropdown";
+import SignupHeader from "@/components/features/signup/SignupHeader";
+import SignupLayout from "@/components/features/signup/SignupLayout";
 
 interface SignupStep3Props {
   onPrevious: () => void;

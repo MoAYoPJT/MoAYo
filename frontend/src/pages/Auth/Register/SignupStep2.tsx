@@ -19,9 +19,9 @@ import {
   LuArrowRight,
   LuX,
 } from "react-icons/lu";
-import BaseButton from "../../components/common/basebutton/BaseButton";
-import SignupHeader from "../../components/features/signup/SignupHeader";
-import SignupLayout from "../../components/features/signup/SignupLayout";
+import BaseButton from "@/components/common/basebutton/BaseButton";
+import SignupHeader from "@/components/features/signup/SignupHeader";
+import SignupLayout from "@/components/features/signup/SignupLayout";
 
 interface SignupStep2Props {
   onNext: () => void;

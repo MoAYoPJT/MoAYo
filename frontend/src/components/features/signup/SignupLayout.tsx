@@ -1,4 +1,5 @@
 import { Flex, Container, Box, VStack, Text, Link } from "@chakra-ui/react";
+import { useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 
 interface SignupLayoutProps {
@@ -6,6 +7,8 @@ interface SignupLayoutProps {
 }
 
 const SignupLayout = ({ children }: SignupLayoutProps) => {
+  const navigate = useNavigate();
+
   return (
     <Flex minH="100vh" bg="gray.50" align="center" justify="center" p={4}>
       <Container maxW="md">
@@ -23,9 +26,10 @@ const SignupLayout = ({ children }: SignupLayoutProps) => {
             <Text textAlign="center" textStyle="body-sm" color="gray.600">
               이미 계정이 있으신가요?{" "}
               <Link
-                href="/login"
+                onClick={() => navigate("/login")}
                 color="brand.500"
                 _hover={{ textDecoration: "underline" }}
+                cursor="pointer"
               >
                 로그인
               </Link>

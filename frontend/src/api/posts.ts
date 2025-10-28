@@ -5,7 +5,7 @@ import type { MainResponse } from "../mocks/api";
 // API 설정
 const API_CONFIG = {
   // Mock API 사용 여부 (개발 중에는 true, 배포 시에는 false)
-  USE_MOCK_API: true,
+  USE_MOCK_API: import.meta.env.VITE_USE_MOCK_API === "true",
 
   // 실제 API 엔드포인트
   ENDPOINTS: {

@@ -15,7 +15,7 @@ def test_delete_site_success(client, override_db_dependency_for_site, override_a
     존재하는 사이트를 삭제할 때 정상적으로 삭제되는지 확인
     """
     site_id = 1
-    response = client.delete(f"/admin/site/{site_id}", headers=admin_auth_headers)
+    response = client.delete(f"/api/admin/site/{site_id}", headers=admin_auth_headers)
     
     assert response.status_code == 200
 
@@ -28,7 +28,7 @@ def test_delete_site_not_found(client, override_db_dependency_for_site, override
     없는 사이트 ID로 삭제 시 404 에러를 반환하는지 확인
     """
     site_id = 999
-    response = client.delete(f"/admin/site/{site_id}", headers=admin_auth_headers)
+    response = client.delete(f"/api/admin/site/{site_id}", headers=admin_auth_headers)
     
     assert response.status_code == 404
     data = response.json()
@@ -45,7 +45,7 @@ def test_delete_site_verify_response(client, override_db_dependency_for_site, ov
     site_id = 1
     
     # 삭제
-    delete_response = client.delete(f"/admin/site/{site_id}", headers=admin_auth_headers)
+    delete_response = client.delete(f"/api/admin/site/{site_id}", headers=admin_auth_headers)
     
     # 200 OK 반환 확인
     assert delete_response.status_code == 200
@@ -53,8 +53,8 @@ def test_delete_site_verify_response(client, override_db_dependency_for_site, ov
     # 응답 메시지 확인
     data = delete_response.json()
     assert "message" in data
-    assert "site_id" in data
-    assert data["site_id"] == site_id
+    assert "id" in data
+    assert data["id"] == site_id
 
 
 @pytest.mark.parametrize("override_db_dependency_for_site", 
@@ -65,7 +65,7 @@ def test_delete_site_database_error(client, override_db_dependency_for_site, ove
     데이터베이스 오류 발생 시 500 에러를 반환하는지 확인
     """
     site_id = 1
-    response = client.delete(f"/admin/site/{site_id}", headers=admin_auth_headers)
+    response = client.delete(f"/api/admin/site/{site_id}", headers=admin_auth_headers)
     
     assert response.status_code in [500, 400]
     data = response.json()

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { VStack } from "@chakra-ui/react";
-import BaseButton from "../../components/common/basebutton/BaseButton";
-import TextInput from "../../components/common/input/TextInput";
-import SignupHeader from "../../components/features/signup/SignupHeader";
-import SignupLayout from "../../components/features/signup/SignupLayout";
+import BaseButton from "@/components/common/basebutton/BaseButton";
+import TextInput from "@/components/common/input/TextInput";
+import SignupHeader from "@/components/features/signup/SignupHeader";
+import SignupLayout from "@/components/features/signup/SignupLayout";
 
 interface SignupStep1Props {
   onNext: () => void;

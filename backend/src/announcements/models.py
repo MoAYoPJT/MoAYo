@@ -18,7 +18,7 @@ class Announcement(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     site_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey("source_sites.site_id", ondelete="SET NULL"),
+        ForeignKey("source_sites.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
