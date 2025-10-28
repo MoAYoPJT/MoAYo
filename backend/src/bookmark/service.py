@@ -131,30 +131,36 @@ async def delete_bookmark(
     return True
 
 
-# async def get_user_bookmarks(
-#     db: AsyncSession,
-#     user_id: int,
-#     skip: int = 0,
-#     limit: int = 10
-# ) -> List[Bookmark]:
-#     """
-#     사용자의 북마크 목록 조회
-#     
-#     Args:
-#         db: 데이터베이스 세션
-#         user_id: 사용자 ID
-#         skip: 건너뛸 개수
-#         limit: 조회할 개수
-#         
-#     Returns:
-#         List[Bookmark]: 북마크 목록
-#     """
-#     query = select(Bookmark).where(
-#         Bookmark.user_id == user_id
-#     ).order_by(
-#         Bookmark.created_at.desc()
-#     ).offset(skip).limit(limit)
-#     
-#     result = await db.execute(query)
-#     return result.scalars().all()
+async def get_user_bookmarks(
+    db: AsyncSession,
+    user_id: int,
+    skip: int = 0,
+    limit: int = 10
+) -> List[Bookmark]:
+    """
+    사용자의 북마크 목록 조회 (공지사항 정보 포함)
+    
+    Args:
+        db: 데이터베이스 세션
+        user_id: 사용자 ID
+        skip: 건너뛸 개수
+        limit: 조회할 개수
+        
+    Returns:
+        List[Bookmark]: 공지사항 정보가 포함된 북마크 목록
+    """
+    from sqlalchemy.orm import joinedload
+    
+    query = (
+        select(Bookmark)
+        .where(Bookmark.user_id == user_id)
+        .options(joinedload(Bookmark.announcement))  # 공지사항 정보 로드
+        .order_by(Bookmark.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    
+    result = await db.execute(query)
+    # unique()를 사용하여 중복 제거
+    return list(result.unique().scalars().all())
 

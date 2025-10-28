@@ -2,6 +2,7 @@
 북마크 테스트 공통 설정 및 Fixture
 """
 import pytest
+import re
 from fastapi.testclient import TestClient
 from unittest.mock import MagicMock, AsyncMock
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -168,6 +169,7 @@ def override_db_dependency_for_bookmark(request):
     북마크 테스트에 대한 get_db 종속성을 재정의하는 fixture
     """
     bookmark_to_return = getattr(request, 'param', {}).get('bookmark', None)
+    bookmarks_to_return = getattr(request, 'param', {}).get('bookmarks', None)
     announcement_exists = getattr(request, 'param', {}).get('announcement_exists', True)
     should_raise_exception = getattr(request, 'param', {}).get('exception', False)
     
@@ -176,6 +178,50 @@ def override_db_dependency_for_bookmark(request):
         announcement_exists, 
         should_raise_exception
     )
+    
+    # 북마크 목록 조회를 위한 추가 처리
+    if bookmarks_to_return is not None:
+        async def mock_execute_for_bookmarks_list(*args, **kwargs):
+            mock_result = MagicMock()
+            
+            # 모든 북마크 생성
+            all_mock_bookmarks = []
+            for bm_data in bookmarks_to_return:
+                announcement_id = bm_data.get('announcement_id', 101)
+                mock_bookmark = Bookmark(
+                    user_id=1,
+                    announcement_id=announcement_id,
+                    created_at=datetime.now(),
+                    announcement=TEST_ANNOUNCEMENT  # 공지사항 정보 포함
+                )
+                all_mock_bookmarks.append(mock_bookmark)
+            
+            # 페이징은 쿼리 파싱 대신 항상 전체를 반환하도록 함
+            # (실제 DB에서는 SQLAlchemy가 offset/limit을 처리하므로)
+            paginated_bookmarks = all_mock_bookmarks
+            
+            # unique().scalars().all() 체이닝을 위한 모의 설정
+            mock_scalars = MagicMock()
+            mock_scalars.all.return_value = paginated_bookmarks
+            
+            mock_unique = MagicMock()
+            mock_unique.scalars.return_value = mock_scalars
+            
+            mock_result.unique.return_value = mock_unique
+            
+            return mock_result
+        
+        # 기존 execute를 대체
+        async def new_execute(*args, **kwargs):
+            # 북마크 목록 조회 쿼리 체크
+            query_str = str(args[0]) if args else ""
+            if "joinedload" in query_str.lower() or "select" in query_str.lower():
+                return await mock_execute_for_bookmarks_list(*args, **kwargs)
+            else:
+                # 기존 로직 실행
+                return await mock_session.execute(*args, **kwargs)
+        
+        mock_session.execute = new_execute
     
     async def override_get_db():
         yield mock_session

@@ -7,10 +7,17 @@ from typing import Optional
 
 
 class BookmarkResponse(BaseModel):
-    """북마크 응답 스키마"""
+    """북마크 응답 스키마 (공지사항 정보 포함)"""
     user_id: int = Field(..., description="사용자 ID")
     announcement_id: int = Field(..., description="공지사항 ID")
     created_at: datetime = Field(..., description="북마크 생성 시각")
+    
+    # 공지사항 정보
+    title: Optional[str] = Field(None, description="공지사항 제목")
+    thumbnail_url: Optional[str] = Field(None, description="썸네일 URL")
+    origin_url: Optional[str] = Field(None, description="원본 URL")
+    posted_at: Optional[datetime] = Field(None, description="게시일시")
+    announcement_type: Optional[str] = Field(None, description="공지사항 유형")
     
     class Config:
         from_attributes = True

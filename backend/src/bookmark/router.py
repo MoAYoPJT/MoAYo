@@ -74,67 +74,62 @@ async def delete_bookmark(
         "user_id": current_user.id,
         "announcement_id": announcement_id
     }
-#
-#
-# @router.get("/bookmark", status_code=status.HTTP_200_OK)
-# async def get_bookmarks(
-#     skip: int = Query(0, ge=0, description="건너뛸 개수"),
-#     limit: int = Query(10, ge=1, le=100, description="조회할 개수"),
-#     db: AsyncSession = Depends(get_db),
-#     current_user: User = Depends(get_current_user)
-# ):
-#     """
-#     북마크 목록 조회 (마이페이지에서 사용)
-#     
-#     Args:
-#         skip: 건너뛸 개수
-#         limit: 조회할 개수
-#         db: 데이터베이스 세션
-#         current_user: 현재 로그인한 사용자
-#         
-#     Returns:
-#         dict: 북마크 목록과 페이징 정보
-#     """
-#     logger.info(f"북마크 목록 조회 API 호출: user_id={current_user.id}, skip={skip}, limit={limit}")
-#     
-#     bookmarks = await service.get_user_bookmarks(db, current_user.id, skip, limit)
-#     
-#     logger.info(f"북마크 목록 조회 완료: user_id={current_user.id}, count={len(bookmarks)}")
-#     return {
-#         "bookmarks": [schemas.BookmarkResponse.model_validate(b) for b in bookmarks],
-#         "total": len(bookmarks),
-#         "page": (skip // limit) + 1 if limit > 0 else 1,
-#         "size": len(bookmarks)
-#     }
-#
-#
-# @router.get("/bookmark/status/{announcement_id}", status_code=status.HTTP_200_OK)
-# async def check_bookmark_status(
-#     announcement_id: int,
-#     db: AsyncSession = Depends(get_db),
-#     current_user: User = Depends(get_current_user)
-# ):
-#     """
-#     북마크 상태 확인 (게시글 상세 페이지에서 사용)
-#     
-#     Args:
-#         announcement_id: 확인할 공지사항 ID
-#         db: 데이터베이스 세션
-#         current_user: 현재 로그인한 사용자
-#         
-#     Returns:
-#         dict: 북마크 여부 정보
-#     """
-#     logger.info(f"북마크 상태 확인 API 호출: user_id={current_user.id}, announcement_id={announcement_id}")
-#     
-#     bookmark = await service.get_bookmark(db, current_user.id, announcement_id)
-#     
-#     result = {
-#         "user_id": current_user.id,
-#         "announcement_id": announcement_id,
-#         "is_bookmarked": bookmark is not None,
-#         "created_at": bookmark.created_at.isoformat() if bookmark else None
-#     }
-#     
-#     logger.info(f"북마크 상태 확인 완료: is_bookmarked={result['is_bookmarked']}")
-#     return result
+
+
+@router.get("/bookmark", status_code=status.HTTP_200_OK)
+async def get_bookmarks(
+    skip: int = Query(0, ge=0, description="건너뛸 개수"),
+    limit: int = Query(10, ge=1, le=100, description="조회할 개수"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    북마크 목록 조회 (마이페이지에서 사용)
+    
+    Args:
+        skip: 건너뛸 개수
+        limit: 조회할 개수
+        db: 데이터베이스 세션
+        current_user: 현재 로그인한 사용자
+        
+    Returns:
+        dict: 북마크 목록과 페이징 정보
+    """
+    logger.info(f"북마크 목록 조회 API 호출: user_id={current_user.id}, skip={skip}, limit={limit}")
+    
+    bookmarks = await service.get_user_bookmarks(db, current_user.id, skip, limit)
+    
+    logger.info(f"북마크 목록 조회 완료: user_id={current_user.id}, count={len(bookmarks)}")
+    
+    # 북마크와 공지사항 정보를 결합한 응답 생성
+    bookmark_list = []
+    for bookmark in bookmarks:
+        if bookmark.announcement:
+            bookmark_list.append({
+                "user_id": bookmark.user_id,
+                "announcement_id": bookmark.announcement_id,
+                "created_at": bookmark.created_at.isoformat(),
+                "title": bookmark.announcement.title,
+                "thumbnail_url": bookmark.announcement.thumbnail_url,
+                "origin_url": bookmark.announcement.origin_url,
+                "posted_at": bookmark.announcement.posted_at.isoformat() if bookmark.announcement.posted_at else None,
+                "announcement_type": bookmark.announcement.announcement_type
+            })
+        else:
+            bookmark_list.append({
+                "user_id": bookmark.user_id,
+                "announcement_id": bookmark.announcement_id,
+                "created_at": bookmark.created_at.isoformat(),
+                "title": None,
+                "thumbnail_url": None,
+                "origin_url": None,
+                "posted_at": None,
+                "announcement_type": None
+            })
+    
+    return {
+        "bookmarks": bookmark_list,
+        "total": len(bookmarks),
+        "page": (skip // limit) + 1 if limit > 0 else 1,
+        "size": len(bookmarks)
+    }
