@@ -60,76 +60,79 @@ const DetailCard = ({
   return (
     <Card.Root variant="subtle" border="none" boxShadow="none" bg="transparent">
       <Card.Body p={{ base: 4, md: 8 }}>
-        <VStack gap={4} align="stretch">
-          {/* 제목과 북마크 */}
-          <HStack justify="space-between" align="flex-start" pb={4}>
-            <Heading
-              as="h1"
-              fontSize={{ base: "xl", md: "2xl" }}
-              fontWeight="bold"
-              color="gray.900"
-              lineHeight="1.4"
-              flex={1}
-            >
-              {title}
-            </Heading>
-            <IconButton
-              aria-label="북마크"
-              variant="ghost"
-              size="lg"
-              color="gray.600"
-              _hover={{ color: "brand.500", bg: "gray.50" }}
-              _active={{ color: "brand.600" }}
-            >
-              <FiBookmark size={24} />
-            </IconButton>
-          </HStack>
-
+        {/* 제목과 북마크 */}
+        <HStack pb={4}>
+          <IconButton
+            aria-label="북마크"
+            variant="ghost"
+            size="lg"
+            color="gray.600"
+            _hover={{ color: "brand.500", bg: "gray.50" }}
+            _active={{ color: "brand.600" }}
+            padding={0}
+          >
+            <FiBookmark size={24} />
+          </IconButton>
+          <Heading
+            as="h1"
+            fontSize={{ base: "xl", md: "2xl" }}
+            fontWeight="bold"
+            color="gray.900"
+            lineHeight="1.4"
+            flex={1}
+          >
+            {title}
+          </Heading>
+        </HStack>
+        <VStack align="stretch" gap={0}>
           {/* 구분선 (상단) */}
-          <Separator borderColor="gray.300" />
-
+          <Separator borderColor="gray.500" />
           {/* 메타 정보 테이블 (한 행) */}
           <HStack
             py={3}
             borderBottom="1px solid"
             borderColor="gray.300"
-            gap={{ base: 4, md: 8 }}
-            flexWrap="wrap"
+            justify="space-between"
             fontSize="sm"
+            flexWrap="wrap"
+            gap={0}
           >
-            {/* 작성일 */}
-            <HStack gap={2}>
-              <Text color="gray.600" fontWeight="medium">
-                작성일
-              </Text>
-              <Text color="gray.700">{date}</Text>
+            {/* 왼쪽 그룹: 작성일 + 출처 */}
+            <HStack gap={{ base: 4, md: 8 }} flexWrap="wrap">
+              {/* 작성일 */}
+              <HStack gap="65px">
+                <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                  작성일
+                </Text>
+                <Text color="gray.700">{date}</Text>
+              </HStack>
+
+              {/* 출처 */}
+              {source && (
+                <HStack gap="65px">
+                  <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                    출처
+                  </Text>
+                  <Link
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    color="blue.500"
+                    _hover={{ textDecoration: "underline" }}
+                  >
+                    <HStack gap={1}>
+                      <Text>{source.name}</Text>
+                      <Icon as={ExternalLink} boxSize={3} />
+                    </HStack>
+                  </Link>
+                </HStack>
+              )}
             </HStack>
 
-            {/* 출처 */}
-            {source && (
-              <HStack gap={2}>
-                <Text color="gray.600" fontWeight="medium">
-                  출처
-                </Text>
-                <Link
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  color="blue.500"
-                  _hover={{ textDecoration: "underline" }}
-                >
-                  <HStack gap={1}>
-                    <Text>{source.name}</Text>
-                    <Icon as={ExternalLink} boxSize={3} />
-                  </HStack>
-                </Link>
-              </HStack>
-            )}
-
-            {/* 조회수 */}
+            {/* 오른쪽: 조회수 */}
             {views && (
-              <HStack gap={2}>
-                <Text color="gray.600" fontWeight="medium">
+              <HStack gap="65px">
+                <Text color="gray.600" fontWeight="medium" minW="fit-content">
                   조회수
                 </Text>
                 <Text color="gray.700">{views.toLocaleString()}회</Text>

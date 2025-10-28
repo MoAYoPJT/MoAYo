@@ -72,13 +72,22 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
         >
           {images.map((image, index) => (
             <SwiperSlide key={index}>
-              <Image
-                src={image}
-                alt={`${alt} ${index + 1}`}
+              <Box
                 width="100%"
                 height="500px"
-                objectFit="cover"
-              />
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
+                bg="gray.50"
+              >
+                <Image
+                  src={image}
+                  alt={`${alt} ${index + 1}`}
+                  maxWidth="100%"
+                  maxHeight="100%"
+                  objectFit="contain"
+                />
+              </Box>
             </SwiperSlide>
           ))}
         </Swiper>
@@ -167,13 +176,18 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
                       borderColor: "var(--chakra-colors-brand-500)",
                     },
                   }}
+                  height="80px"
+                  display="flex"
+                  alignItems="center"
+                  justifyContent="center"
+                  bg="gray.50"
                 >
                   <Image
                     src={image}
                     alt={`썸네일 ${index + 1}`}
-                    width="100%"
-                    height="80px"
-                    objectFit="cover"
+                    maxWidth="100%"
+                    maxHeight="100%"
+                    objectFit="contain"
                   />
                 </Box>
               </SwiperSlide>
