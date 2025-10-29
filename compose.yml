@@ -1,11 +1,11 @@
 services:
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #   restart: always
-  #   environment:
-  #     - TZ=Asia/Seoul
-  #
+  frontend:
+    build:
+      context: ./frontend
+    restart: always
+    environment:
+      - TZ=Asia/Seoul
+
   backend:
     build:
       context: ./backend
