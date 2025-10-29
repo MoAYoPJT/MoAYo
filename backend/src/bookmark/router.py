@@ -54,7 +54,7 @@ async def delete_bookmark(
     current_user: User = Depends(get_current_user)
 ):
     """
-    북마크 삭제 (게시글 상세 페이지에서 사용)
+    북마크 삭제 (단일)
     
     Args:
         announcement_id: 북마크 해제할 공지사항 ID
@@ -73,6 +73,49 @@ async def delete_bookmark(
         "message": "북마크가 삭제되었습니다.",
         "user_id": current_user.id,
         "announcement_id": announcement_id
+    }
+
+
+@router.patch("/bookmark/delete", status_code=status.HTTP_200_OK)
+async def delete_bookmarks_bulk(
+    request: schemas.BulkDeleteBookmarkRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    북마크 일괄 삭제 (하드 삭제)
+    
+    Body:
+    {
+      "announcement_ids": [101, 102, 103]
+    }
+    
+    Args:
+        request: 삭제할 공지사항 ID 목록
+        db: 데이터베이스 세션
+        current_user: 현재 로그인한 사용자
+        
+    Returns:
+        dict: 삭제 결과 정보
+    """
+    logger.info(f"북마크 일괄 삭제 API 호출: user_id={current_user.id}, announcement_ids={request.announcement_ids}")
+    
+    deleted_count, failed_ids = await service.delete_bookmarks(
+        db, 
+        current_user.id, 
+        request.announcement_ids
+    )
+    
+    logger.info(f"북마크 일괄 삭제 완료: user_id={current_user.id}, deleted={deleted_count}, failed={len(failed_ids)}")
+    
+    response_message = f"{deleted_count}개의 북마크가 삭제되었습니다."
+    if failed_ids:
+        response_message += f" ({len(failed_ids)}개의 북마크를 찾을 수 없습니다.)"
+    
+    return {
+        "deleted_count": deleted_count,
+        "failed_announcement_ids": failed_ids,
+        "message": response_message
     }
 
 

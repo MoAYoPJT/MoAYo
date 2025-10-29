@@ -131,6 +131,57 @@ async def delete_bookmark(
     return True
 
 
+async def delete_bookmarks(
+    db: AsyncSession,
+    user_id: int,
+    announcement_ids: List[int]
+) -> tuple[int, List[int]]:
+    """
+    북마크 일괄 삭제
+    
+    Args:
+        db: 데이터베이스 세션
+        user_id: 사용자 ID
+        announcement_ids: 삭제할 공지사항 ID 목록
+        
+    Returns:
+        tuple[int, List[int]]: (성공한 삭제 개수, 실패한 announcement_id 목록)
+    """
+    logger.info(f"북마크 일괄 삭제 시도: user_id={user_id}, announcement_ids={announcement_ids}")
+    
+    if not announcement_ids:
+        return 0, []
+    
+    # 존재하는 북마크 확인 및 삭제
+    query = select(Bookmark).where(
+        Bookmark.user_id == user_id,
+        Bookmark.announcement_id.in_(announcement_ids)
+    )
+    
+    result = await db.execute(query)
+    bookmarks = result.scalars().all()
+    
+    deleted_count = 0
+    deleted_ids = set()
+    
+    for bookmark in bookmarks:
+        await db.delete(bookmark)
+        deleted_ids.add(bookmark.announcement_id)
+        deleted_count += 1
+    
+    await db.commit()
+    
+    # 삭제 실패한 ID (요청한 ID 중 실제로 삭제되지 않은 것들)
+    failed_ids = [aid for aid in announcement_ids if aid not in deleted_ids]
+    
+    if failed_ids:
+        logger.warning(f"일부 북마크 삭제 실패: user_id={user_id}, failed_ids={failed_ids}")
+    
+    logger.info(f"북마크 일괄 삭제 완료: user_id={user_id}, deleted={deleted_count}, failed={len(failed_ids)}")
+    
+    return deleted_count, failed_ids
+
+
 async def get_user_bookmarks(
     db: AsyncSession,
     user_id: int,
