@@ -32,3 +32,11 @@ export const getMainData = async (): Promise<MainResponse> => {
     festivals: mainData.festivals,
   };
 };
+
+// 전체 공지사항 조회 API Mock 함수
+export const getAllNotices = async (): Promise<MainItem[]> => {
+  // 실제 API 호출을 시뮬레이션하기 위한 지연
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  return mainData.notices;
+};

@@ -45,7 +45,7 @@ const heroSlides = [
     description:
       "공공 공지부터 생활 정보까지 우리 동네에 필요한 소식을 지금 확인할 수 있어요.",
     imageUrl:
-      "https://images.unsplash.com/photo-1529158062015-cad636e69505?w=900&h=640&fit=crop",
+      "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=900&h=640&fit=crop",
     imageAlt: "현대적인 도시 배경의 일러스트",
   },
   {
