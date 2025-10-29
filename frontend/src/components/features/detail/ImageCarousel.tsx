@@ -53,8 +53,9 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
       <Box position="relative" mb={4}>
         <Swiper
           modules={[Navigation, Pagination, Thumbs]}
-          spaceBetween={0}
-          slidesPerView={1}
+          spaceBetween={16}
+          slidesPerView={1.2}
+          centeredSlides={true}
           navigation={false}
           pagination={{
             clickable: true,
@@ -65,6 +66,20 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
           }}
           onSwiper={handleMainSwiperInit}
           onSlideChange={handleSlideChange}
+          breakpoints={{
+            0: {
+              slidesPerView: 1.1,
+              spaceBetween: 12,
+            },
+            640: {
+              slidesPerView: 1.2,
+              spaceBetween: 16,
+            },
+            768: {
+              slidesPerView: 1.3,
+              spaceBetween: 20,
+            },
+          }}
           style={{
             borderRadius: "12px",
             overflow: "hidden",
@@ -177,17 +192,14 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
                     },
                   }}
                   height="80px"
-                  display="flex"
-                  alignItems="center"
-                  justifyContent="center"
-                  bg="gray.50"
+                  width="100%"
                 >
                   <Image
                     src={image}
                     alt={`썸네일 ${index + 1}`}
-                    maxWidth="100%"
-                    maxHeight="100%"
-                    objectFit="contain"
+                    width="100%"
+                    height="100%"
+                    objectFit="cover"
                   />
                 </Box>
               </SwiperSlide>
