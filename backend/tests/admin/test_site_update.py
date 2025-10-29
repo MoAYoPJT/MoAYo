@@ -17,17 +17,21 @@ def test_update_site_success(client, override_db_dependency_for_site, override_a
     site_id = 1
     update_data = {
         "name": "수정된 사이트명",
-        "description": "수정된 설명",
-        "is_active": False
+        "is_active": False,
+        "crawl_rule_json": {
+            "selectors": {
+                "title": ".new-title",
+                "content": ".new-content"
+            }
+        }
     }
     
-    response = client.put(f"/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
+    response = client.put(f"/api/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
     
     assert response.status_code == 200
     data = response.json()
-    assert data["site_id"] == site_id
+    assert data["id"] == site_id
     assert data["name"] == update_data["name"]
-    assert data["description"] == update_data["description"]
     assert data["is_active"] == update_data["is_active"]
 
 
@@ -43,7 +47,7 @@ def test_update_site_not_found(client, override_db_dependency_for_site, override
         "name": "수정된 사이트명"
     }
     
-    response = client.put(f"/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
+    response = client.put(f"/api/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
     
     assert response.status_code == 404
     data = response.json()
@@ -62,7 +66,7 @@ def test_update_site_partial(client, override_db_dependency_for_site, override_a
         "is_active": False
     }
     
-    response = client.put(f"/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
+    response = client.put(f"/api/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
     
     assert response.status_code == 200
     data = response.json()
@@ -83,7 +87,7 @@ def test_update_site_url_change(client, override_db_dependency_for_site, overrid
         "base_url": "https://new-site.example.com"
     }
     
-    response = client.put(f"/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
+    response = client.put(f"/api/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
     
     assert response.status_code == 200
     data = response.json()
@@ -103,7 +107,7 @@ def test_update_site_same_url(client, override_db_dependency_for_site, override_
         "base_url": "https://www.testsite.com"  # TEST_SITE_DB와 같은 URL
     }
     
-    response = client.put(f"/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
+    response = client.put(f"/api/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
     
     # 자기 자신의 URL이므로 정상 처리되어야 함
     assert response.status_code == 200
@@ -123,30 +127,34 @@ def test_update_site_invalid_url(client, override_db_dependency_for_site, overri
         "base_url": "invalid-url"
     }
     
-    response = client.put(f"/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
+    response = client.put(f"/api/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
     
     assert response.status_code == 422
 
 
 @pytest.mark.parametrize("override_db_dependency_for_site", 
                         [{"site": TEST_SITE_DB, "exception": False}], indirect=True)
-def test_update_site_url_tags(client, override_db_dependency_for_site, override_auth_dependency, admin_auth_headers):
+def test_update_site_crawl_rules(client, override_db_dependency_for_site, override_auth_dependency, admin_auth_headers):
     """
-    사이트 URL 태그 수정 테스트
-    url_tags를 업데이트할 수 있는지 확인
+    사이트 크롤링 규칙 수정 테스트
+    crawl_rule_json을 업데이트할 수 있는지 확인
     """
     site_id = 1
     update_data = {
-        "url_tags": [
-            {"name": "새 태그1", "url": "https://new.com/tag1"},
-            {"name": "새 태그2", "url": "https://new.com/tag2"}
-        ]
+        "crawl_rule_json": {
+            "selectors": {
+                "title": ".new-title",
+                "content": ".new-content"
+            },
+            "pagination": {
+                "next_page": ".next-page"
+            }
+        }
     }
     
-    response = client.put(f"/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
+    response = client.put(f"/api/admin/site/{site_id}", json=update_data, headers=admin_auth_headers)
     
     assert response.status_code == 200
     data = response.json()
-    assert len(data["url_tags"]) == 2
-    assert data["url_tags"][0]["name"] == "새 태그1"
+    assert data["crawl_rule_json"]["selectors"]["title"] == ".new-title"
 
