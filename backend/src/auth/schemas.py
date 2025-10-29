@@ -53,7 +53,7 @@ class TokenData(BaseModel):
 
 class UserLogin(BaseModel):
     """
-    사용자 로그인 스키마
+    사용자 로그인 스키마 (이메일 기반 로그인)
     """
-    username: str
+    email: EmailStr
     password: str
