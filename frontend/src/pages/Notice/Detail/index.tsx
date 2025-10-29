@@ -1,7 +1,8 @@
-import { useParams, useNavigate } from "react-router-dom";
+﻿import { useParams, useNavigate } from "react-router-dom";
 import { Button, Container, HStack, VStack } from "@chakra-ui/react";
 import BackButton from "@/components/common/backbutton/BackButton";
 import DetailCard from "@/components/features/detail/DetailCard";
+import ImageCarousel from "@/components/features/detail/ImageCarousel";
 import mockData from "@/mocks/main.json";
 import { getSourceNameFromUrl } from "@/utils/sourceUtils";
 
@@ -27,8 +28,9 @@ export interface NoticeDetailPageProps {
     alt: string;
   };
   thumbnailUrl?: string;
+  images?: string[];
 
-  // 분류 및 상태
+  // 분류 상태
   category?: string;
   status?: string;
 
@@ -41,10 +43,10 @@ const NoticeDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  // Mock 데이터에서 해당 ID의 공지사항 찾기
+  // Mock 데이터에서 해당 ID의 공지 항목 찾기
   const notice = mockData.notices.find((item) => item.id === Number(id));
 
-  // ID가 없거나 데이터를 찾지 못한 경우 첫 번째 공지사항을 기본값으로 사용
+  // 매칭 실패 시 첫 번째 공지를 기본값으로 사용
   const displayNotice = notice || mockData.notices[0];
 
   const handleBack = () => {
@@ -55,7 +57,6 @@ const NoticeDetailPage = () => {
     navigate("/notice");
   };
 
-  // DetailPageProps 형식에 맞게 데이터 구성
   const detailProps: NoticeDetailPageProps = {
     id: displayNotice.id,
     title: displayNotice.title,
@@ -70,7 +71,10 @@ const NoticeDetailPage = () => {
     category: displayNotice.announcement_type,
     onBack: handleBack,
     onViewAllPosts: handleViewAllPosts,
+    images: displayNotice.images,
   };
+
+  const sourceUrl = detailProps.source?.url;
 
   return (
     <Container maxW="4xl" py={8}>
@@ -86,25 +90,23 @@ const NoticeDetailPage = () => {
           thumbnailUrl={detailProps.thumbnailUrl}
           category={detailProps.category}
           status={detailProps.status}
-        />
-        {(detailProps.onViewAllPosts || detailProps.source) && (
+        >
+          {detailProps.images && detailProps.images.length > 0 && (
+            <ImageCarousel images={detailProps.images} alt={detailProps.title} />
+          )}
+        </DetailCard>
+        {(detailProps.onViewAllPosts || sourceUrl) && (
           <HStack gap={3} justify="center">
             {detailProps.onViewAllPosts && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={detailProps.onViewAllPosts}
-              >
+              <Button variant="outline" size="sm" onClick={detailProps.onViewAllPosts}>
                 전체 게시글 보기
               </Button>
             )}
-            {detailProps.source && (
+            {sourceUrl && (
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  window.open(detailProps.source?.url ?? "", "_blank")
-                }
+                onClick={() => window.open(sourceUrl, "_blank")}
               >
                 원본 공지글 보러가기
               </Button>
