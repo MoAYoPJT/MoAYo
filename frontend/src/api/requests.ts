@@ -11,9 +11,9 @@ import type { AxiosRequestConfig } from "axios";
 
 // 독립적인 API 클라이언트
 const api = axios.create({
-  baseURL: import.meta.env.VITE_BASE_URL || "/api",
+  baseURL: (import.meta.env.VITE_BASE_URL || "http://localhost:8000") + "/api",
   timeout: 10000,
-  withCredentials: true,
+  // withCredentials: true, // CORS 이슈로 임시 비활성화 (인증 필요 시 백엔드 CORS 설정 수정 필요)
 });
 
 export const getRequest = async <T = unknown>(
