@@ -3,12 +3,11 @@
 """
 from typing import Optional, TYPE_CHECKING
 from sqlalchemy import Integer, String, DateTime, func, Boolean, ForeignKey
-from sqlalchemy.orm import declarative_base, Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from src.db.base import Base
 
 if TYPE_CHECKING:
     from src.bookmark.models import Bookmark
-
-Base = declarative_base()
 
 class User(Base):
     """
