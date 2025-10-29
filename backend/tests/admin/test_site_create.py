@@ -15,14 +15,14 @@ def test_create_site_success(client, override_db_dependency_for_site, override_a
     올바른 데이터로 사이트를 생성할 때 성공 응답을 받는지 확인
     """
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json=TEST_SITE_DATA,
         headers=admin_auth_headers
     )
     
     assert response.status_code == 201
     data = response.json()
-    assert "site_id" in data
+    assert "id" in data
     assert data["name"] == TEST_SITE_DATA["name"]
     assert data["base_url"] == TEST_SITE_DATA["base_url"]
     assert data["is_active"] is True
@@ -38,7 +38,7 @@ def test_create_site_minimal_data(client, override_db_dependency_for_site, overr
     필수 필드만으로도 사이트가 생성되는지 확인
     """
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json=TEST_SITE_DATA_MINIMAL,
         headers=admin_auth_headers
     )
@@ -62,14 +62,14 @@ def test_create_site_missing_required_fields(client, override_db_dependency_for_
     """
     # name 누락
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json={"base_url": "https://test.com"}
     )
     assert response.status_code == 422
     
     # base_url 누락
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json={"name": "테스트사이트"}
     )
     assert response.status_code == 422
@@ -89,7 +89,7 @@ def test_create_site_invalid_url_format(client, override_db_dependency_for_site,
     invalid_data["base_url"] = "not-a-valid-url"
     
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json=invalid_data,
         headers=admin_auth_headers
     )
@@ -108,7 +108,7 @@ def test_create_site_empty_strings(client, override_db_dependency_for_site, over
     """
     # 빈 name
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json={"name": "", "base_url": "https://test.com"},
         headers=admin_auth_headers
     )
@@ -116,7 +116,7 @@ def test_create_site_empty_strings(client, override_db_dependency_for_site, over
     
     # 빈 base_url
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json={"name": "테스트", "base_url": ""},
         headers=admin_auth_headers
     )
@@ -132,7 +132,7 @@ def test_create_site_duplicate_url(client, override_db_dependency_for_site, over
     """
     # 모의 세션이 이미 존재하는 사이트를 반환하도록 설정됨
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json=TEST_SITE_DATA,
         headers=admin_auth_headers
     )
@@ -148,7 +148,7 @@ def test_create_site_database_error(client, override_db_dependency_for_site, ove
     데이터베이스 연결 오류 시 500 오류를 반환하는지 확인
     """
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json=TEST_SITE_DATA,
         headers=admin_auth_headers
     )
@@ -163,11 +163,19 @@ def test_create_site_large_data(client, override_db_dependency_for_site, overrid
     큰 크기의 데이터를 처리할 때도 정상적으로 작동하는지 확인
     """
     large_data = TEST_SITE_DATA.copy()
-    large_data["description"] = "A" * 1000  # 큰 설명
-    large_data["url_tags"] = [{"name": f"tag_{i}", "url": f"https://test.com/tag{i}"} for i in range(50)]  # 많은 태그
+    large_data["crawl_rule_json"] = {
+        "selectors": {
+            "title": ".title",
+            "content": ".content"
+        },
+        "pagination": {
+            "next_page": ".next-page"
+        },
+        "large_data": "A" * 1000
+    }
     
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json=large_data,
         headers=admin_auth_headers
     )
@@ -185,18 +193,18 @@ def test_create_site_special_characters(client, override_db_dependency_for_site,
     special_data = {
         "name": "테스트사이트!@#$%^&*()",
         "base_url": "https://test-site.example.com/path?param=value&other=123",
-        "description": "특수문자 테스트: !@#$%^&*()_+-=[]{}|;':\",./<>?",
         "is_active": True,
-        "url_tags": [
-            {"name": "태그1", "url": "https://www.testsite.com/tag1"},
-            {"name": "태그2", "url": "https://www.testsite.com/tag2"},
-            {"name": "태그3", "url": "https://www.testsite.com/tag3"},
-            {"name": "태그4", "url": "https://www.testsite.com/tag4"}
-        ]
+        "crawl_rule_json": {
+            "selectors": {
+                "title": ".title",
+                "content": ".content"
+            },
+            "special_chars": "특수문자 테스트: !@#$%^&*()_+-=[]{}|;':\",./<>?"
+        }
     }
     
     response = client.post(
-        "/admin/site",
+        "/api/admin/site",
         json=special_data,
         headers=admin_auth_headers
     )

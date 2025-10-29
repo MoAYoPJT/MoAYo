@@ -24,7 +24,7 @@ async def get_site_by_id(db: AsyncSession, site_id: int) -> Optional[models.Sour
     """
     logger.debug(f"사이트 조회 시도: site_id={site_id}")
     try:
-        result = await db.execute(select(models.SourceSite).where(models.SourceSite.site_id == site_id))
+        result = await db.execute(select(models.SourceSite).where(models.SourceSite.id == site_id))
         site = result.scalar_one_or_none()
         
         if site:
@@ -117,16 +117,15 @@ async def create_site(db: AsyncSession, site_data: schemas.SiteCreateRequest) ->
             name=validated_data['name'],
             base_url=validated_data['base_url'],
             region_code=validated_data.get('region_code'),
-            description=validated_data.get('description'),
             is_active=validated_data.get('is_active', DEFAULT_SITE_ACTIVE_STATUS),
-            url_tags=validated_data.get('url_tags', [])
+            crawl_rule_json=validated_data.get('crawl_rule_json')
         )
         
         db.add(db_site)
         await db.commit()
         await db.refresh(db_site)
         
-        logger.info(f"사이트 생성 성공: site_id={db_site.site_id}, name={db_site.name}")
+        logger.info(f"사이트 생성 성공: site_id={db_site.id}, name={db_site.name}")
         return db_site
         
     except exceptions.DuplicateSiteUrlException:
@@ -186,7 +185,7 @@ async def update_site(
         logger.debug(f"URL 변경 감지: {db_site.base_url} -> {validated_data['base_url']}")
         existing_site = await get_site_by_url(db, validated_data['base_url'])
         # 다른 사이트가 이미 이 URL을 사용 중인지 확인 (자기 자신 제외)
-        if existing_site and existing_site.site_id != site_id:
+        if existing_site and existing_site.id != site_id:
             logger.warning(f"중복 URL 발견: url={validated_data['base_url']}")
             raise exceptions.DuplicateSiteUrlException(validated_data['base_url'])
     

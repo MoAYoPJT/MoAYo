@@ -4,12 +4,11 @@ from datetime import datetime
 
 class SiteCreateRequest(BaseModel):
     """크롤링 사이트 생성 요청 스키마"""
-    name: str = Field(..., min_length=1, max_length=200, description="사이트명")
+    name: str = Field(..., min_length=1, max_length=255, description="사이트명")
     base_url: str = Field(..., description="사이트 URL")
     region_code: Optional[str] = Field(None, description="지역 코드")
-    description: Optional[str] = Field(None, max_length=1000, description="사이트 설명")
     is_active: Optional[bool] = Field(True, description="수집 활성 여부")
-    url_tags: Optional[List[Dict[str, str]]] = Field(default=[], description="URL 태그 목록")
+    crawl_rule_json: Optional[Dict[str, Any]] = Field(default=None, description="크롤링 규칙 JSON")
     
     @field_validator('base_url')
     @classmethod
@@ -37,30 +36,27 @@ class SiteCreateRequest(BaseModel):
             raise ValueError('사이트명은 비어있을 수 없습니다')
         return v.strip()
     
-    @field_validator('url_tags')
+    @field_validator('crawl_rule_json')
     @classmethod
-    def validate_url_tags(cls, v):
-        """URL 태그 검증"""
+    def validate_crawl_rule_json(cls, v):
+        """크롤링 규칙 JSON 검증"""
         if v is None:
-            return []
+            return None
         
-        # 딕셔너리 리스트 검증
-        filtered_tags = []
-        for tag in v:
-            if isinstance(tag, dict) and 'name' in tag and 'url' in tag:
-                filtered_tags.append(tag)
+        # JSON 객체 검증
+        if isinstance(v, dict):
+            return v
         
-        return filtered_tags
+        return None
 
 class SiteResponse(BaseModel):
     """크롤링 사이트 응답 스키마"""
-    site_id: int = Field(..., description="크롤링 사이트 ID")
+    id: int = Field(..., description="크롤링 사이트 ID")
     name: str = Field(..., description="사이트 표시명")
     base_url: str = Field(..., description="목록 기준 URL")
-    description: Optional[str] = Field(None, description="사이트 설명")
     region_code: Optional[str] = Field(None, description="지자체/동/면/읍 코드")
     is_active: bool = Field(..., description="수집 활성 여부")
-    url_tags: Optional[List[Dict[str, str]]] = Field(None, description="URL 태그 목록")
+    crawl_rule_json: Optional[Dict[str, Any]] = Field(None, description="크롤링 규칙 JSON")
     created_at: datetime = Field(..., description="생성 시각")
     updated_at: datetime = Field(..., description="수정 시각")
     
@@ -68,12 +64,11 @@ class SiteResponse(BaseModel):
 
 class SiteUpdateRequest(BaseModel):
     """크롤링 사이트 수정 요청 스키마"""
-    name: Optional[str] = Field(None, min_length=1, max_length=200, description="사이트명")
+    name: Optional[str] = Field(None, min_length=1, max_length=255, description="사이트명")
     base_url: Optional[str] = Field(None, description="사이트 URL")
     region_code: Optional[str] = Field(None, description="지역 코드")
-    description: Optional[str] = Field(None, max_length=1000, description="사이트 설명")
     is_active: Optional[bool] = Field(None, description="수집 활성 여부")
-    url_tags: Optional[List[Dict[str, str]]] = Field(None, description="URL 태그 목록")
+    crawl_rule_json: Optional[Dict[str, Any]] = Field(None, description="크롤링 규칙 JSON")
     
     @field_validator('base_url')
     @classmethod
@@ -107,20 +102,18 @@ class SiteUpdateRequest(BaseModel):
             raise ValueError('사이트명은 비어있을 수 없습니다')
         return v.strip()
     
-    @field_validator('url_tags')
+    @field_validator('crawl_rule_json')
     @classmethod
-    def validate_url_tags(cls, v):
-        """URL 태그 검증"""
+    def validate_crawl_rule_json(cls, v):
+        """크롤링 규칙 JSON 검증"""
         if v is None:
             return v
         
-        # 딕셔너리 리스트 검증
-        filtered_tags = []
-        for tag in v:
-            if isinstance(tag, dict) and 'name' in tag and 'url' in tag:
-                filtered_tags.append(tag)
+        # JSON 객체 검증
+        if isinstance(v, dict):
+            return v
         
-        return filtered_tags
+        return None
 
 class SiteListResponse(BaseModel):
     """크롤링 사이트 목록 응답 스키마"""
