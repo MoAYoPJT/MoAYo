@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { Container, VStack } from "@chakra-ui/react";
+import { Button, Container, HStack, VStack } from "@chakra-ui/react";
 import BackButton from "@/components/common/backbutton/BackButton";
 import DetailCard from "@/components/features/detail/DetailCard";
 import mockData from "@/mocks/main.json";
@@ -86,8 +86,31 @@ const NoticeDetailPage = () => {
           thumbnailUrl={detailProps.thumbnailUrl}
           category={detailProps.category}
           status={detailProps.status}
-          onViewAllPosts={detailProps.onViewAllPosts}
         />
+        {(detailProps.onViewAllPosts || detailProps.source) && (
+          <HStack gap={3} justify="center">
+            {detailProps.onViewAllPosts && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={detailProps.onViewAllPosts}
+              >
+                전체 게시글 보기
+              </Button>
+            )}
+            {detailProps.source && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  window.open(detailProps.source?.url ?? "", "_blank")
+                }
+              >
+                원본 공지글 보러가기
+              </Button>
+            )}
+          </HStack>
+        )}
       </VStack>
     </Container>
   );

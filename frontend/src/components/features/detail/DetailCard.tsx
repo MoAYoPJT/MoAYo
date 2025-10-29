@@ -1,6 +1,5 @@
 import {
   Box,
-  Button,
   Card,
   HStack,
   Heading,
@@ -41,9 +40,6 @@ export interface DetailCardProps {
   // 분류 및 상태
   category?: string;
   status?: string;
-
-  // 콜백 함수
-  onViewAllPosts?: () => void;
 }
 
 const DetailCard = ({
@@ -55,7 +51,6 @@ const DetailCard = ({
   image,
   thumbnailUrl,
   children,
-  onViewAllPosts,
 }: DetailCardProps) => {
   return (
     <Card.Root variant="subtle" border="none" boxShadow="none" bg="transparent">
@@ -67,7 +62,8 @@ const DetailCard = ({
             variant="ghost"
             size="lg"
             color="gray.600"
-            _hover={{ color: "brand.500", bg: "gray.50" }}
+            bg="transparent"
+            _hover={{ color: "brand.500", bg: "transparent" }}
             _active={{ color: "brand.600" }}
             padding={0}
           >
@@ -174,27 +170,7 @@ const DetailCard = ({
           )}
 
           {/* 하단 구분선 */}
-          <Separator borderColor="gray.200" />
-
-          {/* 하단 액션 버튼 (옵션) */}
-          {(onViewAllPosts || source) && (
-            <HStack gap={3} justify="center" pt={2}>
-              {onViewAllPosts && (
-                <Button variant="outline" size="sm" onClick={onViewAllPosts}>
-                  전체 게시글 보기
-                </Button>
-              )}
-              {source && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => window.open(source.url, "_blank")}
-                >
-                  원본 공지글 보러가기
-                </Button>
-              )}
-            </HStack>
-          )}
+          {/* <Separator borderColor="gray.200" /> */}
         </VStack>
       </Card.Body>
     </Card.Root>

@@ -7,9 +7,6 @@ const meta: Meta<typeof DetailCard> = {
   parameters: {
     layout: "padded",
   },
-  argTypes: {
-    onViewAllPosts: { action: "view all posts clicked" },
-  },
 };
 
 export default meta;

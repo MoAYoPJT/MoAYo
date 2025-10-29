@@ -1,11 +1,10 @@
 import { Box, Image, IconButton } from "@chakra-ui/react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { Swiper, SwiperSlide } from "swiper/react";
-import { Navigation, Pagination, Thumbs } from "swiper/modules";
+import { Navigation, Thumbs } from "swiper/modules";
 import type { Swiper as SwiperType } from "swiper";
 import "swiper/css";
 import "swiper/css/navigation";
-import "swiper/css/pagination";
 import "swiper/css/thumbs";
 import { useState } from "react";
 
@@ -52,14 +51,11 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
       {/* 메인 이미지 캐러셀 */}
       <Box position="relative" mb={4}>
         <Swiper
-          modules={[Navigation, Pagination, Thumbs]}
+          modules={[Navigation, Thumbs]}
           spaceBetween={16}
           slidesPerView={1.2}
           centeredSlides={true}
           navigation={false}
-          pagination={{
-            clickable: true,
-          }}
           thumbs={{
             swiper:
               thumbsSwiper && !thumbsSwiper.destroyed ? thumbsSwiper : null,
@@ -83,6 +79,7 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
           style={{
             borderRadius: "12px",
             overflow: "hidden",
+            backgroundColor: "#27282C",
           }}
         >
           {images.map((image, index) => (
@@ -93,7 +90,7 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
                 display="flex"
                 alignItems="center"
                 justifyContent="center"
-                bg="gray.50"
+                bg="#27282C"
               >
                 <Image
                   src={image}
@@ -115,17 +112,17 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
             left="16px"
             top="50%"
             transform="translateY(-50%)"
-            bg="white"
-            boxShadow="lg"
+            bg="transparent"
             borderRadius="full"
             size="md"
-            color="brand.500"
-            _hover={{ bg: "gray.50" }}
+            border="1px solid white"
+            color="white"
+            _hover={{ bg: "rgba(255, 255, 255, 0.1)" }}
             zIndex={10}
             onClick={handlePrev}
             cursor="pointer"
           >
-            <FiChevronLeft size={24} />
+            <FiChevronLeft size={24} color="white" />
           </IconButton>
         )}
         {!isEnd && (
@@ -135,17 +132,17 @@ const ImageCarousel = ({ images, alt = "축제 이미지" }: ImageCarouselProps)
             right="16px"
             top="50%"
             transform="translateY(-50%)"
-            bg="white"
-            boxShadow="lg"
+            bg="transparent"
             borderRadius="full"
             size="md"
-            color="brand.500"
-            _hover={{ bg: "gray.50" }}
+            border="1px solid white"
+            color="white"
+            _hover={{ bg: "rgba(255, 255, 255, 0.1)" }}
             zIndex={10}
             onClick={handleNext}
             cursor="pointer"
           >
-            <FiChevronRight size={24} />
+            <FiChevronRight size={24} color="white" />
           </IconButton>
         )}
       </Box>
