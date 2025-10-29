@@ -3,6 +3,7 @@ import { Container, VStack } from "@chakra-ui/react";
 import BackButton from "@/components/common/backbutton/BackButton";
 import DetailCard from "@/components/features/detail/DetailCard";
 import mockData from "@/mocks/main.json";
+import { getSourceNameFromUrl } from "@/utils/sourceUtils";
 
 export interface NoticeDetailPageProps {
   // 기본 정보
@@ -58,12 +59,12 @@ const NoticeDetailPage = () => {
   const detailProps: NoticeDetailPageProps = {
     id: displayNotice.id,
     title: displayNotice.title,
-    content: displayNotice.summary,
+    content: displayNotice.content_text,
     date: new Date(displayNotice.posted_at).toLocaleDateString("ko-KR"),
-    views: 3104, // 임시 조회수
+    views: displayNotice.view_count,
     source: {
-      name: displayNotice.location,
-      url: "#",
+      name: getSourceNameFromUrl(displayNotice.origin_url),
+      url: displayNotice.origin_url,
     },
     thumbnailUrl: displayNotice.thumbnail_url,
     category: displayNotice.announcement_type,

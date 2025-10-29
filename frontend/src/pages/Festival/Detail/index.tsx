@@ -3,6 +3,7 @@ import { Container, VStack } from "@chakra-ui/react";
 import DetailCard from "@/components/features/detail/DetailCard";
 import ImageCarousel from "@/components/features/detail/ImageCarousel";
 import mockData from "@/mocks/main.json";
+import { getSourceNameFromUrl } from "@/utils/sourceUtils";
 
 export interface FestivalDetailPageProps {
   // 기본 정보
@@ -58,12 +59,12 @@ const FestivalDetailPage = () => {
   const detailProps: FestivalDetailPageProps = {
     id: displayFestival.id,
     title: displayFestival.title,
-    content: displayFestival.summary,
+    content: displayFestival.content_text,
     date: new Date(displayFestival.posted_at).toLocaleDateString("ko-KR"),
-    views: 3104, // 임시 조회수
+    views: displayFestival.view_count,
     source: {
-      name: displayFestival.location,
-      url: "#",
+      name: getSourceNameFromUrl(displayFestival.origin_url),
+      url: displayFestival.origin_url,
     },
     thumbnailUrl: displayFestival.thumbnail_url,
     category: displayFestival.announcement_type,

@@ -213,7 +213,7 @@ const MainPage = () => {
               <SwiperSlide key={notice.id}>
                 <ListCard
                   title={notice.title}
-                  content={notice.summary}
+                  content={notice.content_text}
                   label={formatDate(notice.posted_at)}
                   onClick={() => navigate(`/notice/${notice.id}`)}
                 />
@@ -328,7 +328,7 @@ const MainPage = () => {
               <SwiperSlide key={festival.id}>
                 <ImageCard
                   title={festival.title}
-                  content={festival.summary}
+                  content={festival.content_text}
                   label={formatDate(festival.posted_at)}
                   imageUrl={festival.thumbnail_url || ""}
                   imageAlt={festival.title}

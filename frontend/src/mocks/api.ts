@@ -5,10 +5,14 @@ import mainData from "./main.json";
 export type MainItem = {
   id: number;
   title: string;
-  summary: string;
+  content_text: string;
   location: string;
+  origin_url: string;
   posted_at: string;
-  announcement_type: string;
+  announcement_type: "NOTICE" | "FESTIVAL";
+  view_count: number;
+  start_at: string | null;
+  end_at: string | null;
   thumbnail_url: string;
   images?: string[]; // 축제용 이미지 배열 (선택적)
 };
