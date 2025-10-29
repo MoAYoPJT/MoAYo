@@ -14,7 +14,7 @@ import { LuEye, LuEyeOff } from "react-icons/lu";
 interface TextInputProps extends InputProps {
   value: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  type?: "text" | "password" | "email" | "number" | "tel";
+  type?: "text" | "password" | "email" | "number" | "tel" | "url";
   label?: string;
   errorText?: string;
   successText?: string;

@@ -20,13 +20,16 @@ TEST_SITE_DATA = {
     "name": "테스트 사이트",
     "base_url": "https://www.testsite.com",
     "region_code": "11000",
-    "description": "테스트 사이트 입니다.",
     "is_active": True,
-    "url_tags": [
-        {"name": "행사 및 축제", "url": "https://www.testsite.com/events"},
-        {"name": "공지사항", "url": "https://www.testsite.com/notice"},
-        {"name": "시정소식", "url": "https://www.testsite.com/news"}
-    ]
+    "crawl_rule_json": {
+        "selectors": {
+            "title": ".title",
+            "content": ".content"
+        },
+        "pagination": {
+            "next_page": ".next-page"
+        }
+    }
 }
 
 TEST_SITE_DATA_MINIMAL = {
@@ -36,17 +39,20 @@ TEST_SITE_DATA_MINIMAL = {
 
 # 테스트에 사용할 완전한 사이트 객체 정의 (DB 모델)
 TEST_SITE_DB = DBSourceSite(
-    site_id=1,
+    id=1,
     name="테스트 사이트",
     base_url="https://www.testsite.com",
-    description="테스트 사이트 입니다.",
     region_code="12345",
     is_active=True,
-    url_tags=[
-        {"name": "행사 및 축제", "url": "https://www.testsite.com/events"},
-        {"name": "공지사항", "url": "https://www.testsite.com/notice"},
-        {"name": "시정소식", "url": "https://www.testsite.com/news"}
-    ],
+    crawl_rule_json={
+        "selectors": {
+            "title": ".title",
+            "content": ".content"
+        },
+        "pagination": {
+            "next_page": ".next-page"
+        }
+    },
     created_at=datetime.now(),
     updated_at=datetime.now()
 )
@@ -126,7 +132,7 @@ def create_mock_session_for_site(site_to_return: Optional[Dict[str, Any]] = None
         mock_session.execute = mock_execute
         
         def mock_add(site_obj):
-            site_obj.site_id = 1
+            site_obj.id = 1
             site_obj.created_at = datetime.now()
             site_obj.updated_at = datetime.now()
         # commit() 호출에 대한 모의 응답 설정
