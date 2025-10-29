@@ -1,6 +1,5 @@
 // TypographyDemoPage.tsx - 모든 텍스트 스타일 예시 페이지
 
-import React from "react";
 import { Box, Text, Heading, Grid, GridItem } from "@chakra-ui/react";
 
 export const TypographyDemoPage = () => {

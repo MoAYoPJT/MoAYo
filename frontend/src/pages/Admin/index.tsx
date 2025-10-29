@@ -1,4 +1,3 @@
-import React from "react";
 import { Link } from "react-router-dom";
 import { Box, Container, VStack, Text, Card, Grid } from "@chakra-ui/react";
 import { LuFileText, LuGlobe, LuTrendingUp } from "react-icons/lu";
