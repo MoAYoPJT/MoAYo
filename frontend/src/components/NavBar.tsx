@@ -3,6 +3,7 @@ import {
   Flex,
   Text,
   HStack,
+  Image,
   useBreakpointValue,
   Drawer,
   IconButton,
@@ -123,18 +124,28 @@ const NavBar = () => {
       py="4"
     >
       <Flex justify="space-between" align="center">
-        {/* 왼쪽 섹션 - 제목 */}
+        {/* 왼쪽 섹션 - 로고 */}
         <Link to="/" style={{ textDecoration: "none" }}>
-          <Text
-            fontSize={{ base: "lg", md: "xl" }}
-            fontWeight="bold"
-            color="gray.800"
+          <HStack
+            gap="2"
             cursor="pointer"
-            _hover={{ color: "brand.500" }}
-            transition="color 0.2s"
+            _hover={{ opacity: 0.8 }}
+            transition="opacity 0.2s"
           >
-            모아요
-          </Text>
+            <Image
+              src="/logo.svg"
+              alt="모아요 로고"
+              h={{ base: "32px", md: "40px" }}
+              objectFit="contain"
+            />
+            <Text
+              fontSize={{ base: "lg", md: "xl" }}
+              fontWeight="bold"
+              color="gray.800"
+            >
+              모아요
+            </Text>
+          </HStack>
         </Link>
 
         {/* 중앙 섹션 - 메뉴 + 검색창 */}
