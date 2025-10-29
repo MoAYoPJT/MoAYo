@@ -3,9 +3,8 @@
 """
 from typing import Optional
 from sqlalchemy import Integer, String, DateTime, func, Boolean, ForeignKey
-from sqlalchemy.orm import declarative_base, Mapped, mapped_column, relationship
-
-Base = declarative_base()
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from src.db.base import Base
 
 class User(Base):
     """
