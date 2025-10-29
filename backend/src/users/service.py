@@ -16,34 +16,29 @@ logger = logging.getLogger(__name__)
 
 async def authenticate_user(user: UserLogin, db: AsyncSession) -> LoginResponse:
     """
-    사용자 인증을 처리하고 액세스 토큰을 반환합니다.
+    이메일 기반 사용자 인증을 처리하고 액세스 토큰을 반환합니다.
     """
-    logger.info("로그인 요청: %s", user.username)
+    logger.info("로그인 요청: %s", user.email)
 
     try:
-        # 사용자 이름 또는 이메일로 사용자 찾기
+        # 이메일로 사용자 찾기
         result = await db.execute(
-            select(DBUser).where(
-                or_(
-                    DBUser.username == user.username,
-                    DBUser.email == user.username
-                )
-            )
+            select(DBUser).where(DBUser.email == user.email)
         )
         db_user = result.scalars().first()
 
         # 사용자가 없거나 비밀번호가 틀린 경우
         if not db_user or not verify_password(user.password, db_user.password_hash):
-            logger.warning("로그인 실패: %s", user.username)
+            logger.warning("로그인 실패: %s", user.email)
             raise InvalidCredentialsException()
 
         # 이메일 인증이 필요한 경우
         # if not db_user.is_email_verified:
-        #     logger.warning("이메일 인증되지 않은 사용자 로그인 시도: %s", user.username)
+        #     logger.warning("이메일 인증되지 않은 사용자 로그인 시도: %s", user.email)
         #     raise EmailNotVerifiedException()
 
         # 액세스 토큰 및 리프레시 토큰 생성
-        access_token = create_access_token(data={"sub": db_user.username})
+        access_token = create_access_token(data={"sub": db_user.email})
         refresh_token = create_refresh_token()
 
         # 리프레시 토큰을 데이터베이스에 저장
@@ -53,7 +48,7 @@ async def authenticate_user(user: UserLogin, db: AsyncSession) -> LoginResponse:
 
         return LoginResponse(access_token=access_token, refresh_token=refresh_token, username=db_user.username, region=db_user.location)
     except Exception as e:
-        logger.exception("사용자 %s 인증 중 예상치 못한 오류 발생: %s", user.username, str(e))
+        logger.exception("사용자 %s 인증 중 예상치 못한 오류 발생: %s", user.email, str(e))
         raise
 
 def get_current_user_info(current_user: User) -> User:
