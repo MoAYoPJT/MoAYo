@@ -9,8 +9,8 @@ from ..database import get_db
 from ..auth.schemas import User, UserLogin, Token
 from ..auth.dependencies import get_current_user, oauth2_scheme
 from ..auth.service import revoke_refresh_token, add_token_to_blacklist
-from .service import authenticate_user, get_current_user_info, refresh_access_token, logout_user
-from .schemas import LoginResponse, RefreshTokenRequest
+from .service import authenticate_user, get_current_user_info, refresh_access_token, logout_user, update_user_profile, delete_user_account
+from .schemas import LoginResponse, RefreshTokenRequest, UserProfileResponse, UserUpdateRequest
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -25,7 +25,7 @@ async def login(user: UserLogin, db: AsyncSession = Depends(get_db)):
     try:
         return await authenticate_user(user, db)
     except Exception as e:
-        logger.exception("사용자 %s 로그인 중 예상치 못한 오류 발생: %s", user.username, str(e))
+        logger.exception("사용자 %s 로그인 중 예상치 못한 오류 발생: %s", getattr(user, "email", "-"), str(e))
         raise
 
 @router.post("/refresh", response_model=Token)
@@ -39,22 +39,32 @@ async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends
         logger.exception("토큰 리프레시 중 예상치 못한 오류 발생: %s", str(e))
         raise
 
-@router.get("/me")
+
+
+
+@router.get("/me", status_code=status.HTTP_200_OK, response_model=UserProfileResponse)
 async def read_users_me(current_user: User = Depends(get_current_user)):
     """
-    현재 로그인된 사용자의 정보를 반환합니다. (Mock 응답)
+    현재 로그인된 사용자의 정보를 반환합니다.
+
+    Returns:
+        - email: 이메일 주소
+        - username: 사용자 이름
+        - profile_url: 프로필 이미지 URL (없으면 null)
+        - bio: 상태 메시지 (없으면 null)
+        - email_opt_in: 이메일 수신 동의 여부
+        - location: 지역 정보 (없으면 null)
     """
-    # 임시(Mock) 데이터 반환 — 프론트 개발용
-    mock_user = {
-        "email": "dummykim@example.com",
-        "username": "김더미",
-        "profile_url": None,
-        "bio": "상태 메시지 더미 데이터입니다.",
-        "email_opt_in": True,
-        "location": None,
-    }
-    logger.info("Mock GET /me 반환: user_id=%s", getattr(current_user, "id", "anonymous"))
-    return mock_user
+    try:
+        user_info = get_current_user_info(current_user)
+        logger.info("사용자 정보 조회 성공: user_id=%d", current_user.id)
+        return user_info
+    except Exception as e:
+        logger.exception("사용자 정보 조회 실패: user_id=%d, error=%s", current_user.id, str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="사용자 정보를 조회하는 중 오류가 발생했습니다."
+        )
 
 @router.get("/logout")
 async def logout(
@@ -71,73 +81,46 @@ async def logout(
 
 # 미구현 API들
 
-@router.patch("/me", status_code=status.HTTP_200_OK)
+@router.patch("/me", status_code=status.HTTP_200_OK, response_model=UserProfileResponse)
 async def update_me(
-    payload: dict,
+    body: UserUpdateRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    현재 사용자의 정보를 수정합니다. (Mock 동작 — 실제 저장은 하지 않음)
-    전달된 필드만 덮어쓴 모의 사용자 객체를 반환합니다.
+    현재 사용자의 정보를 수정합니다. 허용된 필드만 업데이트합니다.
     """
-    # 기본 mock 데이터
-    mock_user = {
-        "email": "dummykim@example.com",
-        "username": "김더미",
-        "profile_url": None,
-        "bio": "상태 메시지 더미 데이터입니다.",
-        "email_opt_in": True,
-        "location": None,
-    }
+    try:
+        updated = await update_user_profile(db=db, user_id=current_user.id, payload=body)
+        logger.info("사용자 정보 업데이트 성공: user_id=%d, updated_keys=%s", current_user.id, [k for k, v in body.model_dump().items() if v is not None])
+        return updated
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    except Exception as e:
+        logger.exception("사용자 정보 업데이트 실패: user_id=%s, error=%s", current_user.id, str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="사용자 정보 업데이트 중 오류가 발생했습니다.")
 
-    # payload로 전달된 값만 덮어쓰기 (검증은 생략)
-    if isinstance(payload, dict):
-        mock_user.update(payload)
-
-    logger.info(
-        "Mock PATCH /me: user_id=%s, updated_keys=%s",
-        getattr(current_user, "id", "anonymous"),
-        list(payload.keys()) if isinstance(payload, dict) else None,
-    )
-
-    return mock_user
-
-
-class PasswordChangeRequest(BaseModel):
-    old_password: str = Field(min_length=8)
-    new_password: str = Field(min_length=8)
 
 class SimpleMessage(BaseModel):
     message: str
-
-@router.patch("/password", response_model=SimpleMessage, status_code=status.HTTP_200_OK)
-async def change_password(
-    body: PasswordChangeRequest,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    [MOCK] 비밀번호 변경: 규칙만 검증하고 성공/실패 메시지를 반환합니다.
-    실제 비밀번호 저장은 하지 않습니다.
-    """
-    # 예시 검증(모두 Mock)
-    if body.old_password == body.new_password:
-        raise HTTPException(status_code=400, detail="새 비밀번호가 이전 비밀번호와 동일합니다.")
-    if " " in body.new_password:
-        raise HTTPException(status_code=400, detail="비밀번호에 공백을 사용할 수 없습니다.")
-
-    logger.info("Mock PATCH /password: user_id=%s", getattr(current_user, "id", "anonymous"))
-    return {"message": "비밀번호가 변경되었습니다. (Mock)"}
 
 
 @router.delete("/me", response_model=SimpleMessage, status_code=status.HTTP_200_OK)
 async def delete_me(
     current_user: User = Depends(get_current_user),
+    token: str = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    [MOCK] 계정 삭제: 실제 삭제는 수행하지 않고 성공 메시지만 반환합니다.
+    계정 삭제: 인증된 사용자의 계정을 삭제합니다.
+    실제 삭제를 수행하고 관련 토큰을 무효화합니다.
     """
-    logger.info("Mock DELETE /me: user_id=%s", getattr(current_user, "id", "anonymous"))
-    return {"message": "계정이 삭제되었습니다. (Mock)"}
+    try:
+        await delete_user_account(db=db, user_id=current_user.id, access_token=token)
+        logger.info("DELETE /me 성공: user_id=%d", current_user.id)
+        return {"message": "계정이 삭제되었습니다."}
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    except Exception as e:
+        logger.exception("계정 삭제 실패: user_id=%s, error=%s", current_user.id, str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="계정 삭제 중 오류가 발생했습니다.")

@@ -11,6 +11,12 @@ from .schemas import UserCreate, User, Token, UserLogin
 from .service import create_access_token, create_user, is_username_taken
 from fastapi import status
 from ..auth.dependencies import get_current_user
+from sqlalchemy.ext.asyncio import AsyncSession
+from ..database import get_db
+from .schemas import PasswordChangeRequest, SimpleMessage
+from .service import change_user_password
+from ..auth.dependencies import oauth2_scheme
+from fastapi import Depends
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -48,3 +54,35 @@ async def check_username(username: str, db: AsyncSession = Depends(get_db)):
     except Exception as e:
         logger.error("사용자 이름 중복 확인 실패: %s", e)
         raise HTTPException(status_code=500, detail="서버 오류")
+
+
+@router.patch("/password", response_model=SimpleMessage, status_code=status.HTTP_200_OK)
+async def change_password(
+    body: PasswordChangeRequest,
+    current_user: DBUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    현재 로그인된 사용자의 비밀번호를 변경합니다.
+    """
+    # 간단한 정책 검증
+    if body.old_password == body.new_password:
+        raise HTTPException(status_code=400, detail="새 비밀번호가 이전 비밀번호와 동일합니다.")
+    if " " in body.new_password:
+        raise HTTPException(status_code=400, detail="비밀번호에 공백을 사용할 수 없습니다.")
+
+    try:
+        await change_user_password(
+            db=db,
+            user_id=current_user.id,
+            old_password=body.old_password,
+            new_password=body.new_password,
+            confirm_password=body.confirm_password
+        )
+        logger.info("비밀번호 변경 성공: user_id=%d", current_user.id)
+        return {"message": "비밀번호가 변경되었습니다."}
+    except Exception as e:
+        logger.exception("비밀번호 변경 실패: user_id=%s, error=%s", getattr(current_user, "id", "-"), str(e))
+        if isinstance(e, ValueError):
+            raise HTTPException(status_code=404, detail="User not found")
+        raise

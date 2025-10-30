@@ -32,16 +32,17 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
     )
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username: str = payload.get("sub")
+        identity: str = payload.get("sub")
         jti: str = payload.get("jti")
-        if username is None or jti is None:
+        if identity is None or jti is None:
             raise credentials_exception
 
         if await is_token_blacklisted(db, jti):
             raise credentials_exception
     except InvalidTokenError:
         raise credentials_exception
-    result = await db.execute(select(DBUser).where(DBUser.username == username))
+    # 'sub' now contains user's email (not username) — match by email
+    result = await db.execute(select(DBUser).where(DBUser.email == identity))
     user = result.scalars().first()
     if user is None:
         raise credentials_exception
