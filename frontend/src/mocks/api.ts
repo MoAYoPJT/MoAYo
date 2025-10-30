@@ -40,3 +40,9 @@ export const getAllNotices = async (): Promise<MainItem[]> => {
 
   return mainData.notices;
 };
+
+// 전체 축제 조회 API Mock 함수
+export const getAllFestivals = async (): Promise<MainItem[]> => {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  return mainData.festivals;
+};

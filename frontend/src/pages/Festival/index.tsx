@@ -1,12 +1,69 @@
-import { Box, Text, Heading } from "@chakra-ui/react";
+import { Box, Text, Heading, Stack, VStack } from "@chakra-ui/react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import AnnouncementCard from "@/components/common/card/AnnouncementCard";
+import { getAllFestivals, type MainItem } from "@/mocks/api";
 
 const FestivalListPage = () => {
+  const navigate = useNavigate();
+  const [festivals, setFestivals] = useState<MainItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchFestivals = async () => {
+      try {
+        setIsLoading(true);
+        const data = await getAllFestivals();
+        setFestivals(data);
+      } catch (e) {
+        console.error("축제 목록 로드 실패:", e);
+        setFestivals([]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchFestivals();
+  }, []);
+
+  const formatDate = (isoDate: string): string => {
+    const date = new Date(isoDate);
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}.${m}.${d}`;
+  };
+
+  if (isLoading) {
+    return (
+      <Box px="pageX" py={12} textAlign="center">
+        <Heading textStyle="heading-xl" mb={3}>축제 목록을 불러오는 중이에요</Heading>
+        <Text textStyle="body-md" color="gray.600">잠시만 기다려 주세요.</Text>
+      </Box>
+    );
+  }
+
   return (
-    <Box p={8}>
-      <Heading textStyle="heading-xl" mb={4}>
-        축제
-      </Heading>
-      <Text textStyle="body-md">축제 목록 페이지입니다.</Text>
+    <Box px="pageX" py={{ base: 10, md: 12 }}>
+      <VStack align="stretch" gap={{ base: 8, md: 10 }}>
+        <Box>
+          <Heading textStyle="heading-xl" mb={2}>축제 소식</Heading>
+          <Text textStyle="body-md" color="gray.600">다양한 축제 정보를 사진과 함께 만나보세요.</Text>
+        </Box>
+
+        <Stack gap={4}>
+          {festivals.map((f) => (
+            <AnnouncementCard
+              key={f.id}
+              title={f.title}
+              content={f.content_text}
+              date={formatDate(f.posted_at)}
+              source={f.location}
+              thumbnailUrl={f.thumbnail_url}
+              onClick={() => navigate(`/festival/${f.id}`)}
+            />
+          ))}
+        </Stack>
+      </VStack>
     </Box>
   );
 };
