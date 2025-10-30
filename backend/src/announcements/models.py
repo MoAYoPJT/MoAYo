@@ -6,10 +6,6 @@ from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer,
 
 from src.db.base import Base
 
-<<<<<<< HEAD
-
-=======
->>>>>>> develop
 class Announcement(Base):
     __tablename__ = "announcements"
 
@@ -51,7 +47,7 @@ class Announcement(Base):
         back_populates="announcements",
         lazy="joined",
     )
-    
+
     # Bookmark relationships
     bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="announcement", cascade="all, delete-orphan")
 
