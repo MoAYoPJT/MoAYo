@@ -1,10 +1,9 @@
-import { Box, Text, Heading, Stack, VStack } from "@chakra-ui/react";
+import { Box, Text, Heading, Stack, VStack, Separator } from "@chakra-ui/react";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import AnnouncementCard from "@/components/common/card/AnnouncementCard";
 import { getAllNotices, type MainItem } from "@/mocks/api";
 import BannerSection from "@/components/common/section/BannerSection";
-import bannerSpeaker from "@/assets/imgs/banner_speaker.png";
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
@@ -65,22 +64,25 @@ const NoticeListPage = () => {
               </>
             }
             description="지자체와 주민센터의 소식을 이곳에서 쉽고 빠르게 만나볼 수 있습니다."
-            // imageSrc={bannerSpeaker}
           />
         </Box>
 
         {/* 공지사항 목록 */}
         <Stack gap={4}>
-          {notices.map((notice) => (
-            <AnnouncementCard
-              key={notice.id}
-              title={notice.title}
-              content={notice.content_text}
-              date={formatDate(notice.posted_at)}
-              source={notice.location}
-              thumbnailUrl={notice.thumbnail_url}
-              onClick={() => navigate(`/notice/${notice.id}`)}
-            />
+          {notices.map((notice, index) => (
+            <Box key={notice.id}>
+              <AnnouncementCard
+                title={notice.title}
+                content={notice.content_text}
+                date={formatDate(notice.posted_at)}
+                source={notice.location}
+                thumbnailUrl={notice.thumbnail_url}
+                onClick={() => navigate(`/notice/${notice.id}`)}
+              />
+              {index !== notices.length - 1 && (
+                <Separator my={4} borderColor="gray.200" />
+              )}
+            </Box>
           ))}
         </Stack>
 

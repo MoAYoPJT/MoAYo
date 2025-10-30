@@ -6,6 +6,14 @@ interface BannerSectionProps {
   highlight: React.ReactNode;
   description: string;
   imageSrc?: string;
+  contentPx?:
+    | string
+    | number
+    | {
+        base?: string | number;
+        md?: string | number;
+        [key: string]: string | number | undefined;
+      };
 }
 
 export default function BannerSection({
@@ -13,6 +21,7 @@ export default function BannerSection({
   highlight,
   description,
   imageSrc,
+  contentPx,
 }: BannerSectionProps) {
   return (
     <Flex
@@ -20,7 +29,7 @@ export default function BannerSection({
       justify="space-between"
       bg="#FF6600"
       borderRadius="0"
-      px={{ base: 6, md: 12 }}
+      px={contentPx ?? { base: 6, md: 12 }}
       py={{ base: 8, md: 10 }}
       color="white"
       overflow="hidden"

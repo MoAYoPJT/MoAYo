@@ -1,4 +1,4 @@
-import { Box, Text, Heading, Stack, VStack } from "@chakra-ui/react";
+import { Box, Text, Heading, Stack, VStack, Separator } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AnnouncementCard from "@/components/common/card/AnnouncementCard";
@@ -51,16 +51,20 @@ const FestivalListPage = () => {
         </Box>
 
         <Stack gap={4}>
-          {festivals.map((f) => (
-            <AnnouncementCard
-              key={f.id}
-              title={f.title}
-              content={f.content_text}
-              date={formatDate(f.posted_at)}
-              source={f.location}
-              thumbnailUrl={f.thumbnail_url}
-              onClick={() => navigate(`/festival/${f.id}`)}
-            />
+          {festivals.map((f, index) => (
+            <Box key={f.id}>
+              <AnnouncementCard
+                title={f.title}
+                content={f.content_text}
+                date={formatDate(f.posted_at)}
+                source={f.location}
+                thumbnailUrl={f.thumbnail_url}
+                onClick={() => navigate(`/festival/${f.id}`)}
+              />
+              {index !== festivals.length - 1 && (
+                <Separator my={4} borderColor="gray.200" />
+              )}
+            </Box>
           ))}
         </Stack>
       </VStack>
