@@ -17,7 +17,7 @@ pipeline {
                     // 1. Copy the secret file from its secure temp path (stored in $ENV_FILE)
                     //    to the correct name ('.env.production') in the workspace.
                     sh 'cp $ENV_FILE ./.env.production'
-                    sh'echo "Running docker-compose to deploy containers"'
+                    sh 'echo "Running docker-compose to deploy containers"'
                     
                     sh 'docker compose -f compose.prod.yml up --build -d'
                 }
