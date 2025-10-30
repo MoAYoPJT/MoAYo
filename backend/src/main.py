@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 
 from .auth.service import cleanup_expired_blacklist_tokens
 from .database import get_db, engine, async_session
-from .auth.models import Base
+from .db.base import Base
 from .auth.router import router as auth
 from .users.router import router as users
 from .admin.router import router as admin

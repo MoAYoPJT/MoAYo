@@ -4,7 +4,7 @@ from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, JSON
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 from sqlalchemy.orm import Mapped, relationship
-from src.auth.models import Base
+from src.db.base import Base
 
 class SourceSite(Base):
     """크롤링 사이트 모델"""
