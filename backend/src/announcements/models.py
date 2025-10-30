@@ -1,17 +1,25 @@
 from __future__ import annotations
-
 from datetime import datetime
+from typing import TYPE_CHECKING
+
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer, ForeignKey
 
-from src.auth.models import Base
+from src.db.base import Base
 
-from typing import TYPE_CHECKING
+<<<<<<< HEAD
+=======
 if TYPE_CHECKING:
     # 타입 체크시에만 임포트(순환 참조 방지)
+<<<<<<< HEAD
     from src.admin.models import SourceSite, CrawlingSite
 
+=======
+    from src.admin.models import SourceSite
+    from src.bookmark.models import Bookmark
+>>>>>>> develop
 
+>>>>>>> fe4950b2fa26fe73729d8f7acd9a54776a86a4c5
 class Announcement(Base):
     __tablename__ = "announcements"
 
@@ -47,12 +55,20 @@ class Announcement(Base):
         server_onupdate=text("CURRENT_TIMESTAMP")
     )
 
+<<<<<<< HEAD
     # 관계
     crawling_site: Mapped["CrawlingSite | None"] = relationship(
         "CrawlingSite",
+=======
+    site: Mapped["SourceSite | None"] = relationship(
+        "SourceSite",
+>>>>>>> develop
         back_populates="announcements",
         lazy="joined",
     )
+    
+    # Bookmark relationships
+    bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="announcement", cascade="all, delete-orphan")
 
 # 조회 최적화 인덱스
 Index("ix_announcements_type_posted", Announcement.announcement_type, Announcement.posted_at.desc())

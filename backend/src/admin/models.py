@@ -1,13 +1,10 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, JSON, ForeignKey
+from __future__ import annotations
+
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, JSON
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 from sqlalchemy.orm import Mapped, relationship
-from src.auth.models import Base
-
-from typing import TYPE_CHECKING
-if TYPE_CHECKING:
-    # 타입 체크시에만 임포트(순환 참조 방지)
-    from src.announcements.models import Announcement
+from src.db.base import Base
 
 class SourceSite(Base):
     """출처 사이트 모델 (SourceSite)"""
