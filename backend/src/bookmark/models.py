@@ -9,12 +9,6 @@ from typing import TYPE_CHECKING
 
 from src.auth.models import Base
 
-if TYPE_CHECKING:
-    # 타입 체크시에만 임포트(순환 참조 방지)
-    from src.auth.models import User
-    from src.announcements.models import Announcement
-
-
 class Bookmark(Base):
     """
     북마크 모델

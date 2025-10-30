@@ -6,12 +6,6 @@ from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer,
 
 from src.auth.models import Base
 
-from typing import TYPE_CHECKING
-if TYPE_CHECKING:
-    # 타입 체크시에만 임포트(순환 참조 방지)
-    from src.admin.models import SourceSite
-    from src.bookmark.models import Bookmark
-
 class Announcement(Base):
     __tablename__ = "announcements"
 
@@ -45,7 +39,7 @@ class Announcement(Base):
         server_onupdate=text("CURRENT_TIMESTAMP")
     )
 
-    site: Mapped[SourceSite | None] = relationship(
+    site: Mapped["SourceSite | None"] = relationship(
         "SourceSite",
         back_populates="announcements",
         lazy="joined",
