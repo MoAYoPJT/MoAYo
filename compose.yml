@@ -1,10 +1,10 @@
 services:
-  frontend:
-    build:
-      context: ./frontend
-    restart: always
-    environment:
-      - TZ=Asia/Seoul
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #   restart: always
+  #   environment:
+  #     - TZ=Asia/Seoul
 
   backend:
     build:
@@ -36,18 +36,18 @@ services:
       timeout: 5s
       retries: 5
 
-  jenkins:
-    image: jenkins/jenkins:lts-jdk21
-    privileged: true
-    user: root
-    command: --prefix=/jenkins
-    ports:
-      - "8081:8080"
-    env_file:
-      - .env
-    volumes:
-      - ./jenkins/jenkins_home:/var/jenkins_home
-      - /var/run/docker.sock:/var/run/docker.sock
+  # jenkins:
+  #   image: jenkins/jenkins:lts-jdk21
+  #   privileged: true
+  #   user: root
+  #   command: --prefix=/jenkins
+  #   ports:
+  #     - "8081:8080"
+  #   env_file:
+  #     - .env
+  #   volumes:
+  #     - ./jenkins/jenkins_home:/var/jenkins_home
+  #     - /var/run/docker.sock:/var/run/docker.sock
 
   n8n:
     image: n8nio/n8n:latest

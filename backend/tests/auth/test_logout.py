@@ -7,7 +7,7 @@ from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.main import app
-from src.auth.dependencies import oauth2_scheme, get_current_user
+from src.auth.dependencies import get_current_user
 from src.database import get_db
 from src.auth.models import User as DBUser, TokenBlacklist
 from src.auth.utils import get_password_hash
