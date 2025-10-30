@@ -1,0 +1,27 @@
+services:
+    jenkins:
+        build:
+            context: .
+            dockerfile: ./jenkins/Dockerfile
+        privileged: true
+        user: root
+        ports:
+            - "8081:8080"
+            - "50000:50000"
+        volumes:
+            - ./jenkins/jenkins_home:/var/jenkins_home
+            - /var/run/docker.sock:/var/run/docker.sock
+        environment:
+            - JENKINS_OPTS="--prefix=/jenkins"
+        restart: always
+        networks:
+            - shared_net
+
+networks:
+    shared_net:
+        external: true
+        name: shared_network
+
+volumes:
+    n8n_data:
+    ollama_data:

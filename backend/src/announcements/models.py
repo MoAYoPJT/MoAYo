@@ -6,7 +6,10 @@ from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer,
 
 from src.db.base import Base
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> develop
 class Announcement(Base):
     __tablename__ = "announcements"
 

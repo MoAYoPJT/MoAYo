@@ -14,6 +14,7 @@ import {
 import { LuArrowRight } from "react-icons/lu";
 import BaseButton from "@/components/common/basebutton/BaseButton";
 import TextInput from "@/components/common/input/TextInput";
+import { login } from "@/api/login";
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -21,6 +22,7 @@ const LoginPage = () => {
   const [password, setPassword] = useState("");
   const [rememberEmail, setRememberEmail] = useState(false);
   const [emailError, setEmailError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const validateEmail = (email: string) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -28,7 +30,7 @@ const LoginPage = () => {
   };
 
   const validatePassword = (password: string) => {
-    return password.length >= 1; // 비밀번호가 입력되었는지만 확인
+    return password.length >= 1;
   };
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -52,14 +54,42 @@ const LoginPage = () => {
     return validateEmail(email) && validatePassword(password);
   };
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!validateEmail(email)) {
       setEmailError("올바른 이메일 형식을 입력해주세요");
       return;
     }
 
-    console.log("로그인 시도:", { email, password, rememberEmail });
-    // TODO: 실제 로그인 로직 구현
+    if (!validatePassword(password)) {
+      setEmailError("비밀번호를 입력해주세요");
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+
+      // ✅ 로그인 API 호출 (이메일 기반)
+      const response = await login({
+        email,
+        password,
+      });
+
+      console.log("로그인 성공:", response);
+
+      // 토큰 저장
+      localStorage.setItem("accessToken", response.accessToken);
+      localStorage.setItem("refreshToken", response.refreshToken);
+      localStorage.setItem("username", response.username);
+      localStorage.setItem("region", response.region);
+
+      // 메인 페이지로 이동
+      navigate("/");
+    } catch (error) {
+      setEmailError("로그인 실패: 이메일 또는 비밀번호가 일치하지 않습니다");
+      console.error("로그인 에러:", error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -152,9 +182,9 @@ const LoginPage = () => {
               <BaseButton
                 onClick={handleLogin}
                 size="lg"
-                disabled={!isFormValid()}
+                disabled={!isFormValid() || isLoading}
               >
-                로그인
+                {isLoading ? "로그인 중..." : "로그인"}
               </BaseButton>
 
               {/* 회원가입 링크 */}
