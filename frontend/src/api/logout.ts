@@ -12,5 +12,5 @@ export interface LogoutResponse {
  * @returns 로그아웃 응답 데이터 (메시지)
  */
 export const logout = async (): Promise<LogoutResponse> => {
-  return await getRequest<LogoutResponse>("/api/users/logout");
+  return await getRequest<LogoutResponse>("/users/logout");
 };
