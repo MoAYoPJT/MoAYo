@@ -18,6 +18,7 @@ from .users.router import router as users
 from .admin.router import router as admin
 from .admin import models as admin_models
 from .announcements.router import router as announcements
+from .bookmark.router import router as bookmark
 
 # .env 파일에서 환경 변수 로드
 load_dotenv()
@@ -82,6 +83,7 @@ app.include_router(auth, prefix="/api/auth", tags=["auth"])
 app.include_router(users, prefix="/api/users", tags=["users"])
 app.include_router(admin, prefix="/api/admin", tags=["admin"])
 app.include_router(announcements, prefix="/api/announcements", tags=["announcements"])
+app.include_router(bookmark, prefix="/api/notifications", tags=["bookmark"])
 
 @app.get("/api")
 def read_root():
