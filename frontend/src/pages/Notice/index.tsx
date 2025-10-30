@@ -1,7 +1,7 @@
 import { Box, Text, Heading, Stack, VStack } from "@chakra-ui/react";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import ListCard from "@/components/common/card/ListCard";
+import NoticeCard from "@/components/common/card/NoticeCard";
 import { getAllNotices, type MainItem } from "@/mocks/api";
 
 const NoticeListPage = () => {
@@ -63,11 +63,13 @@ const NoticeListPage = () => {
         {/* 공지사항 목록 */}
         <Stack gap={4}>
           {notices.map((notice) => (
-            <ListCard
+            <NoticeCard
               key={notice.id}
               title={notice.title}
               content={notice.content_text}
-              label={formatDate(notice.posted_at)}
+              date={formatDate(notice.posted_at)}
+              source={notice.location}
+              thumbnailUrl={notice.thumbnail_url}
               onClick={() => navigate(`/notice/${notice.id}`)}
             />
           ))}
