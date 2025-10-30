@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import AnnouncementCard from "@/components/common/card/AnnouncementCard";
 import { getAllNotices, type MainItem } from "@/mocks/api";
+import BannerSection from "@/components/common/section/BannerSection";
+import bannerSpeaker from "@/assets/imgs/banner_speaker.png";
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
@@ -48,16 +50,23 @@ const NoticeListPage = () => {
   }
 
   return (
-    <Box px="pageX" py={{ base: 10, md: 12 }}>
+    <Box px="pageX">
       <VStack align="stretch" gap={{ base: 8, md: 10 }}>
-        {/* 헤더 */}
-        <Box>
-          <Heading textStyle="heading-xl" mb={2}>
-            관내 주요 공지사항
-          </Heading>
-          <Text textStyle="body-md" color="gray.600">
-            지역 최신 공지사항을 한눈에 확인해 보세요.
-          </Text>
+        {/* 배너 - 페이지 패딩 제거하여 전체 너비 */}
+        <Box mx="-pageX">
+          <BannerSection
+            title="우리 동네 소식,"
+            highlight={
+              <>
+                <Box as="span" fontWeight="800">
+                  여기서 한번에
+                </Box>{" "}
+                확인하세요
+              </>
+            }
+            description="지자체와 주민센터의 소식을 이곳에서 쉽고 빠르게 만나볼 수 있습니다."
+            // imageSrc={bannerSpeaker}
+          />
         </Box>
 
         {/* 공지사항 목록 */}
