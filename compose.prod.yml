@@ -22,7 +22,7 @@ services:
         depends_on:
             - backend
             - n8n
-            - jenkins
+              # - jenkins
         networks:
             - shared_net
     postgres:
