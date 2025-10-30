@@ -6,15 +6,21 @@ from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer,
 
 from src.db.base import Base
 
+<<<<<<< HEAD
+
+=======
+>>>>>>> develop
 class Announcement(Base):
     __tablename__ = "announcements"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    site_id: Mapped[int | None] = mapped_column(
+    crawlsite_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey("source_sites.id", ondelete="SET NULL"),
+        ForeignKey("crawling_sites.id", ondelete="SET NULL"),
+        name="crawling_site_id",  # 데이터베이스 컬럼명과 일치시키기
         nullable=True,
         index=True,
+        comment="크롤링 대상 사이트 ID"
     )
 
     origin_url: Mapped[str] = mapped_column(Text, nullable=False)
@@ -39,8 +45,9 @@ class Announcement(Base):
         server_onupdate=text("CURRENT_TIMESTAMP")
     )
 
-    site: Mapped["SourceSite | None"] = relationship(
-        "SourceSite",
+    # 관계
+    crawling_site: Mapped["CrawlingSite | None"] = relationship(
+        "CrawlingSite",
         back_populates="announcements",
         lazy="joined",
     )
@@ -51,3 +58,4 @@ class Announcement(Base):
 # 조회 최적화 인덱스
 Index("ix_announcements_type_posted", Announcement.announcement_type, Announcement.posted_at.desc())
 Index("ix_announcements_posted", Announcement.posted_at.desc())
+Index("ix_announcements_crawlsite", Announcement.crawlsite_id)

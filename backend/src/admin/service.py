@@ -1,12 +1,12 @@
 from typing import List, Optional, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
+from sqlalchemy.orm import selectinload
 from sqlalchemy.exc import IntegrityError
 from datetime import datetime
 import logging
 
 from . import models, schemas, exceptions, utils, constants
-from .config import DEFAULT_SITE_ACTIVE_STATUS
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -24,7 +24,11 @@ async def get_site_by_id(db: AsyncSession, site_id: int) -> Optional[models.Sour
     """
     logger.debug(f"사이트 조회 시도: site_id={site_id}")
     try:
-        result = await db.execute(select(models.SourceSite).where(models.SourceSite.id == site_id))
+        result = await db.execute(
+            select(models.SourceSite)
+            .options(selectinload(models.SourceSite.crawling_sites))
+            .where(models.SourceSite.id == site_id)
+        )
         site = result.scalar_one_or_none()
         
         if site:
@@ -66,16 +70,12 @@ async def get_sites(
         db: 데이터베이스 세션
         skip: 건너뛸 개수
         limit: 조회할 개수
-        is_active: 활성 상태 필터
+        is_active: 활성 상태 필터 (사용하지 않음, 하위 호환성 유지)
         
     Returns:
         List[models.SourceSite]: 사이트 목록
     """
     query = select(models.SourceSite)
-    
-    # 활성 상태 필터 적용
-    if is_active is not None:
-        query = query.where(models.SourceSite.is_active == is_active)
     
     # 정렬 및 페이지네이션
     query = query.order_by(models.SourceSite.created_at.desc()).offset(skip).limit(limit)
@@ -102,7 +102,9 @@ async def create_site(db: AsyncSession, site_data: schemas.SiteCreateRequest) ->
     
     try:
         # 데이터 검증 및 정리 (먼저 수행)
-        validated_data = utils.format_site_response_data(site_data.model_dump())
+        payload_dict = site_data.model_dump()
+        crawling_sites_payload = payload_dict.pop('crawling_sites', None)
+        validated_data = utils.format_site_response_data(payload_dict)
         
         logger.debug(f"데이터 검증 완료: validated_url={validated_data['base_url']}")
         
@@ -117,11 +119,26 @@ async def create_site(db: AsyncSession, site_data: schemas.SiteCreateRequest) ->
             name=validated_data['name'],
             base_url=validated_data['base_url'],
             region_code=validated_data.get('region_code'),
-            is_active=validated_data.get('is_active', DEFAULT_SITE_ACTIVE_STATUS),
             crawl_rule_json=validated_data.get('crawl_rule_json')
         )
         
         db.add(db_site)
+        await db.flush()  # site_id 생성
+        
+        # 하위 크롤링 대상 생성(있으면)
+        if crawling_sites_payload:
+            children = []
+            for item in crawling_sites_payload:
+                children.append(
+                    models.CrawlingSite(
+                        site_id=db_site.id,
+                        crawlsite_name=item['crawlsite_name'],
+                        crawlsite_url=utils.normalize_url(item['crawlsite_url']),
+                        is_active=item.get('is_active', True)
+                    )
+                )
+            db.add_all(children)
+        
         await db.commit()
         await db.refresh(db_site)
         
@@ -178,6 +195,7 @@ async def update_site(
     
     # 데이터 검증 및 정리 (먼저 수행)
     update_dict = update_data.model_dump(exclude_unset=True)
+    crawling_sites_payload = update_dict.pop('crawling_sites', None)
     validated_data = utils.format_site_response_data(update_dict)
     
     # URL 변경 시 중복 검사 (정규화된 URL로 검사)
@@ -197,6 +215,43 @@ async def update_site(
     db_site.updated_at = datetime.utcnow()
     
     try:
+        # 우선 부모 변경사항 flush
+        await db.flush()
+        
+        # 하위 크롤링 대상 upsert/삭제 처리
+        if crawling_sites_payload is not None:
+            # 기존 하위 로드
+            result = await db.execute(select(models.CrawlingSite).where(models.CrawlingSite.site_id == site_id))
+            existing_children = {c.id: c for c in result.scalars().all()}
+            
+            seen_ids = set()
+            for item in crawling_sites_payload:
+                child_id = item.get('id')
+                if child_id:
+                    # 기존 항목 수정
+                    child = existing_children.get(child_id)
+                    if not child:
+                        raise exceptions.SiteValidationException(f"존재하지 않는 하위 대상 id: {child_id}")
+                    child.crawlsite_name = item['crawlsite_name']
+                    child.crawlsite_url = utils.normalize_url(item['crawlsite_url'])
+                    if 'is_active' in item:
+                        child.is_active = item['is_active']
+                    seen_ids.add(child_id)
+                else:
+                    # 신규 항목 생성
+                    new_child = models.CrawlingSite(
+                        site_id=site_id,
+                        crawlsite_name=item['crawlsite_name'],
+                        crawlsite_url=utils.normalize_url(item['crawlsite_url']),
+                        is_active=item.get('is_active', True)
+                    )
+                    db.add(new_child)
+            
+            # 삭제: payload에 없는 기존 항목 제거
+            ids_to_delete = [c for cid, c in existing_children.items() if cid not in seen_ids]
+            for child in ids_to_delete:
+                await db.delete(child)
+        
         await db.commit()
         await db.refresh(db_site)
         logger.info(f"사이트 수정 성공: site_id={site_id}, name={db_site.name}")
@@ -255,15 +310,12 @@ async def get_sites_count(db: AsyncSession, is_active: Optional[bool] = None) ->
     
     Args:
         db: 데이터베이스 세션
-        is_active: 활성 상태 필터
+        is_active: 활성 상태 필터 (사용하지 않음, 하위 호환성 유지)
         
     Returns:
         int: 사이트 총 개수
     """
     query = select(models.SourceSite)
-    
-    if is_active is not None:
-        query = query.where(models.SourceSite.is_active == is_active)
     
     result = await db.execute(query)
     return len(result.scalars().all())
