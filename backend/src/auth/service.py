@@ -218,3 +218,53 @@ async def cleanup_expired_blacklist_tokens(db: AsyncSession) -> int:
     if deleted_count > 0:
         logger.info("%d개의 만료된 블랙리스트 토큰이 삭제되었습니다.", deleted_count)
     return deleted_count
+
+
+async def change_user_password(db: AsyncSession, user_id: int, old_password: str, new_password: str, confirm_password: str) -> bool:
+    """
+    사용자 비밀번호 변경 처리
+
+    동작:
+    - 기존 비밀번호 검증
+    - 새 비밀번호와 확인 비밀번호 일치 여부 확인
+    - 새 비밀번호로 해시 후 저장
+    - 모든 리프레시 토큰 무효화(보안상 권장)
+    
+    :raises PasswordNotMatchException: 기존 비밀번호가 틀렸거나, 새 비밀번호와 확인 비밀번호가 불일치할 때
+    :raises ValueError: 해당 사용자를 찾을 수 없을 때
+    """
+    from .utils import verify_password, get_password_hash
+    
+    # 새 비밀번호와 확인 비밀번호가 일치하는지 확인
+    if new_password != confirm_password:
+        logger.warning("새 비밀번호 불일치: user_id=%d", user_id)
+        raise PasswordNotMatchException()
+    try:
+        result = await db.execute(select(DBUser).where(DBUser.id == user_id))
+        db_user = result.scalars().first()
+        if not db_user:
+            logger.warning("비밀번호 변경 대상 사용자 없음: user_id=%d", user_id)
+            raise ValueError("user not found")
+
+        # 기존 비밀번호 확인
+        if not verify_password(old_password, db_user.password_hash):
+            logger.warning("비밀번호 불일치: user_id=%d", user_id)
+            from .exceptions import PasswordNotMatchException
+            raise PasswordNotMatchException()
+
+        # 새 비밀번호 저장
+        db_user.password_hash = get_password_hash(new_password)
+
+        # 보안: 기존 리프레시 토큰 무효화
+        await revoke_refresh_token(db, user_id)
+
+        await db.commit()
+        logger.info("비밀번호 변경 성공: user_id=%d", user_id)
+        return True
+    except Exception:
+        try:
+            await db.rollback()
+        except Exception:
+            logger.exception("비밀번호 변경 중 롤백 실패: user_id=%d", user_id)
+        logger.exception("비밀번호 변경 중 오류 발생: user_id=%d", user_id)
+        raise

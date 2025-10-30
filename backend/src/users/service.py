@@ -9,7 +9,8 @@ from ..auth.models import User as DBUser
 from ..auth.service import create_access_token, create_refresh_token, save_refresh_token, validate_refresh_token, revoke_refresh_token, add_token_to_blacklist
 from ..auth.utils import verify_password
 from .exceptions import InvalidCredentialsException, EmailNotVerifiedException
-from .schemas import LoginResponse, RefreshTokenRequest
+from .schemas import LoginResponse, RefreshTokenRequest, UserProfileResponse
+from .schemas import UserUpdateRequest
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -51,12 +52,28 @@ async def authenticate_user(user: UserLogin, db: AsyncSession) -> LoginResponse:
         logger.exception("사용자 %s 인증 중 예상치 못한 오류 발생: %s", user.email, str(e))
         raise
 
-def get_current_user_info(current_user: User) -> User:
+def get_current_user_info(current_user: User) -> UserProfileResponse:
     """
     현재 로그인된 사용자의 정보를 반환합니다.
+
+    Returns:
+        dict: 사용자 정보를 포함하는 딕셔너리
+        - email: 이메일 주소
+        - username: 사용자 이름
+        - profile_url: 프로필 이미지 URL (없으면 None)
+        - bio: 상태 메시지 (없으면 None)
+        - email_opt_in: 이메일 수신 동의 여부
+        - location: 지역 정보 (없으면 None)
     """
     try:
-        return current_user
+        return UserProfileResponse(
+            email=current_user.email,
+            username=current_user.username,
+            profile_url=getattr(current_user, "profile_url", None),
+            bio=current_user.bio,
+            email_opt_in=current_user.email_opt_in,
+            location=current_user.location,
+        )
     except Exception as e:
         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
         raise
@@ -74,14 +91,14 @@ async def refresh_access_token(refresh_token_str: str, db: AsyncSession) -> Toke
             logger.warning("유효하지 않은 리프레시 토큰")
             raise InvalidCredentialsException()
 
-        # 새로운 액세스 토큰 및 리프레시 토큰 생성
-        new_access_token = create_access_token(data={"sub": user.username})
+        # 새로운 액세스 토큰 및 리프레시 토큰 생성 (sub에 이메일 사용)
+        new_access_token = create_access_token(data={"sub": user.email})
         new_refresh_token = create_refresh_token()
 
         # 새로운 리프레시 토큰을 데이터베이스에 저장
         await save_refresh_token(db=db, user_id=user.id, refresh_token=new_refresh_token)
 
-        logger.info("토큰 리프레시 성공: %s", user.username)
+        logger.info("토큰 리프레시 성공: %s", user.email)
 
         return Token(access_token=new_access_token, refresh_token=new_refresh_token)
     except Exception as e:
@@ -102,4 +119,82 @@ async def logout_user(db: AsyncSession, user_id: int, token: str):
         logger.info("로그아웃 성공: user_id=%d", user_id)
     except Exception as e:
         logger.exception("로그아웃 처리 중 예외 발생: user_id=%d, error=%s", user_id, str(e))
+        raise
+
+
+async def delete_user_account(db: AsyncSession, user_id: int, access_token: str):
+    """
+    사용자 계정 삭제 처리.
+
+    동작:
+    - 모든 리프레시 토큰을 무효화
+    - 현재 액세스 토큰을 블랙리스트에 추가
+    - 사용자 레코드를 삭제
+    """
+    logger.info("계정 삭제 요청: user_id=%d", user_id)
+    try:
+        # 1) 무효화(삭제) 가능한 모든 리프레시 토큰 제거
+        await revoke_refresh_token(db, user_id)
+
+        # 2) 현재 액세스 토큰 블랙리스트에 추가
+        await add_token_to_blacklist(db, access_token)
+
+        # 3) 사용자 삭제
+        result = await db.execute(select(DBUser).where(DBUser.id == user_id))
+        db_user = result.scalars().first()
+        if not db_user:
+            logger.warning("삭제 대상 사용자 없음: user_id=%d", user_id)
+            raise ValueError("user not found")
+
+        await db.delete(db_user)
+        await db.commit()
+
+        logger.info("계정 삭제 성공: user_id=%d", user_id)
+        return True
+    except Exception:
+        try:
+            await db.rollback()
+        except Exception:
+            logger.exception("롤백 실패: user_id=%d", user_id)
+        logger.exception("계정 삭제 중 오류 발생: user_id=%d", user_id)
+        raise
+
+
+async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdateRequest) -> UserProfileResponse:
+    """
+    사용자가 보낸 필드만 업데이트하고, 업데이트된 프로필을 반환합니다.
+
+    Note: This performs an in-place update on the DB user instance and commits.
+    """
+    try:
+        result = await db.execute(select(DBUser).where(DBUser.id == user_id))
+        db_user = result.scalars().first()
+        if not db_user:
+            raise ValueError("user not found")
+
+        # 허용된 필드만 업데이트
+        if payload.username is not None:
+            db_user.username = payload.username
+        if payload.profile_url is not None:
+            db_user.profile_url = payload.profile_url
+        if payload.bio is not None:
+            db_user.bio = payload.bio
+        if payload.email_opt_in is not None:
+            db_user.email_opt_in = payload.email_opt_in
+        if payload.location is not None:
+            db_user.location = payload.location
+
+        await db.commit()
+        await db.refresh(db_user)
+
+        return UserProfileResponse(
+            email=db_user.email,
+            username=db_user.username,
+            profile_url=getattr(db_user, "profile_url", None),
+            bio=db_user.bio,
+            email_opt_in=db_user.email_opt_in,
+            location=db_user.location,
+        )
+    except Exception:
+        logger.exception("사용자 프로필 업데이트 중 오류 발생: user_id=%s", user_id)
         raise
