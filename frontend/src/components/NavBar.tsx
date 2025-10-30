@@ -7,12 +7,14 @@ import {
   Drawer,
   IconButton,
 } from "@chakra-ui/react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import BaseButton from "./common/basebutton/BaseButton";
 import { FiMapPin, FiMenu } from "react-icons/fi";
 import { LuArrowLeft, LuLogOut } from "react-icons/lu";
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useAuthStore } from "@/stores/authStore";
+import ProfileMenu from "@/components/features/profile/ProfileMenu";
+import { logout as logoutAPI } from "@/api/logout";
 
 const NavBar = () => {
   const isMobile = useBreakpointValue({ base: true, md: false });
@@ -20,12 +22,20 @@ const NavBar = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const user = useAuthStore((s) => s.user);
+  const doLogout = useAuthStore((s) => s.logout);
+  const username = user?.username || null;
+
   // 관리자 페이지에서는 NavBar를 숨김
   const isAdminPage = location.pathname.startsWith("/admin");
 
-  const handleLogout = () => {
-    // 로그아웃 로직 (인증 없이 간단히 처리)
-    navigate("/");
+  const handleLogout = async () => {
+    try {
+      await logoutAPI();
+    } finally {
+      doLogout();
+      navigate("/login");
+    }
   };
 
   // 관리자 네비게이션
@@ -211,7 +221,7 @@ const NavBar = () => {
             봉명동
           </BaseButton>
 
-          {/* 모바일에서는 햄버거 메뉴, 데스크톱에서는 로그인 버튼 */}
+          {/* 모바일에서는 햄버거 메뉴, 데스크톱에서는 로그인/프로필 메뉴 */}
           {isMobile ? (
             <>
               <IconButton
@@ -236,75 +246,72 @@ const NavBar = () => {
                     </Drawer.Header>
                     <Drawer.Body>
                       <Flex direction="column" gap="4">
-                        {/* <BaseButton
-                          color="gray.700"
-                          fontWeight="medium"
-                          _hover={{ bg: "gray.50" }}
-                          w="full"
-                          bg="transparent"
-                          border="none"
-                          boxShadow="none"
-                          _active={{ bg: "gray.100" }}
-                          _disabled={{ opacity: 1 }}
-                          justifyContent="flex-start"
-                        >
-                          <FiVolume2 style={{ marginRight: "8px" }} />
-                          공지사항
-                        </BaseButton>
-                        <BaseButton
-                          color="gray.700"
-                          fontWeight="medium"
-                          _hover={{ bg: "gray.50" }}
-                          w="full"
-                          bg="transparent"
-                          border="none"
-                          boxShadow="none"
-                          _active={{ bg: "gray.100" }}
-                          _disabled={{ opacity: 1 }}
-                          justifyContent="flex-start"
-                        >
-                          <FiCalendar style={{ marginRight: "8px" }} />
-                          축제
-                        </BaseButton>
-                        <BaseButton
-                          color="gray.700"
-                          fontWeight="medium"
-                          _hover={{ bg: "gray.50" }}
-                          w="full"
-                          bg="transparent"
-                          border="none"
-                          boxShadow="none"
-                          _active={{ bg: "gray.100" }}
-                          _disabled={{ opacity: 1 }}
-                          justifyContent="flex-start"
-                        >
-                          <FiSearch style={{ marginRight: "8px" }} />
-                          검색
-                        </BaseButton> */}
-                        <BaseButton
-                          onClick={() => {
-                            navigate("/login");
-                            setIsDrawerOpen(false);
-                          }}
-                          color="gray.700"
-                          fontWeight="medium"
-                          _hover={{ bg: "gray.50" }}
-                          w="full"
-                          bg="transparent"
-                          border="none"
-                          boxShadow="none"
-                          _active={{ bg: "gray.100" }}
-                          _disabled={{ opacity: 1 }}
-                          justifyContent="flex-start"
-                        >
-                          로그인/회원가입
-                        </BaseButton>
+                        {username ? (
+                          <>
+                            <BaseButton
+                              onClick={() => {
+                                navigate("/mypage");
+                                setIsDrawerOpen(false);
+                              }}
+                              w="full"
+                              bg="transparent"
+                              border="none"
+                              boxShadow="none"
+                              _hover={{ bg: "gray.50" }}
+                              justifyContent="flex-start"
+                            >
+                              마이페이지
+                            </BaseButton>
+                            <BaseButton
+                              onClick={() => {
+                                handleLogout();
+                                setIsDrawerOpen(false);
+                              }}
+                              color="red.500"
+                              w="full"
+                              bg="transparent"
+                              border="none"
+                              boxShadow="none"
+                              _hover={{ bg: "gray.50" }}
+                              justifyContent="flex-start"
+                            >
+                              로그아웃
+                            </BaseButton>
+                          </>
+                        ) : (
+                          <BaseButton
+                            onClick={() => {
+                              navigate("/login");
+                              setIsDrawerOpen(false);
+                            }}
+                            color="gray.700"
+                            fontWeight="medium"
+                            _hover={{ bg: "gray.50" }}
+                            w="full"
+                            bg="transparent"
+                            border="none"
+                            boxShadow="none"
+                            _active={{ bg: "gray.100" }}
+                            _disabled={{ opacity: 1 }}
+                            justifyContent="flex-start"
+                          >
+                            로그인/회원가입
+                          </BaseButton>
+                        )}
                       </Flex>
                     </Drawer.Body>
                   </Drawer.Content>
                 </Drawer.Positioner>
               </Drawer.Root>
             </>
+          ) : username ? (
+            <ProfileMenu
+              username={username}
+              onClickMyPage={() => navigate("/mypage")}
+              onClickBookmark={() => navigate("/mypage/bookmark")}
+              onClickKeyword={() => navigate("/mypage/keyword")}
+              onLogout={handleLogout}
+            />
           ) : (
             <BaseButton
               onClick={() => navigate("/login")}
