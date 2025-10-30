@@ -6,7 +6,7 @@ import SignupHeader from "@/components/features/signup/SignupHeader";
 import SignupLayout from "@/components/features/signup/SignupLayout";
 
 interface SignupStep1Props {
-  onNext: () => void;
+  onNext: (data: { email: string; password: string; username: string }) => void;
   onPrevious?: () => void;
   onSkip?: () => void;
 }
@@ -110,8 +110,13 @@ const SignupStep1 = ({ onNext }: SignupStep1Props) => {
   };
 
   const handleNext = () => {
-    console.log("다음 단계로:", { email, password, nickname });
-    onNext();
+    console.log("Step1 데이터 전달:", { email, password, username: nickname });
+    // ✅ 데이터를 부모에 전달
+    onNext({
+      email,
+      password,
+      username: nickname,
+    });
   };
 
   return (
