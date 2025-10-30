@@ -7,6 +7,8 @@ services:
             - .env.production
         depends_on:
             - postgres
+        networks:
+            - shared_net
     nginx:
         build:
             context: .
@@ -21,6 +23,8 @@ services:
             - backend
             - n8n
             - jenkins
+        networks:
+            - shared_net
     postgres:
         build: ./postgres
         ports:
@@ -36,6 +40,8 @@ services:
             interval: 10s
             timeout: 20s
             retries: 10
+        networks:
+            - shared_net
     n8n:
         image: n8nio/n8n:latest
         ports:
@@ -49,18 +55,27 @@ services:
             - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
         volumes:
             - n8n_data:/home/node/.n8n
-    jenkins:
-        image: jenkins/jenkins:lts-jdk21
-        privileged: true
-        user: root
-        command: --prefix=/jenkins
-        ports:
-            - "8081:8080"
-            - "50000:50000"
-        volumes:
-            - ./jenkins/jenkins_home:/var/jenkins_home
-            - /var/run/docker.sock:/var/run/docker.sock
-        restart: always
+        networks:
+            - shared_net
+    # jenkins:
+    #     image: jenkins/jenkins:lts-jdk21
+    #     privileged: true
+    #     user: root
+    #     command: --prefix=/jenkins
+    #     ports:
+    #         - "8081:8080"
+    #         - "50000:50000"
+    #     volumes:
+    #         - ./jenkins/jenkins_home:/var/jenkins_home
+    #         - /var/run/docker.sock:/var/run/docker.sock
+    #     restart: always
+
+
+
+networks:
+  shared_net:
+      external: true
+      name: shared_network
 
 volumes:
     n8n_data:
