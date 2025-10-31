@@ -5,7 +5,6 @@ import { Navigation, Thumbs } from "swiper/modules";
 import type { Swiper as SwiperType } from "swiper";
 import "swiper/css";
 import "swiper/css/navigation";
-import "swiper/css/thumbs";
 import { useState } from "react";
 
 export interface ImageCarouselProps {
