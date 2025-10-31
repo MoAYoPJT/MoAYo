@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Box } from "@chakra-ui/react";
-import ImageCarousel from "./ImageCarousel";
+import ImageCarousel from "@/components/features/detail/ImageCarousel";
 
 const meta = {
   title: "Components/Features/Detail/ImageCarousel",
@@ -117,4 +117,3 @@ export const EmptyImages: Story = {
     alt: "빈 이미지",
   },
 };
-

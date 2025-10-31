@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react";
 import DetailCard from "@/components/features/detail/DetailCard";
 
 const meta: Meta<typeof DetailCard> = {
-  title: "Components/DetailCard",
+  title: "Components/Features/Detail/DetailCard",
   component: DetailCard,
   parameters: {
     layout: "padded",
   },
+  tags: ["autodocs"],
 };
 
 export default meta;
