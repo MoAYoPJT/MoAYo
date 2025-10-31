@@ -7,56 +7,56 @@
   Stack,
   Tag,
   Image,
-} from "@chakra-ui/react";
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
-import { Swiper, SwiperSlide } from "swiper/react";
-import { Navigation, Pagination, Autoplay } from "swiper/modules";
-import "swiper/css";
-import "swiper/css/pagination";
-import type { Swiper as SwiperType } from "swiper";
-import SectionHeader from "@/components/common/section/SectionHeader";
-import ListCard from "@/components/common/card/ListCard";
-import ImageCard from "@/components/common/card/ImageCard";
-import MoreButton from "@/components/common/button/morebutton/MoreButton";
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+} from '@chakra-ui/react';
+import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { Navigation, Pagination, Autoplay } from 'swiper/modules';
+import 'swiper/css';
+import 'swiper/css/pagination';
+import type { Swiper as SwiperType } from 'swiper';
+import SectionHeader from '@/components/common/section/SectionHeader';
+import ListCard from '@/components/common/card/ListCard';
+import ImageCard from '@/components/common/card/ImageCard';
+import MoreButton from '@/components/common/button/morebutton/MoreButton';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   getMainAnnouncements,
   type AnnouncementItem,
-} from "@/api/announcements";
-import { getMainData, type MainItem } from "@/mocks/api";
+} from '@/api/announcements';
+import { getMainData, type MainItem } from '@/mocks/api';
 
 const heroSlides = [
   {
-    id: "festival-now",
-    label: "지역 행사",
+    id: 'festival-now',
+    label: '지역 행사',
     title:
-      "지금 열리는 축제?\n우리 지역에서 지금 열리고 있는 축제를 찾아보세요.",
+      '지금 열리는 축제?\n우리 지역에서 지금 열리고 있는 축제를 찾아보세요.',
     description:
-      "다가오는 축제 소식을 한눈에 확인하고, 관심 있는 행사에는 바로 참가해 보세요.",
+      '다가오는 축제 소식을 한눈에 확인하고, 관심 있는 행사에는 바로 참가해 보세요.',
     imageUrl:
-      "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=900&h=640&fit=crop",
-    imageAlt: "축제에 참여하는 사람들의 손",
+      'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=900&h=640&fit=crop',
+    imageAlt: '축제에 참여하는 사람들의 손',
   },
   {
-    id: "local-news",
-    label: "지역 소식",
-    title: "지역의 최신 소식을\n가장 빠르게 받아보세요.",
+    id: 'local-news',
+    label: '지역 소식',
+    title: '지역의 최신 소식을\n가장 빠르게 받아보세요.',
     description:
-      "공공 공지부터 생활 정보까지 우리 동네에 필요한 소식을 지금 확인할 수 있어요.",
+      '공공 공지부터 생활 정보까지 우리 동네에 필요한 소식을 지금 확인할 수 있어요.',
     imageUrl:
-      "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=900&h=640&fit=crop",
-    imageAlt: "현대적인 도시 배경의 일러스트",
+      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=900&h=640&fit=crop',
+    imageAlt: '현대적인 도시 배경의 일러스트',
   },
   {
-    id: "community",
-    label: "우리 동네",
-    title: "동네 주민과 함께 만드는\n따뜻한 지역 커뮤니티",
+    id: 'community',
+    label: '우리 동네',
+    title: '동네 주민과 함께 만드는\n따뜻한 지역 커뮤니티',
     description:
-      "자주 찾는 서비스와 맞춤 소식을 모아 지역 생활에 필요한 정보를 한 번에 받아보세요.",
+      '자주 찾는 서비스와 맞춤 소식을 모아 지역 생활에 필요한 정보를 한 번에 받아보세요.',
     imageUrl:
-      "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=900&h=640&fit=crop",
-    imageAlt: "커뮤니티를 상징하는 사람들의 일러스트",
+      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=900&h=640&fit=crop',
+    imageAlt: '커뮤니티를 상징하는 사람들의 일러스트',
   },
 ];
 
@@ -78,7 +78,7 @@ const MainPage = () => {
   >([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
   const hasContentText = (
     item: MainItem | AnnouncementItem
@@ -101,7 +101,7 @@ const MainPage = () => {
           setFestivalData(data.festivals);
         }
       } catch (error) {
-        console.error("메인 데이터 로드 실패:", error);
+        console.error('메인 데이터 로드 실패:', error);
         setNoticeData([]);
         setFestivalData([]);
       } finally {
@@ -115,8 +115,8 @@ const MainPage = () => {
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
     const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
     return `${year}.${month}.${day}`;
   };
 
@@ -189,12 +189,12 @@ const MainPage = () => {
           pagination={{ clickable: true }}
           autoplay={{ delay: 5000, disableOnInteraction: false }}
           spaceBetween={24}
-          style={{ paddingBottom: "32px" }}
+          style={{ paddingBottom: '32px' }}
         >
           {heroSlides.map((slide) => (
             <SwiperSlide key={slide.id}>
               <Flex
-                direction={{ base: "column", md: "row" }}
+                direction={{ base: 'column', md: 'row' }}
                 align="center"
                 justify="space-between"
                 bg="#E9ECF2"
@@ -202,11 +202,11 @@ const MainPage = () => {
                 px={{ base: 6, md: 16 }}
                 py={{ base: 10, md: 14 }}
                 gap={{ base: 10, md: 12 }}
-                minHeight={{ base: "340px", md: "380px" }}
+                minHeight={{ base: '340px', md: '380px' }}
               >
                 <Stack
                   gap={{ base: 4, md: 6 }}
-                  maxW={{ base: "full", md: "420px" }}
+                  maxW={{ base: 'full', md: '420px' }}
                 >
                   <Tag.Root
                     size="lg"
@@ -222,13 +222,13 @@ const MainPage = () => {
                   </Tag.Root>
                   <Heading
                     textStyle="heading-xl"
-                    fontSize={{ base: "2xl", md: "3xl" }}
+                    fontSize={{ base: '2xl', md: '3xl' }}
                     whiteSpace="pre-line"
                     color="gray.800"
                   >
                     {slide.title}
                   </Heading>
-                  <Text color="gray.600" fontSize={{ base: "md", md: "lg" }}>
+                  <Text color="gray.600" fontSize={{ base: 'md', md: 'lg' }}>
                     {slide.description}
                   </Text>
                 </Stack>
@@ -237,9 +237,9 @@ const MainPage = () => {
                   display="flex"
                   justifyContent="center"
                   alignItems="center"
-                  maxW={{ base: "full", md: "420px" }}
+                  maxW={{ base: 'full', md: '420px' }}
                   w="full"
-                  h={{ base: "220px", md: "260px" }}
+                  h={{ base: '220px', md: '260px' }}
                   overflow="hidden"
                 >
                   <Image
@@ -274,7 +274,7 @@ const MainPage = () => {
                   sub="지역 최신 공지사항을 한눈에 확인해 보세요."
                 />
               </Box>
-              <MoreButton mt={1} onClick={() => navigate("/notice")} />
+              <MoreButton mt={1} onClick={() => navigate('/notice')} />
             </Flex>
             <Box width="100%" position="relative">
               <Swiper
@@ -299,9 +299,9 @@ const MainPage = () => {
                   },
                 }}
                 style={{
-                  padding: "16px",
-                  backgroundColor: "#f7fafc",
-                  borderRadius: "12px",
+                  padding: '16px',
+                  backgroundColor: '#f7fafc',
+                  borderRadius: '12px',
                 }}
               >
                 {noticeData.map((notice) => (
@@ -333,7 +333,7 @@ const MainPage = () => {
                   borderRadius="full"
                   size="sm"
                   color="brand.500"
-                  _hover={{ bg: "gray.50" }}
+                  _hover={{ bg: 'gray.50' }}
                   zIndex={10}
                   onClick={handlePrev}
                   cursor="pointer"
@@ -354,7 +354,7 @@ const MainPage = () => {
                   borderRadius="full"
                   size="sm"
                   color="brand.500"
-                  _hover={{ bg: "gray.50" }}
+                  _hover={{ bg: 'gray.50' }}
                   zIndex={10}
                   onClick={handleNext}
                   cursor="pointer"
@@ -379,7 +379,7 @@ const MainPage = () => {
                   sub="다양한 축제 정보를 사진과 함께 만나보세요."
                 />
               </Box>
-              <MoreButton mt={1} onClick={() => navigate("/festival")} />
+              <MoreButton mt={1} onClick={() => navigate('/festival')} />
             </Flex>
 
             <Box width="100%" position="relative">
@@ -405,9 +405,9 @@ const MainPage = () => {
                   },
                 }}
                 style={{
-                  padding: "16px",
-                  backgroundColor: "#f7fafc",
-                  borderRadius: "12px",
+                  padding: '16px',
+                  backgroundColor: '#f7fafc',
+                  borderRadius: '12px',
                 }}
               >
                 {festivalData.map((festival) => (
@@ -420,7 +420,7 @@ const MainPage = () => {
                           : festival.summary
                       }
                       label={formatDate(festival.posted_at)}
-                      imageUrl={festival.thumbnail_url || ""}
+                      imageUrl={festival.thumbnail_url || ''}
                       imageAlt={festival.title}
                       onClick={() => navigate(`/festival/${festival.id}`)}
                     />
@@ -441,7 +441,7 @@ const MainPage = () => {
                   borderRadius="full"
                   size="sm"
                   color="brand.500"
-                  _hover={{ bg: "gray.50" }}
+                  _hover={{ bg: 'gray.50' }}
                   zIndex={10}
                   onClick={handleFestivalPrev}
                   cursor="pointer"
@@ -462,7 +462,7 @@ const MainPage = () => {
                   borderRadius="full"
                   size="sm"
                   color="brand.500"
-                  _hover={{ bg: "gray.50" }}
+                  _hover={{ bg: 'gray.50' }}
                   zIndex={10}
                   onClick={handleFestivalNext}
                   cursor="pointer"

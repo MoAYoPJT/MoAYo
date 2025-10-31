@@ -69,7 +69,7 @@ const FestivalDetailPage = () => {
               location: data.location || "",
               origin_url: data.origin_url,
               posted_at: data.posted_at || "",
-              announcement_type: data.announcement_type,
+              announcement_type: data.announcement_type as "NOTICE" | "FESTIVAL",
               view_count: data.view_count || 0,
               start_at: data.start_at,
               end_at: data.end_at,
