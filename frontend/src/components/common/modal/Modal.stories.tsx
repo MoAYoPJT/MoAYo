@@ -31,10 +31,7 @@ type Story = StoryObj<typeof Modal>;
  * 상태 관리를 위한 Wrapper 컴포넌트
  */
 const StateWrapper = (
-  props: Omit<
-    React.ComponentProps<typeof Modal>,
-    "open" | "onOpenChange"
-  > & {
+  props: Omit<React.ComponentProps<typeof Modal>, "open" | "onOpenChange"> & {
     defaultOpen?: boolean;
   }
 ) => {
@@ -364,4 +361,3 @@ export const InfoModal: Story = {
     </StateWrapper>
   ),
 };
-

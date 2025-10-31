@@ -17,6 +17,7 @@ import {
 import BaseButton from "@/components/common/basebutton/BaseButton";
 import TextInput from "@/components/common/input/TextInput";
 import Modal from "@/components/common/modal/Modal";
+import { toaster } from "@/components/ui/toaster";
 import {
   LuPlus,
   LuPencil,
@@ -118,6 +119,12 @@ const CrawlingPage = () => {
               : site
           )
         );
+        // 수정 성공 토스트
+        toaster.create({
+          title: "수정성공!",
+          type: "success",
+          meta: { closable: true },
+        });
       } else {
         const newSite: CrawlSite = {
           id: Date.now().toString(),
