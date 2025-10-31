@@ -4,6 +4,7 @@
 import asyncio
 import logging
 from fastapi import FastAPI, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +37,8 @@ app = FastAPI(
         {"url": "http://127.0.0.1:8000", "description": "Local development server"},
     ]
 )
+
+bearer_scheme = HTTPBearer()
 
 origins = [
     "*"

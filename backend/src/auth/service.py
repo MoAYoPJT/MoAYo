@@ -150,7 +150,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
         username=user.username,
         email=user.email,
         password_hash=hashed_password,
-        email_opt_in=user.emailAlarm,
+        email_opt_in=user.email_opt_in,
         bio=user.bio,
         location=user.region,
         role='user'

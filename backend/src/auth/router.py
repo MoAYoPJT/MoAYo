@@ -9,14 +9,12 @@ from ..database import get_db
 from .models import User as DBUser
 from .schemas import UserCreate, User, Token, UserLogin
 from .service import create_access_token, create_user, is_username_taken
-from fastapi import status
+from fastapi import status, Depends
 from ..auth.dependencies import get_current_user
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..database import get_db
 from .schemas import PasswordChangeRequest, SimpleMessage
 from .service import change_user_password
-from ..auth.dependencies import oauth2_scheme
-from fastapi import Depends
 
 # 로거 설정
 logger = logging.getLogger(__name__)
