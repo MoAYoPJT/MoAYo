@@ -262,7 +262,7 @@ async def get_announcement_detail(
     # 현재 사용 중인 필드에서 단순히 텍스트 URL들을 리스트로 생성합니다.
 
     #임시 추가 필드
-    image_urls: list[str] = []
+    images: list[str] = []
 
     resp = AnnouncementDetailResponse(
         title=row.get("title"),
@@ -276,7 +276,7 @@ async def get_announcement_detail(
         end_at=end_at,
 
         # 임시 추가 필드
-        image_urls=image_urls,
+        images=images,
     )
 
     logger.info("상세 조회 성공: announcement_id=%d, type=%s", announcement_id, a_type)
