@@ -2,11 +2,11 @@ import { Box, Text, Heading, Stack, VStack, Separator } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AnnouncementCard from "@/components/common/card/AnnouncementCard";
-import { getAllFestivals, type MainItem } from "@/mocks/api";
+import { getAllFestivals, type NoticeListItem } from "@/mocks/api";
 
 const FestivalListPage = () => {
   const navigate = useNavigate();
-  const [festivals, setFestivals] = useState<MainItem[]>([]);
+  const [festivals, setFestivals] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -55,10 +55,10 @@ const FestivalListPage = () => {
             <Box key={f.id}>
               <AnnouncementCard
                 title={f.title}
-                content={f.content_text}
+                content={f.summary}
                 date={formatDate(f.posted_at)}
                 source={f.location}
-                thumbnailUrl={f.thumbnail_url}
+                thumbnailUrl={f.thumbnail_url || ""}
                 onClick={() => navigate(`/festival/${f.id}`)}
               />
               {index !== festivals.length - 1 && (
@@ -67,6 +67,14 @@ const FestivalListPage = () => {
             </Box>
           ))}
         </Stack>
+
+        {festivals.length === 0 && (
+          <Box textAlign="center" py={12}>
+            <Text textStyle="body-md" color="gray.500">
+              등록된 축제가 없습니다.
+            </Text>
+          </Box>
+        )}
       </VStack>
     </Box>
   );

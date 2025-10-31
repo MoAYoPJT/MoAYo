@@ -2,12 +2,12 @@ import { Box, Text, Heading, Stack, VStack, Separator } from "@chakra-ui/react";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import AnnouncementCard from "@/components/common/card/AnnouncementCard";
-import { getAllNotices, type MainItem } from "@/mocks/api";
+import { getAllNotices, type NoticeListItem } from "@/mocks/api";
 import BannerSection from "@/components/common/section/BannerSection";
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
-  const [notices, setNotices] = useState<MainItem[]>([]);
+  const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -73,10 +73,10 @@ const NoticeListPage = () => {
             <Box key={notice.id}>
               <AnnouncementCard
                 title={notice.title}
-                content={notice.content_text}
+                content={notice.summary}
                 date={formatDate(notice.posted_at)}
                 source={notice.location}
-                thumbnailUrl={notice.thumbnail_url}
+                thumbnailUrl={notice.thumbnail_url || ""}
                 onClick={() => navigate(`/notice/${notice.id}`)}
               />
               {index !== notices.length - 1 && (
