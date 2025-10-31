@@ -35,7 +35,10 @@ export type NoticeListItem = {
 };
 
 // content_text의 앞부분을 summary로 변환하는 유틸리티 함수
-const extractSummary = (contentText: string, maxLength: number = 150): string => {
+const extractSummary = (
+  contentText: string,
+  maxLength: number = 150
+): string => {
   if (!contentText) return "";
   // 한글, 영문, 숫자, 공백만 유지하고 줄바꿈 제거
   const cleaned = contentText.replace(/\n/g, " ").trim();
@@ -44,7 +47,9 @@ const extractSummary = (contentText: string, maxLength: number = 150): string =>
   // 마지막 공백 전까지만 자르기
   const truncated = cleaned.substring(0, maxLength);
   const lastSpace = truncated.lastIndexOf(" ");
-  return lastSpace > 0 ? truncated.substring(0, lastSpace) + "..." : truncated + "...";
+  return lastSpace > 0
+    ? truncated.substring(0, lastSpace) + "..."
+    : truncated + "...";
 };
 
 // MainItem을 NoticeListItem으로 변환
@@ -67,8 +72,8 @@ export const getMainData = async (): Promise<MainResponse> => {
   await new Promise((resolve) => setTimeout(resolve, 500));
 
   return {
-    notices: mainData.notices,
-    festivals: mainData.festivals,
+    notices: mainData.notices as MainItem[],
+    festivals: mainData.festivals as MainItem[],
   };
 };
 
@@ -77,11 +82,28 @@ export const getAllNotices = async (): Promise<NoticeListItem[]> => {
   // 실제 API 호출을 시뮬레이션하기 위한 지연
   await new Promise((resolve) => setTimeout(resolve, 300));
 
-  return mainData.notices.map(convertToListItem);
+  return (mainData.notices as MainItem[]).map(convertToListItem);
 };
 
 // 전체 축제 조회 API Mock 함수 (백엔드 API 구조에 맞춤)
 export const getAllFestivals = async (): Promise<NoticeListItem[]> => {
   await new Promise((resolve) => setTimeout(resolve, 300));
-  return mainData.festivals.map(convertToListItem);
+  return (mainData.festivals as MainItem[]).map(convertToListItem);
+};
+
+// 공지사항/축제 상세 조회 API Mock 함수
+export const getAnnouncementDetailMock = async (
+  id: number
+): Promise<MainItem | null> => {
+  // 실제 API 호출을 시뮬레이션하기 위한 지연
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  // notices와 festivals 모두에서 검색
+  const allItems = [
+    ...(mainData.notices as MainItem[]),
+    ...(mainData.festivals as MainItem[]),
+  ];
+  const item = allItems.find((item) => item.id === id);
+
+  return item || null;
 };

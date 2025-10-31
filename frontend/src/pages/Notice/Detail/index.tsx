@@ -1,9 +1,11 @@
 ﻿import { useParams, useNavigate } from "react-router-dom";
-import { Button, Container, HStack, VStack } from "@chakra-ui/react";
+import { useState, useEffect } from "react";
+import { Button, Container, HStack, VStack, Heading, Text, Box } from "@chakra-ui/react";
 import BackButton from "@/components/common/backbutton/BackButton";
 import DetailCard from "@/components/features/detail/DetailCard";
 import ImageCarousel from "@/components/features/detail/ImageCarousel";
-import mockData from "@/mocks/main.json";
+import { getAnnouncementDetailMock, type MainItem } from "@/mocks/api";
+import { getAnnouncementDetail } from "@/api/announcements";
 import { getSourceNameFromUrl } from "@/utils/sourceUtils";
 
 export interface NoticeDetailPageProps {
@@ -42,12 +44,82 @@ export interface NoticeDetailPageProps {
 const NoticeDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [noticeData, setNoticeData] = useState<MainItem | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Mock 데이터에서 해당 ID의 공지 항목 찾기
-  const notice = mockData.notices.find((item) => item.id === Number(id));
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
 
-  // 매칭 실패 시 첫 번째 공지를 기본값으로 사용
-  const displayNotice = notice || mockData.notices[0];
+  useEffect(() => {
+    const fetchNoticeDetail = async () => {
+      if (!id) return;
+
+      try {
+        setIsLoading(true);
+
+        if (useMockAPI) {
+          const data = await getAnnouncementDetailMock(Number(id));
+          setNoticeData(data);
+        } else {
+          const data = await getAnnouncementDetail(Number(id));
+          // 백엔드 API 응답을 MainItem 형태로 변환
+          if (data) {
+            setNoticeData({
+              id: Number(id),
+              title: data.title || "",
+              content_text: data.content_text || "",
+              location: data.location || "",
+              origin_url: data.origin_url,
+              posted_at: data.posted_at || "",
+              announcement_type: data.announcement_type,
+              view_count: data.view_count || 0,
+              start_at: data.start_at,
+              end_at: data.end_at,
+              thumbnail_url: data.thumbnail_url || "",
+              images: data.images,
+            });
+          }
+        }
+      } catch (error) {
+        console.error("공지사항 상세 로드 실패:", error);
+        setNoticeData(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchNoticeDetail();
+  }, [id, useMockAPI]);
+
+  if (isLoading) {
+    return (
+      <Container maxW="4xl" py={8}>
+        <Box textAlign="center" py={12}>
+          <Heading textStyle="heading-xl" mb={3}>
+            공지사항을 불러오는 중이에요
+          </Heading>
+          <Text textStyle="body-md" color="gray.600">
+            잠시만 기다려 주세요.
+          </Text>
+        </Box>
+      </Container>
+    );
+  }
+
+  if (!noticeData) {
+    return (
+      <Container maxW="4xl" py={8}>
+        <Box textAlign="center" py={12}>
+          <Heading textStyle="heading-xl" mb={3}>
+            공지사항을 찾을 수 없습니다
+          </Heading>
+          <Text textStyle="body-md" color="gray.600" mb={4}>
+            요청하신 공지사항이 존재하지 않습니다.
+          </Text>
+          <Button onClick={() => navigate("/notice")}>목록으로 돌아가기</Button>
+        </Box>
+      </Container>
+    );
+  }
 
   const handleBack = () => {
     navigate(-1);
@@ -58,20 +130,20 @@ const NoticeDetailPage = () => {
   };
 
   const detailProps: NoticeDetailPageProps = {
-    id: displayNotice.id,
-    title: displayNotice.title,
-    content: displayNotice.content_text,
-    date: new Date(displayNotice.posted_at).toLocaleDateString("ko-KR"),
-    views: displayNotice.view_count,
+    id: noticeData.id,
+    title: noticeData.title,
+    content: noticeData.content_text,
+    date: new Date(noticeData.posted_at).toLocaleDateString("ko-KR"),
+    views: noticeData.view_count,
     source: {
-      name: getSourceNameFromUrl(displayNotice.origin_url),
-      url: displayNotice.origin_url,
+      name: getSourceNameFromUrl(noticeData.origin_url),
+      url: noticeData.origin_url,
     },
-    thumbnailUrl: displayNotice.thumbnail_url,
-    category: displayNotice.announcement_type,
+    thumbnailUrl: noticeData.thumbnail_url,
+    category: noticeData.announcement_type,
     onBack: handleBack,
     onViewAllPosts: handleViewAllPosts,
-    images: displayNotice.images,
+    images: noticeData.images,
   };
 
   const sourceUrl = detailProps.source?.url;

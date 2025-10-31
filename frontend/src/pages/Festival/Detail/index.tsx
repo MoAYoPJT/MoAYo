@@ -1,8 +1,10 @@
 ﻿import { useParams, useNavigate } from "react-router-dom";
-import { Button, Container, HStack, VStack } from "@chakra-ui/react";
+import { useState, useEffect } from "react";
+import { Button, Container, HStack, VStack, Heading, Text, Box } from "@chakra-ui/react";
 import DetailCard from "@/components/features/detail/DetailCard";
 import ImageCarousel from "@/components/features/detail/ImageCarousel";
-import mockData from "@/mocks/main.json";
+import { getAnnouncementDetailMock, type MainItem } from "@/mocks/api";
+import { getAnnouncementDetail } from "@/api/announcements";
 import { getSourceNameFromUrl } from "@/utils/sourceUtils";
 
 export interface FestivalDetailPageProps {
@@ -41,12 +43,82 @@ export interface FestivalDetailPageProps {
 const FestivalDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [festivalData, setFestivalData] = useState<MainItem | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Mock 데이터에서 해당 ID의 축제 찾기
-  const festival = mockData.festivals.find((item) => item.id === Number(id));
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
 
-  // 매칭 실패 시 첫 번째 축제를 기본값으로 사용
-  const displayFestival = festival || mockData.festivals[0];
+  useEffect(() => {
+    const fetchFestivalDetail = async () => {
+      if (!id) return;
+
+      try {
+        setIsLoading(true);
+
+        if (useMockAPI) {
+          const data = await getAnnouncementDetailMock(Number(id));
+          setFestivalData(data);
+        } else {
+          const data = await getAnnouncementDetail(Number(id));
+          // 백엔드 API 응답을 MainItem 형태로 변환
+          if (data) {
+            setFestivalData({
+              id: Number(id),
+              title: data.title || "",
+              content_text: data.content_text || "",
+              location: data.location || "",
+              origin_url: data.origin_url,
+              posted_at: data.posted_at || "",
+              announcement_type: data.announcement_type,
+              view_count: data.view_count || 0,
+              start_at: data.start_at,
+              end_at: data.end_at,
+              thumbnail_url: data.thumbnail_url || "",
+              images: data.images,
+            });
+          }
+        }
+      } catch (error) {
+        console.error("축제 상세 로드 실패:", error);
+        setFestivalData(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchFestivalDetail();
+  }, [id, useMockAPI]);
+
+  if (isLoading) {
+    return (
+      <Container maxW="4xl" py={8}>
+        <Box textAlign="center" py={12}>
+          <Heading textStyle="heading-xl" mb={3}>
+            축제 정보를 불러오는 중이에요
+          </Heading>
+          <Text textStyle="body-md" color="gray.600">
+            잠시만 기다려 주세요.
+          </Text>
+        </Box>
+      </Container>
+    );
+  }
+
+  if (!festivalData) {
+    return (
+      <Container maxW="4xl" py={8}>
+        <Box textAlign="center" py={12}>
+          <Heading textStyle="heading-xl" mb={3}>
+            축제를 찾을 수 없습니다
+          </Heading>
+          <Text textStyle="body-md" color="gray.600" mb={4}>
+            요청하신 축제가 존재하지 않습니다.
+          </Text>
+          <Button onClick={() => navigate("/festival")}>목록으로 돌아가기</Button>
+        </Box>
+      </Container>
+    );
+  }
 
   const handleBack = () => {
     navigate(-1);
@@ -57,20 +129,20 @@ const FestivalDetailPage = () => {
   };
 
   const detailProps: FestivalDetailPageProps = {
-    id: displayFestival.id,
-    title: displayFestival.title,
-    content: displayFestival.content_text,
-    date: new Date(displayFestival.posted_at).toLocaleDateString("ko-KR"),
-    views: displayFestival.view_count,
+    id: festivalData.id,
+    title: festivalData.title,
+    content: festivalData.content_text,
+    date: new Date(festivalData.posted_at).toLocaleDateString("ko-KR"),
+    views: festivalData.view_count,
     source: {
-      name: getSourceNameFromUrl(displayFestival.origin_url),
-      url: displayFestival.origin_url,
+      name: getSourceNameFromUrl(festivalData.origin_url),
+      url: festivalData.origin_url,
     },
-    thumbnailUrl: displayFestival.thumbnail_url,
-    category: displayFestival.announcement_type,
+    thumbnailUrl: festivalData.thumbnail_url,
+    category: festivalData.announcement_type,
     onBack: handleBack,
     onViewAllPosts: handleViewAllPosts,
-    images: displayFestival.images,
+    images: festivalData.images,
   };
 
   const sourceUrl = detailProps.source?.url;

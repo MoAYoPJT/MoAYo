@@ -2,19 +2,40 @@ import { Box, Text, Heading, Stack, VStack, Separator } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AnnouncementCard from "@/components/common/card/AnnouncementCard";
-import { getAllFestivals, type NoticeListItem } from "@/mocks/api";
+import { getAllFestivals as getAllFestivalsMock, type NoticeListItem } from "@/mocks/api";
+import { getAllFestivalsAPI } from "@/api/announcements";
 
 const FestivalListPage = () => {
   const navigate = useNavigate();
   const [festivals, setFestivals] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
+
   useEffect(() => {
     const fetchFestivals = async () => {
       try {
         setIsLoading(true);
-        const data = await getAllFestivals();
-        setFestivals(data);
+
+        if (useMockAPI) {
+          const data = await getAllFestivalsMock();
+          setFestivals(data);
+        } else {
+          const response = await getAllFestivalsAPI(1, 100);
+          // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
+          setFestivals(
+            response.items.map((item) => ({
+              id: item.id || 0,
+              title: item.title || "",
+              summary: item.summary || "",
+              location: item.location || "",
+              posted_at: item.posted_at || "",
+              announcement_type: item.announcement_type,
+              thumbnail_url: item.thumbnail_url,
+              view_count: item.view_count,
+            }))
+          );
+        }
       } catch (e) {
         console.error("축제 목록 로드 실패:", e);
         setFestivals([]);
@@ -23,7 +44,7 @@ const FestivalListPage = () => {
       }
     };
     fetchFestivals();
-  }, []);
+  }, [useMockAPI]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);

@@ -2,7 +2,11 @@ import { Box, Text, Heading, Stack, VStack, Separator } from "@chakra-ui/react";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import AnnouncementCard from "@/components/common/card/AnnouncementCard";
-import { getAllNotices, type NoticeListItem } from "@/mocks/api";
+import {
+  getAllNotices as getAllNoticesMock,
+  type NoticeListItem,
+} from "@/mocks/api";
+import { getAllNoticesAPI } from "@/api/announcements";
 import BannerSection from "@/components/common/section/BannerSection";
 
 const NoticeListPage = () => {
@@ -10,12 +14,32 @@ const NoticeListPage = () => {
   const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
+
   useEffect(() => {
     const fetchNotices = async () => {
       try {
         setIsLoading(true);
-        const data = await getAllNotices();
-        setNotices(data);
+
+        if (useMockAPI) {
+          const data = await getAllNoticesMock();
+          setNotices(data);
+        } else {
+          const response = await getAllNoticesAPI(1, 100);
+          // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
+          setNotices(
+            response.items.map((item) => ({
+              id: item.id || 0,
+              title: item.title || "",
+              summary: item.summary || "",
+              location: item.location || "",
+              posted_at: item.posted_at || "",
+              announcement_type: item.announcement_type,
+              thumbnail_url: item.thumbnail_url,
+              view_count: item.view_count,
+            }))
+          );
+        }
       } catch (error) {
         console.error("공지사항 로드 실패:", error);
         setNotices([]);
@@ -25,7 +49,7 @@ const NoticeListPage = () => {
     };
 
     fetchNotices();
-  }, []);
+  }, [useMockAPI]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
