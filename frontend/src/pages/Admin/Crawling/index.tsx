@@ -14,8 +14,9 @@ import {
   Flex,
   IconButton,
 } from "@chakra-ui/react";
-import BaseButton from "../../../components/common/basebutton/BaseButton";
-import TextInput from "../../../components/common/input/TextInput";
+import BaseButton from "@/components/common/basebutton/BaseButton";
+import TextInput from "@/components/common/input/TextInput";
+import Modal from "@/components/common/modal/Modal";
 import {
   LuPlus,
   LuPencil,
@@ -368,169 +369,144 @@ const CrawlingPage = () => {
       </Container>
 
       {/* Modal */}
-      {showAddModal && (
-        <Box
-          position="fixed"
-          inset="0"
-          bg="blackAlpha.500"
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          p="4"
-          zIndex="50"
-        >
-          <Card.Root maxW="2xl" w="full" maxH="90vh" overflowY="auto">
-            <Card.Header borderBottom="1px" borderColor="gray.200">
-              <Text fontSize="2xl" fontWeight="bold">
-                {editingSite ? "사이트 수정" : "사이트 추가"}
+      <Modal
+        open={showAddModal}
+        onOpenChange={(details) => {
+          setShowAddModal(details.open);
+          if (!details.open) {
+            handleCloseModal();
+          }
+        }}
+        title={editingSite ? "사이트 수정" : "사이트 추가"}
+        size="xl"
+        onConfirm={() => {
+          const form = document.getElementById("site-form") as HTMLFormElement;
+          if (form) {
+            form.requestSubmit();
+          }
+        }}
+        confirmText={editingSite ? "수정하기" : "추가하기"}
+        onCancel={handleCloseModal}
+      >
+        <form onSubmit={handleSubmit} id="site-form">
+          <VStack gap="4" align="stretch">
+            <Box w="full">
+              <Text fontSize="sm" fontWeight="medium" mb="1">
+                사이트 이름 *
               </Text>
-            </Card.Header>
+              <TextInput
+                required
+                value={formData.site_name}
+                onChange={(e) =>
+                  setFormData({ ...formData, site_name: e.target.value })
+                }
+                placeholder="예: 서울시 공지사항"
+              />
+            </Box>
 
-            <Card.Body>
-              <form onSubmit={handleSubmit}>
-                <VStack gap="4">
-                  <Box w="full">
-                    <Text fontSize="sm" fontWeight="medium" mb="1">
-                      사이트 이름 *
-                    </Text>
-                    <TextInput
-                      required
-                      value={formData.site_name}
-                      onChange={(e) =>
-                        setFormData({ ...formData, site_name: e.target.value })
-                      }
-                      placeholder="예: 서울시 공지사항"
-                    />
-                  </Box>
+            <Box w="full">
+              <Text fontSize="sm" fontWeight="medium" mb="1">
+                사이트 URL *
+              </Text>
+              <TextInput
+                type="url"
+                required
+                value={formData.site_url}
+                onChange={(e) =>
+                  setFormData({ ...formData, site_url: e.target.value })
+                }
+                placeholder="https://example.com"
+              />
+            </Box>
 
-                  <Box w="full">
-                    <Text fontSize="sm" fontWeight="medium" mb="1">
-                      사이트 URL *
-                    </Text>
-                    <TextInput
-                      type="url"
-                      required
-                      value={formData.site_url}
-                      onChange={(e) =>
-                        setFormData({ ...formData, site_url: e.target.value })
-                      }
-                      placeholder="https://example.com"
-                    />
-                  </Box>
+            <Box w="full">
+              <Text fontSize="sm" fontWeight="medium" mb="1">
+                사이트 설명
+              </Text>
+              <Textarea
+                value={formData.site_description}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    site_description: e.target.value,
+                  })
+                }
+                rows={3}
+                placeholder="사이트에 대한 설명을 입력하세요"
+                variant="outline"
+              />
+            </Box>
 
-                  <Box w="full">
-                    <Text fontSize="sm" fontWeight="medium" mb="1">
-                      사이트 설명
-                    </Text>
-                    <Textarea
-                      value={formData.site_description}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          site_description: e.target.value,
-                        })
-                      }
-                      rows={3}
-                      placeholder="사이트에 대한 설명을 입력하세요"
-                      variant="outline"
-                    />
-                  </Box>
+            <Box w="full">
+              <Flex justify="space-between" align="center" mb="2">
+                <Text fontSize="sm" fontWeight="medium">
+                  크롤링 URL
+                </Text>
+                <BaseButton
+                  type="button"
+                  onClick={handleAddSubUrl}
+                  size="sm"
+                  color="gray"
+                  w="auto"
+                >
+                  <LuPlus />
+                  추가
+                </BaseButton>
+              </Flex>
 
-                  <Box w="full">
-                    <Flex justify="space-between" align="center" mb="2">
-                      <Text fontSize="sm" fontWeight="medium">
-                        크롤링 URL
-                      </Text>
-                      <BaseButton
-                        type="button"
-                        onClick={handleAddSubUrl}
-                        size="sm"
-                        color="gray"
-                        w="auto"
-                      >
-                        <LuPlus />
-                        추가
-                      </BaseButton>
-                    </Flex>
-
-                    {subUrls.length === 0 ? (
-                      <Box
-                        textAlign="center"
-                        py="4"
-                        bg="gray.50"
-                        rounded="lg"
-                        border="1px"
-                        borderColor="gray.200"
-                      >
-                        <Text fontSize="sm" color="gray.500">
-                          하위 URL을 추가하려면 위의 추가 버튼을 클릭하세요
-                        </Text>
-                      </Box>
-                    ) : (
-                      <VStack gap="3" maxH="64" overflowY="auto">
-                        {subUrls.map((subUrl, index) => (
-                          <HStack key={index} gap="2" align="start" w="full">
-                            <VStack gap="2" flex="1">
-                              <TextInput
-                                value={subUrl.name}
-                                onChange={(e) =>
-                                  handleSubUrlChange(
-                                    index,
-                                    "name",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="페이지 이름 또는 설명"
-                                size="sm"
-                              />
-                              <TextInput
-                                type="url"
-                                value={subUrl.url}
-                                onChange={(e) =>
-                                  handleSubUrlChange(
-                                    index,
-                                    "url",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="https://example.com/page"
-                                size="sm"
-                              />
-                            </VStack>
-                            <IconButton
-                              type="button"
-                              onClick={() => handleRemoveSubUrl(index)}
-                              variant="ghost"
-                              colorPalette="red"
-                              title="삭제"
-                            >
-                              <LuX />
-                            </IconButton>
-                          </HStack>
-                        ))}
+              {subUrls.length === 0 ? (
+                <Box
+                  textAlign="center"
+                  py="4"
+                  bg="gray.50"
+                  rounded="lg"
+                  border="1px"
+                  borderColor="gray.200"
+                >
+                  <Text fontSize="sm" color="gray.500">
+                    하위 URL을 추가하려면 위의 추가 버튼을 클릭하세요
+                  </Text>
+                </Box>
+              ) : (
+                <VStack gap="3" maxH="64" overflowY="auto">
+                  {subUrls.map((subUrl, index) => (
+                    <HStack key={index} gap="2" align="start" w="full">
+                      <VStack gap="2" flex="1">
+                        <TextInput
+                          value={subUrl.name}
+                          onChange={(e) =>
+                            handleSubUrlChange(index, "name", e.target.value)
+                          }
+                          placeholder="페이지 이름 또는 설명"
+                          size="sm"
+                        />
+                        <TextInput
+                          type="url"
+                          value={subUrl.url}
+                          onChange={(e) =>
+                            handleSubUrlChange(index, "url", e.target.value)
+                          }
+                          placeholder="https://example.com/page"
+                          size="sm"
+                        />
                       </VStack>
-                    )}
-                  </Box>
+                      <IconButton
+                        type="button"
+                        onClick={() => handleRemoveSubUrl(index)}
+                        variant="ghost"
+                        colorPalette="red"
+                        title="삭제"
+                      >
+                        <LuX />
+                      </IconButton>
+                    </HStack>
+                  ))}
                 </VStack>
-
-                <HStack gap="3" mt="6">
-                  <BaseButton type="submit" flex="1" color="black">
-                    {editingSite ? "수정하기" : "추가하기"}
-                  </BaseButton>
-                  <BaseButton
-                    type="button"
-                    onClick={handleCloseModal}
-                    flex="1"
-                    color="gray"
-                  >
-                    취소
-                  </BaseButton>
-                </HStack>
-              </form>
-            </Card.Body>
-          </Card.Root>
-        </Box>
-      )}
+              )}
+            </Box>
+          </VStack>
+        </form>
+      </Modal>
     </Box>
   );
 };
