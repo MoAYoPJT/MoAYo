@@ -212,47 +212,6 @@ const CrawlingPage = () => {
     }
   };
 
-  const handleEdit = (site: CrawlSite) => {
-    setEditingSite(site);
-    setFormData({
-      site_name: site.site_name,
-      site_url: site.site_url,
-      site_description: site.site_description || '',
-    });
-    setSubUrls(site.sub_urls || []);
-    setShowAddModal(true);
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('정말 삭제하시겠습니까?')) return;
-
-    try {
-      setSites(sites.filter((site) => site.id !== id));
-    } catch (error) {
-      console.error('사이트 삭제 실패:', error);
-      alert('사이트 삭제에 실패했습니다.');
-    }
-  };
-
-  const handleToggleActive = async (site: CrawlSite) => {
-    try {
-      setSites(
-        sites.map((s) =>
-          s.id === site.id
-            ? {
-                ...s,
-                is_active: !s.is_active,
-                updated_at: new Date().toISOString(),
-              }
-            : s
-        )
-      );
-    } catch (error) {
-      console.error('상태 변경 실패:', error);
-      alert('상태 변경에 실패했습니다.');
-    }
-  };
-
   const handleCloseModal = () => {
     setShowAddModal(false);
     setEditingSite(null);
@@ -527,7 +486,7 @@ const CrawlingPage = () => {
                     <Checkbox.Root
                       checked={selectedSiteIds.includes(site.id)}
                       onCheckedChange={(details) => {
-                        if (!!details.checked) {
+                        if (details.checked) {
                           setSelectedSiteIds([...selectedSiteIds, site.id]);
                         } else {
                           setSelectedSiteIds(
@@ -753,7 +712,7 @@ const CrawlingPage = () => {
                             <Checkbox.Root
                               checked={selectedSubUrlIndices.includes(index)}
                               onCheckedChange={(details) => {
-                                if (!!details.checked) {
+                                if (details.checked) {
                                   setSelectedSubUrlIndices([
                                     ...selectedSubUrlIndices,
                                     index,
