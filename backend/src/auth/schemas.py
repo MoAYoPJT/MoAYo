@@ -18,7 +18,7 @@ class UserCreate(UserBase):
     """
     password: str
     confirmPassword: str
-    emailAlarm: bool # This should probably be email_opt_in to match the model
+    email_opt_in: bool # This should probably be email_opt_in to match the model
     bio: Optional[str] = None
     region: str
 
@@ -53,7 +53,20 @@ class TokenData(BaseModel):
 
 class UserLogin(BaseModel):
     """
-    사용자 로그인 스키마
+    사용자 로그인 스키마 (이메일 기반 로그인)
     """
-    username: str
+    email: EmailStr
     password: str
+
+
+class PasswordChangeRequest(BaseModel):
+    """
+    비밀번호 변경 요청 스키마
+    """
+    old_password: str
+    new_password: str
+    confirm_password: str
+
+
+class SimpleMessage(BaseModel):
+    message: str

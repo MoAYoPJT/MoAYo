@@ -1,25 +1,22 @@
 from __future__ import annotations
-
 from datetime import datetime
+
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer, ForeignKey
 
-from src.auth.models import Base
-
-from typing import TYPE_CHECKING
-if TYPE_CHECKING:
-    # 타입 체크시에만 임포트(순환 참조 방지)
-    from src.admin.models import SourceSite
+from src.db.base import Base
 
 class Announcement(Base):
     __tablename__ = "announcements"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    site_id: Mapped[int | None] = mapped_column(
+    crawlsite_id: Mapped[int | None] = mapped_column(
         Integer,
-        ForeignKey("source_sites.id", ondelete="SET NULL"),
+        ForeignKey("crawling_sites.id", ondelete="SET NULL"),
+        name="crawling_site_id",  # 데이터베이스 컬럼명과 일치시키기
         nullable=True,
         index=True,
+        comment="크롤링 대상 사이트 ID"
     )
 
     origin_url: Mapped[str] = mapped_column(Text, nullable=False)
@@ -44,12 +41,17 @@ class Announcement(Base):
         server_onupdate=text("CURRENT_TIMESTAMP")
     )
 
-    site: Mapped[SourceSite | None] = relationship(
-        "SourceSite",
+    # 관계
+    crawling_site: Mapped["CrawlingSite | None"] = relationship(
+        "CrawlingSite",
         back_populates="announcements",
         lazy="joined",
     )
 
+    # Bookmark relationships
+    bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="announcement", cascade="all, delete-orphan")
+
 # 조회 최적화 인덱스
 Index("ix_announcements_type_posted", Announcement.announcement_type, Announcement.posted_at.desc())
 Index("ix_announcements_posted", Announcement.posted_at.desc())
+Index("ix_announcements_crawlsite", Announcement.crawlsite_id)

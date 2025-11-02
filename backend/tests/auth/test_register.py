@@ -33,7 +33,7 @@ def create_register_data(**overrides):
         "password": TEST_PASSWORD,
         "confirmPassword": TEST_PASSWORD,
         "username": TEST_USERNAME,
-        "emailAlarm": True,
+        "email_opt_in": True,
         "bio": "This is a test user.",
         "region": "서울 강남구"
     }
@@ -136,12 +136,12 @@ def test_register_success_without_bio(client, override_db_dependency):
 @pytest.mark.parametrize("override_db_dependency", [None], indirect=True)
 def test_register_success_with_email_alarm_false(client, override_db_dependency):
     """
-    'emailAlarm' 값이 False일 때 성공적인 사용자 등록을 테스트
+    'email_opt_in' 값이 False일 때 성공적인 사용자 등록을 테스트
     """
     register_data = create_register_data(
         email="test_alarm_false@example.com",
         username="testuser_alarm_false",
-        emailAlarm=False
+        email_opt_in=False
     )
     response = client.post("/api/auth/register", json=register_data)
 
@@ -163,12 +163,12 @@ def test_register_missing_required_fields(client, override_db_dependency):
     response = client.post("/api/auth/register", json=register_data)
     assert response.status_code == 422  # Unprocessable Entity for validation errors
 
-    # emailAlarm 필드가 없는 경우도 테스트.
+    # email_opt_in 필드가 없는 경우도 테스트.
     register_data_no_alarm = create_register_data(
         email="test_no_alarm@example.com",
         username="testuser_no_alarm"
     )
-    del register_data_no_alarm["emailAlarm"]
+    del register_data_no_alarm["email_opt_in"]
     response_no_alarm = client.post("/api/auth/register", json=register_data_no_alarm)
     assert response_no_alarm.status_code == 422
 

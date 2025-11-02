@@ -24,7 +24,7 @@ import SignupHeader from "@/components/features/signup/SignupHeader";
 import SignupLayout from "@/components/features/signup/SignupLayout";
 
 interface SignupStep2Props {
-  onNext: () => void;
+  onNext: (data: { bio: string; emailAlarm: boolean }) => void;
   onPrevious: () => void;
   onSkip: () => void;
 }
@@ -82,6 +82,19 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
     if (value.length <= 200) {
       setIntroduction(value);
     }
+  };
+
+  const handleNext = () => {
+    console.log("Step2 데이터 전달:", {
+      profileimg: null, // 현재 상태에서는 파일 객체를 전달하지 않음
+      bio: introduction,
+      emailAlarm: emailNotification,
+    });
+    // ✅ 데이터를 부모에 전달
+    onNext({
+      bio: introduction,
+      emailAlarm: emailNotification,
+    });
   };
 
   return (
@@ -274,7 +287,7 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
               <Text>이전</Text>
             </HStack>
           </BaseButton>
-          <BaseButton onClick={onNext} w="50%">
+          <BaseButton onClick={handleNext} w="50%">
             <HStack gap={1}>
               <Text>다음</Text>
               <Icon as={LuArrowRight} />

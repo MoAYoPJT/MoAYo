@@ -258,6 +258,12 @@ async def get_announcement_detail(
     start_at = row.get("start_at") if a_type == AnnouncementType.FESTIVAL.value else None
     end_at = row.get("end_at") if a_type == AnnouncementType.FESTIVAL.value else None
 
+    # 프론트 화면 구성을 위해 이미지 URL 목록을 반환합니다.
+    # 현재 사용 중인 필드에서 단순히 텍스트 URL들을 리스트로 생성합니다.
+
+    #임시 추가 필드
+    images: list[str] = []
+
     resp = AnnouncementDetailResponse(
         title=row.get("title"),
         content_text=row.get("content_text"),
@@ -268,6 +274,9 @@ async def get_announcement_detail(
         view_count=new_view_count,  # 증가된 값 반영
         start_at=start_at,
         end_at=end_at,
+
+        # 임시 추가 필드
+        images=images,
     )
 
     logger.info("상세 조회 성공: announcement_id=%d, type=%s", announcement_id, a_type)

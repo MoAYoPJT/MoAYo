@@ -1,14 +1,49 @@
 from pydantic import BaseModel, HttpUrl, Field, field_validator
 from typing import Optional, List, Dict, Any
 from datetime import datetime
+class CrawlingSiteResponse(BaseModel):
+    id: int = Field(..., description="크롤링 대상 ID")
+    crawlsite_name: str = Field(..., description="크롤링 대상 이름")
+    crawlsite_url: str = Field(..., description="크롤링 대상 URL")
+    is_active: bool = Field(..., description="수집 활성 여부")
+    created_at: datetime = Field(..., description="생성 시각")
+    updated_at: datetime = Field(..., description="수정 시각")
+
+    model_config = {"from_attributes": True}
+
+class CrawlingSiteBase(BaseModel):
+    """크롤링 대상 공통 스키마"""
+    crawlsite_name: str = Field(..., min_length=1, max_length=255, description="크롤링 대상 이름")
+    crawlsite_url: str = Field(..., description="크롤링 대상 URL")
+    is_active: Optional[bool] = Field(True, description="수집 활성 여부")
+
+    @field_validator('crawlsite_url')
+    @classmethod
+    def validate_crawlsite_url(cls, v):
+        if not v or not v.strip():
+            raise ValueError('크롤링 대상 URL은 비어있을 수 없습니다')
+        if not (v.startswith('http://') or v.startswith('https://')):
+            v = 'https://' + v
+        if '.' not in v.replace('://', ''):
+            raise ValueError('올바른 URL 형식이 아닙니다')
+        return v
+
+class CrawlingSiteCreateItem(CrawlingSiteBase):
+    """크롤링 대상 생성용 스키마"""
+    pass
+
+class CrawlingSiteUpsertItem(CrawlingSiteBase):
+    """크롤링 대상 수정/생성용 스키마"""
+    id: Optional[int] = Field(None, description="기존 크롤링 대상 ID(없으면 생성)")
 
 class SiteCreateRequest(BaseModel):
     """크롤링 사이트 생성 요청 스키마"""
     name: str = Field(..., min_length=1, max_length=255, description="사이트명")
     base_url: str = Field(..., description="사이트 URL")
     region_code: Optional[str] = Field(None, description="지역 코드")
-    is_active: Optional[bool] = Field(True, description="수집 활성 여부")
     crawl_rule_json: Optional[Dict[str, Any]] = Field(default=None, description="크롤링 규칙 JSON")
+    # 중첩 생성용: 하위 크롤링 대상 게시판들
+    crawling_sites: Optional[List[CrawlingSiteCreateItem]] = Field(default=None, description="생성 시 함께 추가할 크롤링 대상들")
     
     @field_validator('base_url')
     @classmethod
@@ -55,10 +90,11 @@ class SiteResponse(BaseModel):
     name: str = Field(..., description="사이트 표시명")
     base_url: str = Field(..., description="목록 기준 URL")
     region_code: Optional[str] = Field(None, description="지자체/동/면/읍 코드")
-    is_active: bool = Field(..., description="수집 활성 여부")
     crawl_rule_json: Optional[Dict[str, Any]] = Field(None, description="크롤링 규칙 JSON")
     created_at: datetime = Field(..., description="생성 시각")
     updated_at: datetime = Field(..., description="수정 시각")
+    # 하위 크롤링 대상 목록 포함
+    crawling_sites: Optional[List[CrawlingSiteResponse]] = Field(default=None, description="하위 크롤링 대상들")
     
     model_config = {"from_attributes": True}
 
@@ -67,8 +103,9 @@ class SiteUpdateRequest(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255, description="사이트명")
     base_url: Optional[str] = Field(None, description="사이트 URL")
     region_code: Optional[str] = Field(None, description="지역 코드")
-    is_active: Optional[bool] = Field(None, description="수집 활성 여부")
     crawl_rule_json: Optional[Dict[str, Any]] = Field(None, description="크롤링 규칙 JSON")
+    # 중첩 수정용: 하위 크롤링 대상 게시판들(없으면 변경하지 않음)
+    crawling_sites: Optional[List[CrawlingSiteUpsertItem]] = Field(default=None, description="하위 크롤링 대상 upsert 및 삭제 반영 목록")
     
     @field_validator('base_url')
     @classmethod

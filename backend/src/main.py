@@ -4,6 +4,7 @@
 import asyncio
 import logging
 from fastapi import FastAPI, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,12 +13,13 @@ from dotenv import load_dotenv
 
 from .auth.service import cleanup_expired_blacklist_tokens
 from .database import get_db, engine, async_session
-from .auth.models import Base
+from .db.base import Base
 from .auth.router import router as auth
 from .users.router import router as users
 from .admin.router import router as admin
 from .admin import models as admin_models
 from .announcements.router import router as announcements
+from .bookmark.router import router as bookmark
 
 # .env 파일에서 환경 변수 로드
 load_dotenv()
@@ -27,12 +29,16 @@ logger = logging.getLogger(__name__)
 
 # FastAPI 앱 생성
 app = FastAPI(
+    title="모아요 API",
+    openapi_url="/api/openapi.json",
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     servers=[
         {"url": "http://127.0.0.1:8000", "description": "Local development server"},
     ]
 )
+
+bearer_scheme = HTTPBearer()
 
 origins = [
     "*"
@@ -80,6 +86,7 @@ app.include_router(auth, prefix="/api/auth", tags=["auth"])
 app.include_router(users, prefix="/api/users", tags=["users"])
 app.include_router(admin, prefix="/api/admin", tags=["admin"])
 app.include_router(announcements, prefix="/api/announcements", tags=["announcements"])
+app.include_router(bookmark, prefix="/api/notifications", tags=["bookmark"])
 
 @app.get("/api")
 def read_root():

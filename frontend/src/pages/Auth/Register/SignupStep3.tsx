@@ -8,7 +8,8 @@ import SignupLayout from "@/components/features/signup/SignupLayout";
 
 interface SignupStep3Props {
   onPrevious: () => void;
-  onComplete: () => void;
+  onComplete: (data: { province: string[]; district: string[] }) => void;
+  isLoading?: boolean;
 }
 
 // 시/도 목록
@@ -82,7 +83,11 @@ const DISTRICTS: Record<string, { label: string; value: string }[]> = {
   // 다른 지역도 추가할 수 있지만, 예시로 서울과 부산만 상세하게 작성
 };
 
-const SignupStep3 = ({ onPrevious, onComplete }: SignupStep3Props) => {
+const SignupStep3 = ({
+  onPrevious,
+  onComplete,
+  isLoading = false,
+}: SignupStep3Props) => {
   const [selectedProvince, setSelectedProvince] = useState<string[]>([]);
   const [selectedDistrict, setSelectedDistrict] = useState<string[]>([]);
   const [availableDistricts, setAvailableDistricts] = useState<
@@ -112,11 +117,15 @@ const SignupStep3 = ({ onPrevious, onComplete }: SignupStep3Props) => {
   };
 
   const handleComplete = () => {
-    console.log("회원가입 완료:", {
+    console.log("Step3 데이터 전달:", {
       province: selectedProvince,
       district: selectedDistrict,
     });
-    onComplete();
+    // ✅ 데이터를 부모에 전달
+    onComplete({
+      province: selectedProvince,
+      district: selectedDistrict,
+    });
   };
 
   const isFormValid = () => {
@@ -192,9 +201,9 @@ const SignupStep3 = ({ onPrevious, onComplete }: SignupStep3Props) => {
           <BaseButton
             onClick={handleComplete}
             w="50%"
-            disabled={!isFormValid()}
+            disabled={!isFormValid() || isLoading}
           >
-            <Text>가입완료</Text>
+            <Text>{isLoading ? "가입 중..." : "가입완료"}</Text>
           </BaseButton>
         </HStack>
       </VStack>
