@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Link as ChakraLink } from "@chakra-ui/react";
+import React, { useState, useEffect } from 'react';
+import { Link as ChakraLink } from '@chakra-ui/react';
 import {
   Box,
   VStack,
@@ -17,12 +17,13 @@ import {
   Checkbox,
   Heading,
   Icon,
-} from "@chakra-ui/react";
-import BaseButton from "@/components/common/basebutton/BaseButton";
-import TextInput from "@/components/common/input/TextInput";
-import Modal from "@/components/common/modal/Modal";
-import Pagination from "@/components/common/pagination/Pagination";
-import { toaster } from "@/components/ui/toaster";
+} from '@chakra-ui/react';
+import BaseButton from '@/components/common/basebutton/BaseButton';
+import TextInput from '@/components/common/input/TextInput';
+import Modal from '@/components/common/modal/Modal';
+import Pagination from '@/components/common/pagination/Pagination';
+import { toaster } from '@/components/ui/toaster';
+import { getSites } from '@/api/crawling';
 import {
   LuPlus,
   LuX,
@@ -30,7 +31,7 @@ import {
   LuChevronsLeft,
   LuChevronsRight,
   LuPower,
-} from "react-icons/lu";
+} from 'react-icons/lu';
 
 interface SubUrl {
   name: string;
@@ -58,9 +59,9 @@ const CrawlingPage = () => {
   const [selectedSite, setSelectedSite] = useState<CrawlSite | null>(null);
   const [editingSite, setEditingSite] = useState<CrawlSite | null>(null);
   const [formData, setFormData] = useState({
-    site_name: "",
-    site_url: "",
-    site_description: "",
+    site_name: '',
+    site_url: '',
+    site_description: '',
   });
   const [subUrls, setSubUrls] = useState<SubUrl[]>([]);
   const [detailSubUrls, setDetailSubUrls] = useState<SubUrl[]>([]);
@@ -68,10 +69,10 @@ const CrawlingPage = () => {
     []
   );
   const [selectedAllSubUrls, setSelectedAllSubUrls] = useState(false);
-  const [editingSiteUrl, setEditingSiteUrl] = useState("");
-  const [newSubUrlName, setNewSubUrlName] = useState("");
-  const [newSubUrlAddress, setNewSubUrlAddress] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [editingSiteUrl, setEditingSiteUrl] = useState('');
+  const [newSubUrlName, setNewSubUrlName] = useState('');
+  const [newSubUrlAddress, setNewSubUrlAddress] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
   const [selectedAll, setSelectedAll] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -83,60 +84,68 @@ const CrawlingPage = () => {
 
   const loadSites = async () => {
     try {
-      // Mock 데이터로 대체 (실제 Supabase 대신)
+      // API 호출 테스트
+      const response = await getSites(0, 10);
+      console.log('크롤링 사이트 조회 API 응답:', response);
+      console.log('사이트 목록:', response.sites);
+      console.log('전체 개수:', response.total);
+      console.log('현재 페이지:', response.page);
+      console.log('페이지 크기:', response.size);
+
+      // Mock 데이터로 대체 (실제 API 연결 전까지)
       const mockSites: CrawlSite[] = [
         {
-          id: "1",
-          site_name: "진주시청",
-          site_url: "https://www.jinju.go.kr/main.web",
-          site_description: "진주시 공식 홈페이지",
+          id: '1',
+          site_name: '진주시청',
+          site_url: 'https://www.jinju.go.kr/main.web',
+          site_description: '진주시 공식 홈페이지',
           sub_urls: [
             {
-              name: "진주축제",
-              url: "https://www.jinju.go.kr/00130/00139/06912.web",
+              name: '진주축제',
+              url: 'https://www.jinju.go.kr/00130/00139/06912.web',
             },
             {
-              name: "행사 및 축제",
-              url: "https://www.jinju.go.kr/00130/00139/06912.web",
+              name: '행사 및 축제',
+              url: 'https://www.jinju.go.kr/00130/00139/06912.web',
             },
           ],
           crawl_policy: null,
           is_active: true,
-          created_at: "2024-01-01T00:00:00Z",
-          updated_at: "2024-01-01T00:00:00Z",
+          created_at: '2024-01-01T00:00:00Z',
+          updated_at: '2024-01-01T00:00:00Z',
         },
         {
-          id: "2",
-          site_name: "서울시청",
-          site_url: "https://www.seoul.go.kr",
-          site_description: "서울특별시 공식 홈페이지",
+          id: '2',
+          site_name: '서울시청',
+          site_url: 'https://www.seoul.go.kr',
+          site_description: '서울특별시 공식 홈페이지',
           sub_urls: [
-            { name: "행사 및 축제", url: "https://www.seoul.go.kr/festival" },
+            { name: '행사 및 축제', url: 'https://www.seoul.go.kr/festival' },
           ],
           crawl_policy: null,
           is_active: true,
-          created_at: "2024-01-02T00:00:00Z",
-          updated_at: "2024-01-02T00:00:00Z",
+          created_at: '2024-01-02T00:00:00Z',
+          updated_at: '2024-01-02T00:00:00Z',
         },
         {
-          id: "3",
-          site_name: "부산시청",
-          site_url: "https://www.busan.go.kr",
-          site_description: "부산광역시 공식 홈페이지",
+          id: '3',
+          site_name: '부산시청',
+          site_url: 'https://www.busan.go.kr',
+          site_description: '부산광역시 공식 홈페이지',
           sub_urls: [
-            { name: "공지사항", url: "https://www.busan.go.kr/notice" },
-            { name: "보도자료", url: "https://www.busan.go.kr/news" },
+            { name: '공지사항', url: 'https://www.busan.go.kr/notice' },
+            { name: '보도자료', url: 'https://www.busan.go.kr/news' },
           ],
           crawl_policy: null,
           is_active: true,
-          created_at: "2024-01-03T00:00:00Z",
-          updated_at: "2024-01-03T00:00:00Z",
+          created_at: '2024-01-03T00:00:00Z',
+          updated_at: '2024-01-03T00:00:00Z',
         },
       ];
 
       setSites(mockSites);
     } catch (error) {
-      console.error("크롤링 사이트 로드 실패:", error);
+      console.error('크롤링 사이트 로드 실패:', error);
     } finally {
       setLoading(false);
     }
@@ -177,8 +186,8 @@ const CrawlingPage = () => {
         );
         // 수정 성공 토스트
         toaster.create({
-          title: "수정성공!",
-          type: "success",
+          title: '수정성공!',
+          type: 'success',
           meta: { closable: true },
         });
       } else {
@@ -193,13 +202,13 @@ const CrawlingPage = () => {
         setSites([newSite, ...sites]);
       }
 
-      setFormData({ site_name: "", site_url: "", site_description: "" });
+      setFormData({ site_name: '', site_url: '', site_description: '' });
       setSubUrls([]);
       setShowAddModal(false);
       setEditingSite(null);
     } catch (error) {
-      console.error("사이트 저장 실패:", error);
-      alert("사이트 저장에 실패했습니다.");
+      console.error('사이트 저장 실패:', error);
+      alert('사이트 저장에 실패했습니다.');
     }
   };
 
@@ -208,20 +217,20 @@ const CrawlingPage = () => {
     setFormData({
       site_name: site.site_name,
       site_url: site.site_url,
-      site_description: site.site_description || "",
+      site_description: site.site_description || '',
     });
     setSubUrls(site.sub_urls || []);
     setShowAddModal(true);
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("정말 삭제하시겠습니까?")) return;
+    if (!confirm('정말 삭제하시겠습니까?')) return;
 
     try {
       setSites(sites.filter((site) => site.id !== id));
     } catch (error) {
-      console.error("사이트 삭제 실패:", error);
-      alert("사이트 삭제에 실패했습니다.");
+      console.error('사이트 삭제 실패:', error);
+      alert('사이트 삭제에 실패했습니다.');
     }
   };
 
@@ -239,15 +248,15 @@ const CrawlingPage = () => {
         )
       );
     } catch (error) {
-      console.error("상태 변경 실패:", error);
-      alert("상태 변경에 실패했습니다.");
+      console.error('상태 변경 실패:', error);
+      alert('상태 변경에 실패했습니다.');
     }
   };
 
   const handleCloseModal = () => {
     setShowAddModal(false);
     setEditingSite(null);
-    setFormData({ site_name: "", site_url: "", site_description: "" });
+    setFormData({ site_name: '', site_url: '', site_description: '' });
     setSubUrls([]);
   };
 
@@ -262,8 +271,8 @@ const CrawlingPage = () => {
     );
     setSelectedSubUrlIndices([]);
     setSelectedAllSubUrls(false);
-    setNewSubUrlName("");
-    setNewSubUrlAddress("");
+    setNewSubUrlName('');
+    setNewSubUrlAddress('');
     setShowDetailModal(true);
   };
 
@@ -273,9 +282,9 @@ const CrawlingPage = () => {
     setDetailSubUrls([]);
     setSelectedSubUrlIndices([]);
     setSelectedAllSubUrls(false);
-    setEditingSiteUrl("");
-    setNewSubUrlName("");
-    setNewSubUrlAddress("");
+    setEditingSiteUrl('');
+    setNewSubUrlName('');
+    setNewSubUrlAddress('');
   };
 
   const handleDetailModalConfirm = () => {
@@ -312,8 +321,8 @@ const CrawlingPage = () => {
     );
 
     toaster.create({
-      title: "저장 성공!",
-      type: "success",
+      title: '저장 성공!',
+      type: 'success',
       meta: { closable: true },
     });
 
@@ -358,13 +367,13 @@ const CrawlingPage = () => {
           isActive: true,
         },
       ]);
-      setNewSubUrlName("");
-      setNewSubUrlAddress("");
+      setNewSubUrlName('');
+      setNewSubUrlAddress('');
     }
   };
 
   const handleAddSubUrl = () => {
-    setSubUrls([...subUrls, { name: "", url: "" }]);
+    setSubUrls([...subUrls, { name: '', url: '' }]);
   };
 
   const handleRemoveSubUrl = (index: number) => {
@@ -373,7 +382,7 @@ const CrawlingPage = () => {
 
   const handleSubUrlChange = (
     index: number,
-    field: "name" | "url",
+    field: 'name' | 'url',
     value: string
   ) => {
     const updated = [...subUrls];
@@ -424,7 +433,7 @@ const CrawlingPage = () => {
             w="auto"
             size="md"
             variant="outline"
-            _focus={{ outline: "none", boxShadow: "none" }}
+            _focus={{ outline: 'none', boxShadow: 'none' }}
           >
             <LuPlus />
             사이트 추가
@@ -454,12 +463,12 @@ const CrawlingPage = () => {
           </Checkbox.Root>
           <Text
             color={
-              selectedSiteIds.length > 0 || selectedAll ? "red.600" : "gray.400"
+              selectedSiteIds.length > 0 || selectedAll ? 'red.600' : 'gray.400'
             }
             cursor={
               selectedSiteIds.length > 0 || selectedAll
-                ? "pointer"
-                : "not-allowed"
+                ? 'pointer'
+                : 'not-allowed'
             }
             onClick={() => {
               if (selectedSiteIds.length > 0 || selectedAll) {
@@ -477,8 +486,8 @@ const CrawlingPage = () => {
         {filteredSites.length === 0 ? (
           <Box textAlign="center" py="12" color="gray.500">
             {searchQuery
-              ? "검색 결과가 없습니다."
-              : "등록된 크롤링 사이트가 없습니다."}
+              ? '검색 결과가 없습니다.'
+              : '등록된 크롤링 사이트가 없습니다.'}
           </Box>
         ) : (
           <Table.Root variant="outline">
@@ -500,7 +509,7 @@ const CrawlingPage = () => {
               {paginatedSites.map((site) => (
                 <Table.Row
                   key={site.id}
-                  _hover={{ bg: "gray.50" }}
+                  _hover={{ bg: 'gray.50' }}
                   cursor="pointer"
                   onClick={(e) => {
                     // 체크박스 클릭 시에는 행 클릭 이벤트 발생하지 않도록
@@ -543,7 +552,7 @@ const CrawlingPage = () => {
                       target="_blank"
                       rel="noopener noreferrer"
                       color="blue.600"
-                      _hover={{ textDecoration: "underline" }}
+                      _hover={{ textDecoration: 'underline' }}
                     >
                       {site.site_url}
                     </ChakraLink>
@@ -556,7 +565,7 @@ const CrawlingPage = () => {
                             key={idx}
                             variant="subtle"
                             colorPalette={
-                              subUrl.isActive === false ? "red" : "gray"
+                              subUrl.isActive === false ? 'red' : 'gray'
                             }
                             fontSize="sm"
                             px="2"
@@ -587,7 +596,7 @@ const CrawlingPage = () => {
               size="sm"
               disabled={currentPage === 1}
               onClick={() => setCurrentPage(1)}
-              _focus={{ outline: "none", boxShadow: "none" }}
+              _focus={{ outline: 'none', boxShadow: 'none' }}
             >
               <LuChevronsLeft />
             </IconButton>
@@ -603,7 +612,7 @@ const CrawlingPage = () => {
               size="sm"
               disabled={currentPage === totalPages}
               onClick={() => setCurrentPage(totalPages)}
-              _focus={{ outline: "none", boxShadow: "none" }}
+              _focus={{ outline: 'none', boxShadow: 'none' }}
             >
               <LuChevronsRight />
             </IconButton>
@@ -620,7 +629,7 @@ const CrawlingPage = () => {
             handleCloseDetailModal();
           }
         }}
-        title={selectedSite?.site_name || ""}
+        title={selectedSite?.site_name || ''}
         size="xl"
         footer={
           <Flex justify="center" w="full" pt="2">
@@ -698,13 +707,13 @@ const CrawlingPage = () => {
                   <Text
                     color={
                       selectedSubUrlIndices.length > 0 || selectedAllSubUrls
-                        ? "red.600"
-                        : "gray.400"
+                        ? 'red.600'
+                        : 'gray.400'
                     }
                     cursor={
                       selectedSubUrlIndices.length > 0 || selectedAllSubUrls
-                        ? "pointer"
-                        : "not-allowed"
+                        ? 'pointer'
+                        : 'not-allowed'
                     }
                     fontSize="sm"
                     onClick={() => {
@@ -778,13 +787,13 @@ const CrawlingPage = () => {
                               px="2"
                               py="1"
                               _focus={{
-                                bg: "blue.50",
-                                border: "1px solid",
-                                borderColor: "blue.300",
-                                borderRadius: "md",
+                                bg: 'blue.50',
+                                border: '1px solid',
+                                borderColor: 'blue.300',
+                                borderRadius: 'md',
                               }}
                               _hover={{
-                                bg: "gray.50",
+                                bg: 'gray.50',
                               }}
                             />
                           </Table.Cell>
@@ -801,13 +810,13 @@ const CrawlingPage = () => {
                               px="2"
                               py="1"
                               _focus={{
-                                bg: "blue.50",
-                                border: "1px solid",
-                                borderColor: "blue.300",
-                                borderRadius: "md",
+                                bg: 'blue.50',
+                                border: '1px solid',
+                                borderColor: 'blue.300',
+                                borderRadius: 'md',
                               }}
                               _hover={{
-                                bg: "gray.50",
+                                bg: 'gray.50',
                               }}
                             />
                           </Table.Cell>
@@ -818,12 +827,12 @@ const CrawlingPage = () => {
                               size="sm"
                               onClick={() => handleToggleSubUrlActive(index)}
                               aria-label={
-                                subUrl.isActive ? "비활성화" : "활성화"
+                                subUrl.isActive ? '비활성화' : '활성화'
                               }
-                              colorPalette={subUrl.isActive ? "green" : "gray"}
-                              color={subUrl.isActive ? undefined : "gray.300"}
+                              colorPalette={subUrl.isActive ? 'green' : 'gray'}
+                              color={subUrl.isActive ? undefined : 'gray.300'}
                               _hover={{
-                                color: subUrl.isActive ? undefined : "gray.400",
+                                color: subUrl.isActive ? undefined : 'gray.400',
                               }}
                             >
                               <Icon as={LuPower} />
@@ -845,7 +854,7 @@ const CrawlingPage = () => {
                 onChange={(e) => setNewSubUrlName(e.target.value)}
                 onKeyDown={(e) => {
                   if (
-                    e.key === "Enter" &&
+                    e.key === 'Enter' &&
                     newSubUrlName.trim() &&
                     newSubUrlAddress.trim()
                   ) {
@@ -861,7 +870,7 @@ const CrawlingPage = () => {
                 onChange={(e) => setNewSubUrlAddress(e.target.value)}
                 onKeyDown={(e) => {
                   if (
-                    e.key === "Enter" &&
+                    e.key === 'Enter' &&
                     newSubUrlName.trim() &&
                     newSubUrlAddress.trim()
                   ) {
@@ -897,15 +906,15 @@ const CrawlingPage = () => {
             handleCloseModal();
           }
         }}
-        title={editingSite ? "사이트 수정" : "사이트 추가"}
+        title={editingSite ? '사이트 수정' : '사이트 추가'}
         size="xl"
         onConfirm={() => {
-          const form = document.getElementById("site-form") as HTMLFormElement;
+          const form = document.getElementById('site-form') as HTMLFormElement;
           if (form) {
             form.requestSubmit();
           }
         }}
-        confirmText={editingSite ? "수정하기" : "추가하기"}
+        confirmText={editingSite ? '수정하기' : '추가하기'}
         onCancel={handleCloseModal}
       >
         <form onSubmit={handleSubmit} id="site-form">
@@ -995,7 +1004,7 @@ const CrawlingPage = () => {
                         <TextInput
                           value={subUrl.name}
                           onChange={(e) =>
-                            handleSubUrlChange(index, "name", e.target.value)
+                            handleSubUrlChange(index, 'name', e.target.value)
                           }
                           placeholder="페이지 이름 또는 설명"
                           size="sm"
@@ -1004,7 +1013,7 @@ const CrawlingPage = () => {
                           type="url"
                           value={subUrl.url}
                           onChange={(e) =>
-                            handleSubUrlChange(index, "url", e.target.value)
+                            handleSubUrlChange(index, 'url', e.target.value)
                           }
                           placeholder="https://example.com/page"
                           size="sm"
