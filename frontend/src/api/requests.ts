@@ -20,7 +20,25 @@ const api = axios.create({
 // 요청 인터셉터: 모든 요청에 액세스 토큰 자동 추가
 api.interceptors.request.use(
   (config) => {
-    const accessToken = useAuthStore.getState().accessToken;
+    // 스토어에서 먼저 확인하고, 없으면 localStorage에서 직접 읽기
+    let accessToken = useAuthStore.getState().accessToken;
+    if (!accessToken) {
+      accessToken = localStorage.getItem('accessToken');
+      // localStorage에 있으면 스토어도 동기화
+      if (accessToken) {
+        const refreshToken = localStorage.getItem('refreshToken');
+        const userStr = localStorage.getItem('user');
+        if (refreshToken && userStr) {
+          try {
+            const user = JSON.parse(userStr);
+            useAuthStore.getState().setAuth(accessToken, refreshToken, user);
+          } catch (error) {
+            console.error('토큰 복원 실패:', error);
+          }
+        }
+      }
+    }
+    
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }

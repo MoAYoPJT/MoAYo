@@ -17,29 +17,71 @@ import Dropdown, {
 } from '@/components/common/dropdown/Dropdown';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import { PROVINCES, DISTRICTS } from '@/constants/regions';
+import { getUserProfile } from '@/api/users';
 
 const MyPageHome = () => {
   const [profile, setProfile] = useState({
-    name: '김상수',
-    introduction: '안녕하세요 김가빈입법담당수석 입니다~!',
+    name: '',
+    email: '',
+    introduction: '',
     province: [] as string[],
     district: [] as string[],
     emailNotification: false,
+    profileUrl: null as string | null,
   });
 
   const [availableDistricts, setAvailableDistricts] = useState<
     DropdownOption[]
   >([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // 시/도 변경 시 구/군 목록 업데이트
+  // 프로필 정보 조회
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        setIsLoading(true);
+        const userProfile = await getUserProfile();
+
+        // location 파싱 (format: "province-district")
+        let parsedProvince: string[] = [];
+        let parsedDistrict: string[] = [];
+        if (userProfile.location) {
+          const [province, district] = userProfile.location.split('-');
+          if (province) {
+            parsedProvince = [province];
+          }
+          if (district) {
+            parsedDistrict = [district];
+          }
+        }
+
+        setProfile({
+          name: userProfile.username || '',
+          email: userProfile.email || '',
+          introduction: userProfile.bio || '',
+          province: parsedProvince,
+          district: parsedDistrict,
+          emailNotification: userProfile.email_opt_in || false,
+          profileUrl: userProfile.profile_url,
+        });
+      } catch (error) {
+        console.error('프로필 정보 조회 실패:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, []);
+
+  // 시/도 변경 시 구/군 목록 업데이트 및 초기 로드 시 지역 정보 설정
   useEffect(() => {
     if (profile.province.length > 0) {
       const provinceValue = profile.province[0];
-      setAvailableDistricts(DISTRICTS[provinceValue] || []);
-      setProfile((prev) => ({ ...prev, district: [] })); // 구/군 선택 초기화
+      const districts = DISTRICTS[provinceValue] || [];
+      setAvailableDistricts(districts);
     } else {
       setAvailableDistricts([]);
-      setProfile((prev) => ({ ...prev, district: [] }));
     }
   }, [profile.province]);
 
@@ -52,7 +94,7 @@ const MyPageHome = () => {
       <Box flex={1} p={8}>
         <Box maxW="800px" mx="auto">
           <Text fontSize="2xl" fontWeight="bold" mb={0} whiteSpace="nowrap">
-            김수진
+            {isLoading ? '로딩 중...' : profile.name || '사용자'}
             <Text fontSize="2xl" fontWeight="medium" mb={0} as="span">
               님, 반갑습니다
             </Text>
@@ -62,8 +104,8 @@ const MyPageHome = () => {
           <Flex gap={4} mb={8} align="start">
             <Box flexShrink={0} minW="120px" w="10%">
               <Avatar.Root width="120px" height="120px">
-                <Avatar.Image src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400" />
-                <Avatar.Fallback name={profile.name} />
+                <Avatar.Image src={profile.profileUrl || undefined} />
+                <Avatar.Fallback name={profile.name || 'User'} />
               </Avatar.Root>
             </Box>
             <VStack align="stretch" gap={1} flex={1}>
@@ -90,7 +132,7 @@ const MyPageHome = () => {
                 이메일
               </Text>
               <Text fontSize="md" color="gray.400">
-                pizzayum@naver.com
+                {profile.email || '-'}
               </Text>
             </VStack>
           </Flex>
