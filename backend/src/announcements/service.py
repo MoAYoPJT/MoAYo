@@ -1,24 +1,29 @@
 import logging
 from sqlalchemy import select, desc, func, update
+from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
 
-from .models import Announcement
+from .models import Announcement, RegionCode
 from .schemas import AnnouncementItemResponse, NoticeSearchItem, NoticeSearchResponse, PaginationMeta, AnnouncementDetailResponse
 from .constants import AnnouncementType
 from .exceptions import db_query_failed, announcement_not_found
 
 logger = logging.getLogger(__name__)
 
-SELECT_COLUMNS = (
-    Announcement.id,
-    Announcement.title,
-    Announcement.summary,
-    Announcement.location,
-    Announcement.posted_at,
-    Announcement.announcement_type,
-    Announcement.thumbnail_url,
-)
+# ---- 공통 컬럼(목록용) ----
+def select_columns_for_list():
+    RC = aliased(RegionCode)
+    return RC, (
+        Announcement.id,
+        Announcement.title,
+        Announcement.summary,
+        Announcement.location.label("region_code"),
+        RC.region_name.label("location"),
+        Announcement.posted_at,
+        Announcement.announcement_type,
+        Announcement.thumbnail_url,
+    )
 
 async def fetch_latest_by_type(
     db: AsyncSession, a_type: AnnouncementType, limit: int
@@ -28,21 +33,21 @@ async def fetch_latest_by_type(
     """
     logger.info("공지사항 조회 요청: type=%s, limit=%d", a_type.value, limit)
 
+    RC, SELECT_COLUMNS = select_columns_for_list()
+
     stmt = (
         select(*SELECT_COLUMNS)
+        .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == a_type.value)
         .order_by(desc(Announcement.posted_at))
         .limit(limit)
     )
-    rows = (await db.execute(stmt)).mappings().all()
 
     try:
-        result = await db.execute(stmt)
-        rows = result.mappings().all()
-        logger.debug("DB 조회 완료: type=%s, 총 %d건 조회됨", a_type.value, len(rows))
-    except SQLAlchemyError as e:
-        # 예외를 로깅하고 500 에러로 변환
-        logger.exception("DB 조회 중 오류 발생: type=%s", a_type.value)
+        rows = (await db.execute(stmt)).mappings().all()
+        logger.debug("DB 조회 완료: type=%s, 총 %d건", a_type.value, len(rows))
+    except SQLAlchemyError:
+        logger.exception("DB 조회 중 오류: type=%s", a_type.value)
         raise db_query_failed("데이터베이스 조회 중 오류가 발생했습니다.")
 
     # pydantic 모델로 변환하여 shape 고정
@@ -52,6 +57,7 @@ async def fetch_latest_by_type(
             title=r.get("title"),
             summary=r.get("summary"),
             location=r.get("location"),
+            region_code=r.get("region_code"),
             posted_at=r.get("posted_at"),
             announcement_type=r.get("announcement_type"),
             thumbnail_url=r.get("thumbnail_url"),
@@ -65,16 +71,20 @@ async def fetch_latest_by_type(
     return items
 
 
-NOTICE_SELECT_COLUMNS = (
-    Announcement.id,
-    Announcement.title,
-    Announcement.summary,
-    Announcement.location,
-    Announcement.posted_at,
-    Announcement.announcement_type,
-    Announcement.thumbnail_url,
-    Announcement.view_count,
-)
+# ---- 공지 검색(NOTICE) ----
+def select_columns_for_notice_search():
+    RC = aliased(RegionCode)
+    return RC, (
+        Announcement.id,
+        Announcement.title,
+        Announcement.summary,
+        Announcement.location.label("region_code"),
+        RC.region_name.label("location"),
+        Announcement.posted_at,
+        Announcement.announcement_type,
+        Announcement.thumbnail_url,
+        Announcement.view_count,
+    )
 
 async def search_notice(
     db: AsyncSession,
@@ -95,8 +105,11 @@ async def search_notice(
     )
 
     # 목록 조회 (필요 컬럼만 선택)
+    RC, NOTICE_SELECT_COLUMNS = select_columns_for_notice_search()
+
     list_stmt = (
         select(*NOTICE_SELECT_COLUMNS)
+        .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == AnnouncementType.NOTICE.value)
         .order_by(desc(Announcement.posted_at))
         .limit(page_size)
@@ -117,6 +130,7 @@ async def search_notice(
             title=r.get("title"),
             summary=r.get("summary"),
             location=r.get("location"),
+            region_code=r.get("region_code"),
             posted_at=r.get("posted_at"),
             announcement_type=r.get("announcement_type"),
             thumbnail_url=r.get("thumbnail_url"),
@@ -134,16 +148,20 @@ async def search_notice(
     return response
 
 
-FESTIVAL_SELECT_COLUMNS = (
-    Announcement.id,
-    Announcement.title,
-    Announcement.summary,
-    Announcement.location,
-    Announcement.posted_at,
-    Announcement.announcement_type,
-    Announcement.thumbnail_url,
-    Announcement.view_count,
-)
+# ---- 행사 검색(FESTIVAL) ----
+def select_columns_for_festival_search():
+    RC = aliased(RegionCode)
+    return RC, (
+        Announcement.id,
+        Announcement.title,
+        Announcement.summary,
+        Announcement.location.label("region_code"),
+        RC.region_name.label("location"),
+        Announcement.posted_at,
+        Announcement.announcement_type,
+        Announcement.thumbnail_url,
+        Announcement.view_count,
+    )
 
 async def search_festival(
     db: AsyncSession,
@@ -162,8 +180,11 @@ async def search_festival(
         Announcement.announcement_type == AnnouncementType.FESTIVAL.value
     )
 
+    RC, FESTIVAL_SELECT_COLUMNS = select_columns_for_festival_search()
+
     list_stmt = (
         select(*FESTIVAL_SELECT_COLUMNS)
+        .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == AnnouncementType.FESTIVAL.value)
         .order_by(desc(Announcement.posted_at))
         .limit(page_size)
@@ -184,6 +205,7 @@ async def search_festival(
             title=r.get("title"),
             summary=r.get("summary"),
             location=r.get("location"),
+            region_code=r.get("region_code"),
             posted_at=r.get("posted_at"),
             announcement_type=r.get("announcement_type"),
             thumbnail_url=r.get("thumbnail_url"),
@@ -201,29 +223,35 @@ async def search_festival(
     return response
 
 
-DETAIL_COLUMNS = (
-    Announcement.title,
-    Announcement.content_text,
-    Announcement.location,
-    Announcement.origin_url,
-    Announcement.posted_at,
-    Announcement.announcement_type,
-    Announcement.view_count,
-    Announcement.start_at,   # FESTIVAL일 때만 포함
-    Announcement.end_at,     # FESTIVAL일 때만 포함
-)
-
+# ---- 상세 조회 ----
 async def get_announcement_detail(
     db: AsyncSession, announcement_id: int
 ) -> AnnouncementDetailResponse:
     """
-    단일 게시물을 id로 조회합니다.
-    - 공통 필드: title, content_text, location, origin_url, posted_at, announcement_type, view_count
-    - FESTIVAL일 때만 start_at, end_at 값을 포함합니다(그 외 타입은 None).
+    단일 게시물을 id로 조회.
+    - location: region_name으로 반환
+    - region_code: Announcement.location을 그대로 반환
     """
     logger.info("상세 조회 요청: announcement_id=%d", announcement_id)
 
-    stmt = select(*DETAIL_COLUMNS).where(Announcement.id == announcement_id)
+    RC = aliased(RegionCode)
+
+    stmt = (
+        select(
+            Announcement.title,
+            Announcement.content_text,
+            Announcement.location.label("region_code"),
+            RC.region_name.label("location"),
+            Announcement.origin_url,
+            Announcement.posted_at,
+            Announcement.announcement_type,
+            Announcement.view_count,
+            Announcement.start_at,   # FESTIVAL일 때만 포함
+            Announcement.end_at,     # FESTIVAL일 때만 포함
+        )
+        .outerjoin(RC, RC.region_code == Announcement.location)
+        .where(Announcement.id == announcement_id)
+    )
 
     try:
         result = await db.execute(stmt)
@@ -258,16 +286,26 @@ async def get_announcement_detail(
     start_at = row.get("start_at") if a_type == AnnouncementType.FESTIVAL.value else None
     end_at = row.get("end_at") if a_type == AnnouncementType.FESTIVAL.value else None
 
+    # 프론트 화면 구성을 위해 이미지 URL 목록을 반환합니다.
+    # 현재 사용 중인 필드에서 단순히 텍스트 URL들을 리스트로 생성합니다.
+
+    #임시 추가 필드
+    images: list[str] = []
+
     resp = AnnouncementDetailResponse(
         title=row.get("title"),
         content_text=row.get("content_text"),
         location=row.get("location"),
+        region_code=row.get("region_code"),
         origin_url=row.get("origin_url"),
         posted_at=row.get("posted_at"),
         announcement_type=a_type,
         view_count=new_view_count,  # 증가된 값 반영
         start_at=start_at,
         end_at=end_at,
+
+        # 임시 추가 필드
+        images=images,
     )
 
     logger.info("상세 조회 성공: announcement_id=%d, type=%s", announcement_id, a_type)

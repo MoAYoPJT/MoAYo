@@ -1,8 +1,11 @@
-import { useParams, useNavigate } from "react-router-dom";
-import { Container, VStack } from "@chakra-ui/react";
-import BackButton from "@/components/common/backbutton/BackButton";
+﻿import { useParams, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Button, Container, HStack, VStack, Heading, Text, Box } from "@chakra-ui/react";
 import DetailCard from "@/components/features/detail/DetailCard";
-import mockData from "@/mocks/main.json";
+import ImageCarousel from "@/components/features/detail/ImageCarousel";
+import { getAnnouncementDetailMock, type MainItem } from "@/mocks/api";
+import { getAnnouncementDetail } from "@/api/announcements";
+import { getSourceNameFromUrl } from "@/utils/sourceUtils";
 
 export interface FestivalDetailPageProps {
   // 기본 정보
@@ -26,8 +29,9 @@ export interface FestivalDetailPageProps {
     alt: string;
   };
   thumbnailUrl?: string;
+  images?: string[];
 
-  // 분류 및 상태
+  // 분류 상태
   category?: string;
   status?: string;
 
@@ -39,12 +43,82 @@ export interface FestivalDetailPageProps {
 const FestivalDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [festivalData, setFestivalData] = useState<MainItem | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Mock 데이터에서 해당 ID의 축제 찾기
-  const festival = mockData.festivals.find((item) => item.id === Number(id));
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
 
-  // ID가 없거나 데이터를 찾지 못한 경우 첫 번째 축제를 기본값으로 사용
-  const displayFestival = festival || mockData.festivals[0];
+  useEffect(() => {
+    const fetchFestivalDetail = async () => {
+      if (!id) return;
+
+      try {
+        setIsLoading(true);
+
+        if (useMockAPI) {
+          const data = await getAnnouncementDetailMock(Number(id));
+          setFestivalData(data);
+        } else {
+          const data = await getAnnouncementDetail(Number(id));
+          // 백엔드 API 응답을 MainItem 형태로 변환
+          if (data) {
+            setFestivalData({
+              id: Number(id),
+              title: data.title || "",
+              content_text: data.content_text || "",
+              location: data.location || "",
+              origin_url: data.origin_url,
+              posted_at: data.posted_at || "",
+              announcement_type: data.announcement_type as "NOTICE" | "FESTIVAL",
+              view_count: data.view_count || 0,
+              start_at: data.start_at,
+              end_at: data.end_at,
+              thumbnail_url: data.thumbnail_url || "",
+              images: data.images,
+            });
+          }
+        }
+      } catch (error) {
+        console.error("축제 상세 로드 실패:", error);
+        setFestivalData(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchFestivalDetail();
+  }, [id, useMockAPI]);
+
+  if (isLoading) {
+    return (
+      <Container maxW="4xl" py={8}>
+        <Box textAlign="center" py={12}>
+          <Heading textStyle="heading-xl" mb={3}>
+            축제 정보를 불러오는 중이에요
+          </Heading>
+          <Text textStyle="body-md" color="gray.600">
+            잠시만 기다려 주세요.
+          </Text>
+        </Box>
+      </Container>
+    );
+  }
+
+  if (!festivalData) {
+    return (
+      <Container maxW="4xl" py={8}>
+        <Box textAlign="center" py={12}>
+          <Heading textStyle="heading-xl" mb={3}>
+            축제를 찾을 수 없습니다
+          </Heading>
+          <Text textStyle="body-md" color="gray.600" mb={4}>
+            요청하신 축제가 존재하지 않습니다.
+          </Text>
+          <Button onClick={() => navigate("/festival")}>목록으로 돌아가기</Button>
+        </Box>
+      </Container>
+    );
+  }
 
   const handleBack = () => {
     navigate(-1);
@@ -54,26 +128,28 @@ const FestivalDetailPage = () => {
     navigate("/festival");
   };
 
-  // DetailPageProps 형식에 맞게 데이터 구성
   const detailProps: FestivalDetailPageProps = {
-    id: displayFestival.id,
-    title: displayFestival.title,
-    content: displayFestival.summary,
-    date: new Date(displayFestival.posted_at).toLocaleDateString("ko-KR"),
+    id: festivalData.id,
+    title: festivalData.title,
+    content: festivalData.content_text,
+    date: new Date(festivalData.posted_at).toLocaleDateString("ko-KR"),
+    views: festivalData.view_count,
     source: {
-      name: displayFestival.location,
-      url: "#",
+      name: getSourceNameFromUrl(festivalData.origin_url),
+      url: festivalData.origin_url,
     },
-    thumbnailUrl: displayFestival.thumbnail_url,
-    category: displayFestival.announcement_type,
+    thumbnailUrl: festivalData.thumbnail_url,
+    category: festivalData.announcement_type,
     onBack: handleBack,
     onViewAllPosts: handleViewAllPosts,
+    images: festivalData.images,
   };
+
+  const sourceUrl = detailProps.source?.url;
 
   return (
     <Container maxW="4xl" py={8}>
       <VStack gap={6} align="stretch">
-        <BackButton onBack={detailProps.onBack} />
         <DetailCard
           title={detailProps.title}
           content={detailProps.content}
@@ -84,8 +160,29 @@ const FestivalDetailPage = () => {
           thumbnailUrl={detailProps.thumbnailUrl}
           category={detailProps.category}
           status={detailProps.status}
-          onViewAllPosts={detailProps.onViewAllPosts}
-        />
+        >
+          {detailProps.images && detailProps.images.length > 0 && (
+            <ImageCarousel images={detailProps.images} alt={detailProps.title} />
+          )}
+        </DetailCard>
+        {(detailProps.onViewAllPosts || sourceUrl) && (
+          <HStack gap={3} justify="center">
+            {detailProps.onViewAllPosts && (
+              <Button variant="outline" size="sm" onClick={detailProps.onViewAllPosts}>
+                전체 게시글 보기
+              </Button>
+            )}
+            {sourceUrl && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => window.open(sourceUrl, "_blank")}
+              >
+                원본 공지글 보러가기
+              </Button>
+            )}
+          </HStack>
+        )}
       </VStack>
     </Container>
   );

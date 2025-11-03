@@ -68,6 +68,7 @@ async def get_current_user_info(current_user: User, db: AsyncSession) -> UserPro
         - bio: 상태 메시지 (없으면 None)
         - email_opt_in: 이메일 수신 동의 여부
         - location: 지역 정보 (없으면 None)
+        - role: 사용자 역할 ('user' | 'admin')
     """
     try:
         # S3 키를 Presigned URL로 변환
@@ -81,37 +82,13 @@ async def get_current_user_info(current_user: User, db: AsyncSession) -> UserPro
             bio=current_user.bio,
             email_opt_in=current_user.email_opt_in,
             location=current_user.location,
+            role=current_user.role,
         )
     except Exception as e:
         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
         raise
 
-async def refresh_access_token(refresh_token_str: str, db: AsyncSession) -> Token:
-    """
-    리프레시 토큰을 사용하여 새로운 액세스 토큰을 발급합니다.
-    """
-    logger.info("토큰 리프레시 요청")
-
-    try:
-        # 리프레시 토큰 유효성 검사
-        user = await validate_refresh_token(db=db, refresh_token=refresh_token_str)
-        if not user:
-            logger.warning("유효하지 않은 리프레시 토큰")
-            raise InvalidCredentialsException()
-
-        # 새로운 액세스 토큰 및 리프레시 토큰 생성 (sub에 이메일 사용)
-        new_access_token = create_access_token(data={"sub": user.email})
-        new_refresh_token = create_refresh_token()
-
-        # 새로운 리프레시 토큰을 데이터베이스에 저장
-        await save_refresh_token(db=db, user_id=user.id, refresh_token=new_refresh_token)
-
-        logger.info("토큰 리프레시 성공: %s", user.email)
-
-        return Token(access_token=new_access_token, refresh_token=new_refresh_token)
-    except Exception as e:
-        logger.exception("토큰 리프레시 중 예상치 못한 오류 발생: %s", str(e))
-        raise
+# refresh_access_token was moved to auth.service and should be called from auth.router
 
 async def logout_user(db: AsyncSession, user_id: int, token: str):
     """
@@ -206,6 +183,7 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
             bio=db_user.bio,
             email_opt_in=db_user.email_opt_in,
             location=db_user.location,
+            role=db_user.role,
         )
     except Exception:
         logger.exception("사용자 프로필 업데이트 중 오류 발생: user_id=%s", user_id)

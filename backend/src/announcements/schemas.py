@@ -7,6 +7,7 @@ class AnnouncementItemResponse(BaseModel):
     title: str | None = None
     summary: str | None = None
     location: str | None = None
+    region_code: str | None = None
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     thumbnail_url: str | None = None
@@ -25,6 +26,7 @@ class NoticeSearchItem(BaseModel):
     title: str | None = None
     summary: str | None = None
     location: str | None = None
+    region_code: str | None = None
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     thumbnail_url: str | None = None
@@ -48,10 +50,15 @@ class AnnouncementDetailResponse(BaseModel):
     title: str | None = None
     content_text: str | None = None
     location: str | None = None
+    region_code: str | None = None
     origin_url: str
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     view_count: int | None = None
+
+    # 임시 추가 로직
+    # 이미지 URL 목록 (프론트에서 여러 이미지를 노출할 수 있도록 텍스트 URL 리스트 형태로 반환)
+    images: list[str] = []
 
     # FESTIVAL일 때만 값이 존재, 그 외에는 None
     start_at: datetime | None = None

@@ -6,15 +6,30 @@
  * @returns 응답 데이터
  */
 
-import axios from "axios";
-import type { AxiosRequestConfig } from "axios";
+import axios from 'axios';
+import type { AxiosRequestConfig } from 'axios';
+import { useAuthStore } from '@/stores/authStore';
 
 // 독립적인 API 클라이언트
 const api = axios.create({
-  baseURL: (import.meta.env.VITE_BASE_URL || "http://localhost:8000") + "/api",
+  baseURL: (import.meta.env.VITE_BASE_URL || 'http://localhost:8000') + '/api',
   timeout: 10000,
   // withCredentials: true, // CORS 이슈로 임시 비활성화 (인증 필요 시 백엔드 CORS 설정 수정 필요)
 });
+
+// 요청 인터셉터: 모든 요청에 액세스 토큰 자동 추가
+api.interceptors.request.use(
+  (config) => {
+    const accessToken = useAuthStore.getState().accessToken;
+    if (accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
 
 export const getRequest = async <T = unknown>(
   url: string,
@@ -39,6 +54,15 @@ export const patchRequest = async <T = unknown, D = unknown>(
   config?: AxiosRequestConfig
 ): Promise<T> => {
   const response = await api.patch<T>(url, data, config);
+  return response.data;
+};
+
+export const putRequest = async <T = unknown, D = unknown>(
+  url: string,
+  data?: D,
+  config?: AxiosRequestConfig
+): Promise<T> => {
+  const response = await api.put<T>(url, data, config);
   return response.data;
 };
 
