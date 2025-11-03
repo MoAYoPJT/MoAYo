@@ -36,18 +36,60 @@ services:
       timeout: 5s
       retries: 5
 
-  # jenkins:
-  #   image: jenkins/jenkins:lts-jdk21
-  #   privileged: true
-  #   user: root
-  #   command: --prefix=/jenkins
-  #   ports:
-  #     - "8081:8080"
-  #   env_file:
-  #     - .env
-  #   volumes:
-  #     - ./jenkins/jenkins_home:/var/jenkins_home
-  #     - /var/run/docker.sock:/var/run/docker.sock
+  prometheus:
+    build:
+      context: ./prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - prometheus_data:/prometheus
+    
+    depends_on:
+      - backend
+      - postgres
+      - node_exporter
+      - postgres_exporter
+      - cadvisor
+
+  grafana:
+    build:
+      context: ./grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    env_file:
+      - .env
+    depends_on:
+      - prometheus
+      - node_exporter
+
+  node_exporter:
+    build:
+      context: ./node_exporter
+    ports:
+      - "9100:9100"
+
+  postgres_exporter:
+    image: prometheuscommunity/postgres-exporter
+    environment:
+      DATA_SOURCE_NAME: "postgresql://karrot:password@postgres:5432/karrot?sslmode=disable"
+    ports:
+      - "9187:9187"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    restart: always
 
   n8n:
     image: n8nio/n8n:latest
@@ -77,3 +119,6 @@ services:
 volumes:
   n8n_data:
   ollama_data:
+  prometheus_data:
+  grafana_data:
+  node_exporter_data:

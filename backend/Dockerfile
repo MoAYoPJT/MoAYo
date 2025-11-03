@@ -6,6 +6,9 @@ WORKDIR /app
 RUN apk update \
     && apk add --no-cache \
         build-base \
+        python3-dev \
+        musl-dev \
+        linux-headers \
     && rm -rf /var/cache/apk/*
 # Copy requirements and install Python dependencies
 COPY requirements.txt .

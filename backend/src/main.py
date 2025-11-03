@@ -3,13 +3,17 @@
 """
 import asyncio
 import logging
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, Request, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+import time
+import psutil
 import os
 from dotenv import load_dotenv
+from .metrics import *
 
 from .auth.service import cleanup_expired_blacklist_tokens
 from .database import get_db, engine, async_session
@@ -44,6 +48,26 @@ origins = [
     "*"
 ]
 
+class MetricsMiddleware(BaseHTTPMiddleware):
+    """Middleware to collect request metrics"""
+
+    async def dispatch(self, request: Request, call_next):
+        start_time = time.time()
+
+        response = await call_next(request)
+
+        duration = time.time() - start_time
+
+        # Record metrics
+        record_request(
+            method=request.method,
+            endpoint=request.url.path,
+            status_code=response.status_code,
+            duration=duration
+        )
+
+        return response
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -51,6 +75,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(MetricsMiddleware)
 
 async def periodic_cleanup_task():
     """
@@ -106,3 +132,30 @@ async def test_db(db: AsyncSession = Depends(get_db)):
         return {"message": "데이터베이스 연결 성공", "time": str(time)}
     except Exception as e:
         return {"error": str(e)}
+
+@app.get("/metrics")
+async def metrics():
+    """
+    Prometheus metrics endpoint
+    """
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+async def system_metrics_task():
+    """
+    Background task to collect system metrics
+    """
+    while True:
+        try:
+            # Update system metrics
+            memory_usage = psutil.virtual_memory().used
+            cpu_usage = psutil.cpu_percent(interval=1)
+
+            update_system_metrics(memory_usage, cpu_usage)
+
+            logger.debug(f"System metrics updated - Memory: {memory_usage} bytes, CPU: {cpu_usage}%")
+
+        except Exception as e:
+            logger.error(f"Error updating system metrics: {e}", exc_info=True)
+
+        # Update every 30 seconds
+        await asyncio.sleep(30)

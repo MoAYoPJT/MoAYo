@@ -1,0 +1,69 @@
+{
+  "dashboard": {
+    "title": "Container Monitoring Overview",
+    "description": "Container and system resource monitoring dashboard",
+    "tags": ["containers", "cadvisor", "monitoring"],
+    "timezone": "Asia/Seoul",
+    "refresh": "30s",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Container CPU Usage",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum(rate(container_cpu_usage_seconds_total[5m])) by (container_label_com_docker_compose_service) * 100",
+            "legendFormat": "{{container_label_com_docker_compose_service}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+      },
+      {
+        "id": 2,
+        "title": "Container Memory Usage",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum(container_memory_working_set_bytes) by (container_label_com_docker_compose_service) / 1024 / 1024",
+            "legendFormat": "{{container_label_com_docker_compose_service}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+      },
+      {
+        "id": 3,
+        "title": "Container Network I/O",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum(rate(container_network_receive_bytes_total[5m])) by (container_label_com_docker_compose_service)",
+            "legendFormat": "{{container_label_com_docker_compose_service}} - RX"
+          },
+          {
+            "expr": "sum(rate(container_network_transmit_bytes_total[5m])) by (container_label_com_docker_compose_service)",
+            "legendFormat": "{{container_label_com_docker_compose_service}} - TX"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+      },
+      {
+        "id": 4,
+        "title": "Running Containers Count",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "count(container_last_seen)",
+            "legendFormat": "Running Containers"
+          }
+        ],
+        "gridPos": {"h": 4, "w": 6, "x": 12, "y": 8}
+      }
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    }
+  },
+  "folderId": null,
+  "overwrite": true
+}
