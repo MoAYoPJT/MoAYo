@@ -1,10 +1,22 @@
 import { Flex, Text, VStack, Icon, Image } from "@chakra-ui/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FiLayout, FiSquare, FiFileText, FiLogOut } from "react-icons/fi";
+import { logout as logoutAPI } from "@/api/logout";
+import { useAuthStore } from "@/stores/authStore";
 
 const AdminSidebar = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const doLogout = useAuthStore((s) => s.logout);
+
+  const handleLogout = async () => {
+    try {
+      await logoutAPI();
+    } finally {
+      doLogout();
+      navigate("/login");
+    }
+  };
 
   const navItems = [
     { name: "대시보드", path: "/admin", icon: FiLayout },
@@ -68,10 +80,7 @@ const AdminSidebar = () => {
         borderRadius="md"
         _hover={{ bg: "brand.500" }}
         cursor="pointer"
-        onClick={() => {
-          // 로그아웃 로직 (인증 없이 간단히 처리)
-          navigate("/");
-        }}
+        onClick={handleLogout}
       >
         <Icon as={FiLogOut} mr="3" color="white" />
         <Text fontWeight="medium" color="white">

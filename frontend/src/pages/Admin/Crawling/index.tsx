@@ -367,7 +367,7 @@ const CrawlingPage = () => {
   }
 
   return (
-    <Box minH="100vh" bg="white" p="6">
+    <Box minH="100vh" bg="gray.50" p="6">
       {/* Header */}
       <Heading fontSize="xl" fontWeight="bold" mb="6">
         총 {filteredSites.length}개의 사이트를 크롤링하고 있습니다
@@ -388,11 +388,11 @@ const CrawlingPage = () => {
         <HStack gap="4">
           <BaseButton
             onClick={() => setShowAddModal(true)}
-            colorPalette="gray"
+            colorPalette="brand"
             w="auto"
             size="md"
             variant="outline"
-            _focus={{ outline: 'none', boxShadow: 'none' }}
+            _hover={{ borderColor: 'brand.500' }}
           >
             <LuPlus />
             사이트 추가
