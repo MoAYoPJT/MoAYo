@@ -95,14 +95,21 @@ const LoginPage = () => {
           bio: string | null;
           email_opt_in: boolean;
           location: string | null;
+          role: string;
         }>('/users/me');
         useAuthStore.getState().updateUser(me);
+        
+        // 관리자면 관리자 대시보드로, 일반 사용자는 메인으로 이동
+        if (me.role === 'admin') {
+          navigate('/admin');
+          return;
+        }
       } catch (e) {
         // me 동기화 실패는 치명적이지 않으므로 콘솔만 기록
         console.warn('/users/me 동기화 실패', e);
       }
 
-      // 로그인 성공 후 이동
+      // 로그인 성공 후 이동 (일반 사용자 또는 me 동기화 실패 시)
       navigate('/');
     } catch (error) {
       setEmailError('로그인 실패: 이메일 또는 비밀번호가 일치하지 않습니다');

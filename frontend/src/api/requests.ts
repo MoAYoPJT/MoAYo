@@ -57,6 +57,15 @@ export const patchRequest = async <T = unknown, D = unknown>(
   return response.data;
 };
 
+export const putRequest = async <T = unknown, D = unknown>(
+  url: string,
+  data?: D,
+  config?: AxiosRequestConfig
+): Promise<T> => {
+  const response = await api.put<T>(url, data, config);
+  return response.data;
+};
+
 export const deleteRequest = async <T = unknown>(
   url: string,
   config?: AxiosRequestConfig

@@ -21,6 +21,7 @@ import FestivalListPage from "../pages/Festival";
 import FestivalDetailPage from "../pages/Festival/Detail";
 
 // Admin Pages
+import AdminLayout from "../pages/Admin/AdminLayout";
 import AdminPage from "../pages/Admin";
 import CrawlingPage from "../pages/Admin/Crawling";
 
@@ -53,9 +54,14 @@ const AppRouter = () => {
       <Route path="/festival" element={<FestivalListPage />} />
       <Route path="/festival/:id" element={<FestivalDetailPage />} />
 
-      {/* Admin Routes */}
-      <Route path="/admin" element={<AdminPage />} />
-      <Route path="/admin/crawling" element={<CrawlingPage />} />
+      {/* Admin Routes - 중첩 라우팅 */}
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<AdminPage />} />
+        <Route path="crawling" element={<CrawlingPage />} />
+        {/* 향후 추가될 어드민 페이지들 */}
+        {/* <Route path="posts" element={<PostManagementPage />} /> */}
+        {/* <Route path="stats" element={<StatisticsPage />} /> */}
+      </Route>
 
       {/* Typography Route (임시) */}
       <Route path="/typography" element={<TypographyPage />} />

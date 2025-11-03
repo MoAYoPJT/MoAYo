@@ -64,6 +64,7 @@ def get_current_user_info(current_user: User) -> UserProfileResponse:
         - bio: 상태 메시지 (없으면 None)
         - email_opt_in: 이메일 수신 동의 여부
         - location: 지역 정보 (없으면 None)
+        - role: 사용자 역할 ('user' | 'admin')
     """
     try:
         return UserProfileResponse(
@@ -73,6 +74,7 @@ def get_current_user_info(current_user: User) -> UserProfileResponse:
             bio=current_user.bio,
             email_opt_in=current_user.email_opt_in,
             location=current_user.location,
+            role=current_user.role,
         )
     except Exception as e:
         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
@@ -194,6 +196,7 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
             bio=db_user.bio,
             email_opt_in=db_user.email_opt_in,
             location=db_user.location,
+            role=db_user.role,
         )
     except Exception:
         logger.exception("사용자 프로필 업데이트 중 오류 발생: user_id=%s", user_id)

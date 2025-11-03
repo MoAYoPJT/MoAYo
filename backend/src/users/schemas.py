@@ -32,6 +32,7 @@ class UserProfileResponse(BaseModel):
     bio: Optional[str] = None
     email_opt_in: bool
     location: Optional[str] = None
+    role: str
 
     model_config = ConfigDict(from_attributes=True)
 
