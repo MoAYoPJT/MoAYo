@@ -45,6 +45,13 @@ class Token(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
 
+
+class RefreshTokenRequest(BaseModel):
+    """
+    리프레시 토큰 요청 스키마
+    """
+    refresh_token: str
+
 class TokenData(BaseModel):
     """
     토큰 데이터 스키마

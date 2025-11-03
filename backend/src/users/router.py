@@ -9,8 +9,8 @@ from ..database import get_db
 from ..auth.schemas import User, UserLogin, Token
 from ..auth.dependencies import get_current_user, bearer_scheme
 from ..auth.service import revoke_refresh_token, add_token_to_blacklist
-from .service import authenticate_user, get_current_user_info, refresh_access_token, logout_user, update_user_profile, delete_user_account
-from .schemas import LoginResponse, RefreshTokenRequest, UserProfileResponse, UserUpdateRequest
+from .service import authenticate_user, get_current_user_info, logout_user, update_user_profile, delete_user_account
+from .schemas import LoginResponse, UserProfileResponse, UserUpdateRequest
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -28,16 +28,6 @@ async def login(user: UserLogin, db: AsyncSession = Depends(get_db)):
         logger.exception("사용자 %s 로그인 중 예상치 못한 오류 발생: %s", getattr(user, "email", "-"), str(e))
         raise
 
-@router.post("/refresh", response_model=Token)
-async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends(get_db)):
-    """
-    리프레시 토큰을 사용하여 새로운 액세스 토큰을 발급합니다.
-    """
-    try:
-        return await refresh_access_token(request.refresh_token, db)
-    except Exception as e:
-        logger.exception("토큰 리프레시 중 예상치 못한 오류 발생: %s", str(e))
-        raise
 
 
 
