@@ -80,9 +80,11 @@ const SignupPage = () => {
         email: finalData.email,
         password: finalData.password,
         confirmPassword: finalData.password,
-        emailAlarm: finalData.emailAlarm,
+        email_opt_in: finalData.emailAlarm,
         bio: finalData.bio,
-        region: `${finalData.province[0]}-${finalData.district[0]}`,
+        region: finalData.province.length > 0 && finalData.district.length > 0
+          ? `${finalData.province[0]}-${finalData.district[0]}`
+          : '',
       });
 
       console.log("회원가입 성공:", response);
