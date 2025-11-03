@@ -12,7 +12,6 @@ from ..auth.service import revoke_refresh_token, add_token_to_blacklist
 from .service import (
     authenticate_user,
     get_current_user_info,
-    refresh_access_token,
     logout_user,
     update_user_profile,
     delete_user_account,
@@ -21,7 +20,6 @@ from .service import (
 )
 from .schemas import (
     LoginResponse,
-    RefreshTokenRequest,
     UserProfileResponse,
     UserUpdateRequest,
     ProfileImageUploadResponse,
@@ -146,18 +144,18 @@ async def upload_profile_image(
 ):
     """
     프로필 사진을 업로드합니다.
-    
+
     동작 흐름:
     1. 파일을 S3에 업로드 → S3 키 받기
     2. Image 테이블에 S3 키 저장
     3. User.profile_url에 S3 키 저장
     4. Presigned URL 생성하여 반환
-    
+
     Args:
         current_user: 현재 로그인한 사용자
         file: 업로드할 이미지 파일
         db: 데이터베이스 세션
-    
+
     Returns:
         ProfileImageUploadResponse: 업로드 결과 (presigned URL 포함)
     """
@@ -168,7 +166,7 @@ async def upload_profile_image(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="이미지 파일만 업로드 가능합니다."
             )
-        
+
         # 파일 크기 제한 (선택사항, 예: 5MB)
         file_content = await file.read()
         if len(file_content) > 5 * 1024 * 1024:  # 5MB
@@ -176,11 +174,11 @@ async def upload_profile_image(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="파일 크기는 5MB를 초과할 수 없습니다."
             )
-        
+
         # 파일 객체를 BytesIO로 변환
         from io import BytesIO
         file_obj = BytesIO(file_content)
-        
+
         # 업로드 서비스 호출
         result = await upload_profile_image_service(
             db=db,
@@ -188,10 +186,10 @@ async def upload_profile_image(
             file_obj=file_obj,
             filename=file.filename,
         )
-        
+
         logger.info(f"프로필 사진 업로드 API 성공: user_id={current_user.id}")
         return result
-    
+
     except HTTPException:
         raise
     except ValueError as e:
@@ -217,23 +215,23 @@ async def delete_profile_image(
 ):
     """
     프로필 사진을 삭제합니다.
-    
+
     Args:
         current_user: 현재 로그인한 사용자
         db: 데이터베이스 세션
-    
+
     Returns:
         dict: 삭제 결과 메시지
     """
     try:
         success = await delete_profile_image_service(db=db, user_id=current_user.id)
-        
+
         if success:
             logger.info(f"프로필 사진 삭제 API 성공: user_id={current_user.id}")
             return {"message": "프로필 사진이 삭제되었습니다."}
         else:
             return {"message": "삭제할 프로필 사진이 없습니다."}
-    
+
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
