@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   VStack,
@@ -10,18 +10,20 @@ import {
   Flex,
   Container,
   Checkbox,
-} from "@chakra-ui/react";
-import { LuArrowRight } from "react-icons/lu";
-import BaseButton from "@/components/common/basebutton/BaseButton";
-import TextInput from "@/components/common/input/TextInput";
-import { login } from "@/api/login";
+} from '@chakra-ui/react';
+import { LuArrowRight } from 'react-icons/lu';
+import BaseButton from '@/components/common/basebutton/BaseButton';
+import TextInput from '@/components/common/input/TextInput';
+import { login } from '@/api/login';
+import { getRequest } from '@/api';
+import { useAuthStore } from '@/stores/authStore';
 
 const LoginPage = () => {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [rememberEmail, setRememberEmail] = useState(false);
-  const [emailError, setEmailError] = useState("");
+  const [emailError, setEmailError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const validateEmail = (email: string) => {
@@ -38,9 +40,9 @@ const LoginPage = () => {
     setEmail(value);
 
     if (value && !validateEmail(value)) {
-      setEmailError("올바른 이메일 형식을 입력해주세요");
+      setEmailError('올바른 이메일 형식을 입력해주세요');
     } else {
-      setEmailError("");
+      setEmailError('');
     }
   };
 
@@ -56,12 +58,12 @@ const LoginPage = () => {
 
   const handleLogin = async () => {
     if (!validateEmail(email)) {
-      setEmailError("올바른 이메일 형식을 입력해주세요");
+      setEmailError('올바른 이메일 형식을 입력해주세요');
       return;
     }
 
     if (!validatePassword(password)) {
-      setEmailError("비밀번호를 입력해주세요");
+      setEmailError('비밀번호를 입력해주세요');
       return;
     }
 
@@ -69,24 +71,42 @@ const LoginPage = () => {
       setIsLoading(true);
 
       // ✅ 로그인 API 호출 (이메일 기반)
-      const response = await login({
+      const r = await login({ email, password });
+
+      const accessToken = r.access_token;
+      const refreshToken = r.refresh_token ?? '';
+
+      // 1) 우선 최소 User 형태로 저장(백엔드 me로 보강)
+      useAuthStore.getState().setAuth(accessToken, refreshToken, {
         email,
-        password,
+        username: r.username,
+        profile_url: null,
+        bio: null,
+        email_opt_in: false,
+        location: r.region ?? null,
       });
 
-      console.log("로그인 성공:", response);
+      // 2) 상세 사용자 정보 동기화 (/api/users/me)
+      try {
+        const me = await getRequest<{
+          email: string;
+          username: string;
+          profile_url: string | null;
+          bio: string | null;
+          email_opt_in: boolean;
+          location: string | null;
+        }>('/users/me');
+        useAuthStore.getState().updateUser(me);
+      } catch (e) {
+        // me 동기화 실패는 치명적이지 않으므로 콘솔만 기록
+        console.warn('/users/me 동기화 실패', e);
+      }
 
-      // 토큰 저장
-      localStorage.setItem("accessToken", response.accessToken);
-      localStorage.setItem("refreshToken", response.refreshToken);
-      localStorage.setItem("username", response.username);
-      localStorage.setItem("region", response.region);
-
-      // 메인 페이지로 이동
-      navigate("/");
+      // 로그인 성공 후 이동
+      navigate('/');
     } catch (error) {
-      setEmailError("로그인 실패: 이메일 또는 비밀번호가 일치하지 않습니다");
-      console.error("로그인 에러:", error);
+      setEmailError('로그인 실패: 이메일 또는 비밀번호가 일치하지 않습니다');
+      console.error('로그인 에러:', error);
     } finally {
       setIsLoading(false);
     }
@@ -172,7 +192,7 @@ const LoginPage = () => {
                   href="#"
                   color="brand.500"
                   textStyle="body-sm"
-                  _hover={{ textDecoration: "underline" }}
+                  _hover={{ textDecoration: 'underline' }}
                 >
                   비밀번호 찾기
                 </Link>
@@ -184,16 +204,16 @@ const LoginPage = () => {
                 size="lg"
                 disabled={!isFormValid() || isLoading}
               >
-                {isLoading ? "로그인 중..." : "로그인"}
+                {isLoading ? '로그인 중...' : '로그인'}
               </BaseButton>
 
               {/* 회원가입 링크 */}
               <Text textAlign="center" textStyle="body-sm" color="gray.600">
-                계정이 없으신가요?{" "}
+                계정이 없으신가요?{' '}
                 <Link
-                  onClick={() => navigate("/register")}
+                  onClick={() => navigate('/register')}
                   color="brand.500"
-                  _hover={{ textDecoration: "underline" }}
+                  _hover={{ textDecoration: 'underline' }}
                   cursor="pointer"
                 >
                   회원가입
