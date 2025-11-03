@@ -2,15 +2,30 @@
 사용자 관련 라우터
 """
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..database import get_db
 from ..auth.schemas import User, UserLogin, Token
 from ..auth.dependencies import get_current_user, bearer_scheme
 from ..auth.service import revoke_refresh_token, add_token_to_blacklist
-from .service import authenticate_user, get_current_user_info, logout_user, update_user_profile, delete_user_account
-from .schemas import LoginResponse, UserProfileResponse, UserUpdateRequest
+from .service import (
+    authenticate_user,
+    get_current_user_info,
+    refresh_access_token,
+    logout_user,
+    update_user_profile,
+    delete_user_account,
+    upload_profile_image_service,
+    delete_profile_image_service,
+)
+from .schemas import (
+    LoginResponse,
+    RefreshTokenRequest,
+    UserProfileResponse,
+    UserUpdateRequest,
+    ProfileImageUploadResponse,
+)
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -33,20 +48,23 @@ async def login(user: UserLogin, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/me", status_code=status.HTTP_200_OK, response_model=UserProfileResponse)
-async def read_users_me(current_user: User = Depends(get_current_user)):
+async def read_users_me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """
     현재 로그인된 사용자의 정보를 반환합니다.
 
     Returns:
         - email: 이메일 주소
         - username: 사용자 이름
-        - profile_url: 프로필 이미지 URL (없으면 null)
+        - profile_url: 프로필 이미지 Presigned URL (없으면 null)
         - bio: 상태 메시지 (없으면 null)
         - email_opt_in: 이메일 수신 동의 여부
         - location: 지역 정보 (없으면 null)
     """
     try:
-        user_info = get_current_user_info(current_user)
+        user_info = await get_current_user_info(current_user, db)
         logger.info("사용자 정보 조회 성공: user_id=%d", current_user.id)
         return user_info
     except Exception as e:
@@ -114,3 +132,116 @@ async def delete_me(
     except Exception as e:
         logger.exception("계정 삭제 실패: user_id=%s, error=%s", current_user.id, str(e))
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="계정 삭제 중 오류가 발생했습니다.")
+
+
+@router.post(
+    "/me/profile-image",
+    response_model=ProfileImageUploadResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def upload_profile_image(
+    current_user: User = Depends(get_current_user),
+    file: UploadFile = File(..., description="프로필 사진 이미지 파일"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    프로필 사진을 업로드합니다.
+    
+    동작 흐름:
+    1. 파일을 S3에 업로드 → S3 키 받기
+    2. Image 테이블에 S3 키 저장
+    3. User.profile_url에 S3 키 저장
+    4. Presigned URL 생성하여 반환
+    
+    Args:
+        current_user: 현재 로그인한 사용자
+        file: 업로드할 이미지 파일
+        db: 데이터베이스 세션
+    
+    Returns:
+        ProfileImageUploadResponse: 업로드 결과 (presigned URL 포함)
+    """
+    try:
+        # 이미지 파일 검증 (선택사항)
+        if file.content_type and not file.content_type.startswith('image/'):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="이미지 파일만 업로드 가능합니다."
+            )
+        
+        # 파일 크기 제한 (선택사항, 예: 5MB)
+        file_content = await file.read()
+        if len(file_content) > 5 * 1024 * 1024:  # 5MB
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="파일 크기는 5MB를 초과할 수 없습니다."
+            )
+        
+        # 파일 객체를 BytesIO로 변환
+        from io import BytesIO
+        file_obj = BytesIO(file_content)
+        
+        # 업로드 서비스 호출
+        result = await upload_profile_image_service(
+            db=db,
+            user_id=current_user.id,
+            file_obj=file_obj,
+            filename=file.filename,
+        )
+        
+        logger.info(f"프로필 사진 업로드 API 성공: user_id={current_user.id}")
+        return result
+    
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.exception(f"프로필 사진 업로드 API 실패: user_id={current_user.id} - {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="프로필 사진 업로드 중 오류가 발생했습니다."
+        )
+
+
+@router.delete(
+    "/me/profile-image",
+    status_code=status.HTTP_200_OK,
+)
+async def delete_profile_image(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    프로필 사진을 삭제합니다.
+    
+    Args:
+        current_user: 현재 로그인한 사용자
+        db: 데이터베이스 세션
+    
+    Returns:
+        dict: 삭제 결과 메시지
+    """
+    try:
+        success = await delete_profile_image_service(db=db, user_id=current_user.id)
+        
+        if success:
+            logger.info(f"프로필 사진 삭제 API 성공: user_id={current_user.id}")
+            return {"message": "프로필 사진이 삭제되었습니다."}
+        else:
+            return {"message": "삭제할 프로필 사진이 없습니다."}
+    
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.exception(f"프로필 사진 삭제 API 실패: user_id={current_user.id} - {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="프로필 사진 삭제 중 오류가 발생했습니다."
+        )

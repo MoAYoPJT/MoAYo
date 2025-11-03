@@ -8,6 +8,7 @@ from src.db.base import Base
 
 if TYPE_CHECKING:
     from src.bookmark.models import Bookmark
+    from src.users.models import Image
 
 class User(Base):
     """
@@ -33,6 +34,9 @@ class User(Base):
 
     # Bookmark relationships
     bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="user", cascade="all, delete-orphan")
+    
+    # Image relationships
+    images: Mapped[list["Image"]] = relationship("Image", back_populates="user", cascade="all, delete-orphan")
 
 class RefreshToken(Base):
     """
