@@ -19,17 +19,30 @@ import BaseButton from '@/components/common/basebutton/BaseButton';
 import { PROVINCES, DISTRICTS } from '@/constants/regions';
 import { getUserProfile } from '@/api/users';
 
+interface ProfileData {
+  name: string;
+  email: string;
+  introduction: string;
+  province: string[];
+  district: string[];
+  emailNotification: boolean;
+  profileUrl: string | null;
+}
+
 const MyPageHome = () => {
-  const [profile, setProfile] = useState({
+  const [profile, setProfile] = useState<ProfileData>({
     name: '',
     email: '',
     introduction: '',
-    province: [] as string[],
-    district: [] as string[],
+    province: [],
+    district: [],
     emailNotification: false,
-    profileUrl: null as string | null,
+    profileUrl: null,
   });
 
+  const [originalProfile, setOriginalProfile] = useState<ProfileData | null>(
+    null
+  );
   const [availableDistricts, setAvailableDistricts] = useState<
     DropdownOption[]
   >([]);
@@ -55,7 +68,7 @@ const MyPageHome = () => {
           }
         }
 
-        setProfile({
+        const profileData: ProfileData = {
           name: userProfile.username || '',
           email: userProfile.email || '',
           introduction: userProfile.bio || '',
@@ -63,7 +76,10 @@ const MyPageHome = () => {
           district: parsedDistrict,
           emailNotification: userProfile.email_opt_in || false,
           profileUrl: userProfile.profile_url,
-        });
+        };
+
+        setProfile(profileData);
+        setOriginalProfile(profileData);
       } catch (error) {
         console.error('프로필 정보 조회 실패:', error);
       } finally {
@@ -84,6 +100,23 @@ const MyPageHome = () => {
       setAvailableDistricts([]);
     }
   }, [profile.province]);
+
+  // 원본 프로필과 현재 입력값 비교하여 수정 여부 확인
+  const hasChanges = (): boolean => {
+    if (!originalProfile) return false;
+
+    return (
+      profile.name !== originalProfile.name ||
+      profile.introduction !== originalProfile.introduction ||
+      profile.emailNotification !== originalProfile.emailNotification ||
+      profile.province.length !== originalProfile.province.length ||
+      profile.district.length !== originalProfile.district.length ||
+      (profile.province.length > 0 &&
+        profile.province[0] !== originalProfile.province[0]) ||
+      (profile.district.length > 0 &&
+        profile.district[0] !== originalProfile.district[0])
+    );
+  };
 
   return (
     <Flex minH="100vh" bg="gray.50">
@@ -250,6 +283,7 @@ const MyPageHome = () => {
             <BaseButton
               size="lg"
               w="auto"
+              disabled={!hasChanges() || isLoading}
               onClick={() => {
                 // TODO: 프로필 수정 API 호출
                 console.log('프로필 수정:', profile);
