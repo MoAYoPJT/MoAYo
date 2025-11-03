@@ -15,12 +15,6 @@ class LoginResponse(BaseModel):
     username: str
     region: str
 
-class RefreshTokenRequest(BaseModel):
-    """
-    리프레시 토큰 요청 스키마
-    """
-    refresh_token: str
-
 
 class UserProfileResponse(BaseModel):
     """

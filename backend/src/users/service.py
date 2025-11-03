@@ -9,7 +9,7 @@ from ..auth.models import User as DBUser
 from ..auth.service import create_access_token, create_refresh_token, save_refresh_token, validate_refresh_token, revoke_refresh_token, add_token_to_blacklist
 from ..auth.utils import verify_password
 from .exceptions import InvalidCredentialsException, EmailNotVerifiedException
-from .schemas import LoginResponse, RefreshTokenRequest, UserProfileResponse
+from .schemas import LoginResponse, UserProfileResponse
 from .schemas import UserUpdateRequest
 
 # 로거 설정
@@ -78,32 +78,7 @@ def get_current_user_info(current_user: User) -> UserProfileResponse:
         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
         raise
 
-async def refresh_access_token(refresh_token_str: str, db: AsyncSession) -> Token:
-    """
-    리프레시 토큰을 사용하여 새로운 액세스 토큰을 발급합니다.
-    """
-    logger.info("토큰 리프레시 요청")
-
-    try:
-        # 리프레시 토큰 유효성 검사
-        user = await validate_refresh_token(db=db, refresh_token=refresh_token_str)
-        if not user:
-            logger.warning("유효하지 않은 리프레시 토큰")
-            raise InvalidCredentialsException()
-
-        # 새로운 액세스 토큰 및 리프레시 토큰 생성 (sub에 이메일 사용)
-        new_access_token = create_access_token(data={"sub": user.email})
-        new_refresh_token = create_refresh_token()
-
-        # 새로운 리프레시 토큰을 데이터베이스에 저장
-        await save_refresh_token(db=db, user_id=user.id, refresh_token=new_refresh_token)
-
-        logger.info("토큰 리프레시 성공: %s", user.email)
-
-        return Token(access_token=new_access_token, refresh_token=new_refresh_token)
-    except Exception as e:
-        logger.exception("토큰 리프레시 중 예상치 못한 오류 발생: %s", str(e))
-        raise
+# refresh_access_token was moved to auth.service and should be called from auth.router
 
 async def logout_user(db: AsyncSession, user_id: int, token: str):
     """
