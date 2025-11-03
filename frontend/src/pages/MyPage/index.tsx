@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box,
   Flex,
@@ -11,16 +11,124 @@ import {
   HStack,
 } from '@chakra-ui/react';
 import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
+import Dropdown, {
+  type DropdownOption,
+} from '@/components/common/dropdown/Dropdown';
+
+// 시/도 목록
+const PROVINCES: DropdownOption[] = [
+  { label: '서울특별시', value: 'seoul' },
+  { label: '부산광역시', value: 'busan' },
+  { label: '대구광역시', value: 'daegu' },
+  { label: '인천광역시', value: 'incheon' },
+  { label: '광주광역시', value: 'gwangju' },
+  { label: '대전광역시', value: 'daejeon' },
+  { label: '울산광역시', value: 'ulsan' },
+  { label: '세종특별자치시', value: 'sejong' },
+  { label: '경기도', value: 'gyeonggi' },
+  { label: '강원도', value: 'gangwon' },
+  { label: '충청북도', value: 'chungbuk' },
+  { label: '충청남도', value: 'chungnam' },
+  { label: '전라북도', value: 'jeonbuk' },
+  { label: '전라남도', value: 'jeonnam' },
+  { label: '경상북도', value: 'gyeongbuk' },
+  { label: '경상남도', value: 'gyeongnam' },
+  { label: '제주특별자치도', value: 'jeju' },
+];
+
+// 구/군 목록 (시/도별)
+const DISTRICTS: Record<string, DropdownOption[]> = {
+  seoul: [
+    { label: '강남구', value: 'gangnam' },
+    { label: '강동구', value: 'gangdong' },
+    { label: '강북구', value: 'gangbuk' },
+    { label: '강서구', value: 'gangseo' },
+    { label: '관악구', value: 'gwanak' },
+    { label: '광진구', value: 'gwangjin' },
+    { label: '구로구', value: 'guro' },
+    { label: '금천구', value: 'geumcheon' },
+    { label: '노원구', value: 'nowon' },
+    { label: '도봉구', value: 'dobong' },
+    { label: '동대문구', value: 'dongdaemun' },
+    { label: '동작구', value: 'dongjak' },
+    { label: '마포구', value: 'mapo' },
+    { label: '서대문구', value: 'seodaemun' },
+    { label: '서초구', value: 'seocho' },
+    { label: '성동구', value: 'seongdong' },
+    { label: '성북구', value: 'seongbuk' },
+    { label: '송파구', value: 'songpa' },
+    { label: '양천구', value: 'yangcheon' },
+    { label: '영등포구', value: 'yeongdeungpo' },
+    { label: '용산구', value: 'yongsan' },
+    { label: '은평구', value: 'eunpyeong' },
+    { label: '종로구', value: 'jongno' },
+    { label: '중구', value: 'jung' },
+    { label: '중랑구', value: 'jungnang' },
+  ],
+  busan: [
+    { label: '강서구', value: 'gangseo' },
+    { label: '금정구', value: 'geumjeong' },
+    { label: '남구', value: 'nam' },
+    { label: '동구', value: 'dong' },
+    { label: '동래구', value: 'dongnae' },
+    { label: '부산진구', value: 'busanjin' },
+    { label: '북구', value: 'buk' },
+    { label: '사상구', value: 'sasang' },
+    { label: '사하구', value: 'saha' },
+    { label: '서구', value: 'seo' },
+    { label: '수영구', value: 'suyeong' },
+    { label: '연제구', value: 'yeonje' },
+    { label: '영도구', value: 'yeongdo' },
+    { label: '중구', value: 'jung' },
+    { label: '해운대구', value: 'haeundae' },
+    { label: '기장군', value: 'gijang' },
+  ],
+  gyeongnam: [
+    { label: '거제시', value: 'geoje' },
+    { label: '거창군', value: 'geochang' },
+    { label: '고성군', value: 'goseong' },
+    { label: '김해시', value: 'gimhae' },
+    { label: '남해군', value: 'namhae' },
+    { label: '밀양시', value: 'miryang' },
+    { label: '사천시', value: 'sacheon' },
+    { label: '산청군', value: 'sancheong' },
+    { label: '양산시', value: 'yangsan' },
+    { label: '의령군', value: 'uiryeong' },
+    { label: '진주시', value: 'jinju' },
+    { label: '창녕군', value: 'changnyeong' },
+    { label: '창원시', value: 'changwon' },
+    { label: '통영시', value: 'tongyeong' },
+    { label: '하동군', value: 'hadong' },
+    { label: '함안군', value: 'haman' },
+    { label: '함양군', value: 'hamyang' },
+    { label: '합천군', value: 'hapcheon' },
+  ],
+};
 
 const MyPageHome = () => {
   const [profile, setProfile] = useState({
     name: '김상수',
     introduction: '안녕하세요 김가빈입법담당수석 입니다~!',
-    location: '',
-    city: '',
-    district: '',
+    province: [] as string[],
+    district: [] as string[],
     emailNotification: false,
   });
+
+  const [availableDistricts, setAvailableDistricts] = useState<
+    DropdownOption[]
+  >([]);
+
+  // 시/도 변경 시 구/군 목록 업데이트
+  useEffect(() => {
+    if (profile.province.length > 0) {
+      const provinceValue = profile.province[0];
+      setAvailableDistricts(DISTRICTS[provinceValue] || []);
+      setProfile((prev) => ({ ...prev, district: [] })); // 구/군 선택 초기화
+    } else {
+      setAvailableDistricts([]);
+      setProfile((prev) => ({ ...prev, district: [] }));
+    }
+  }, [profile.province]);
 
   return (
     <Flex minH="100vh" bg="gray.50">
@@ -46,13 +154,26 @@ const MyPageHome = () => {
               <Text fontSize="sm" color="gray.600" fontWeight="medium">
                 닉네임
               </Text>
-              <Text fontSize="md" fontWeight="medium">
-                {profile.name}
-              </Text>
+              <Input
+                value={profile.name}
+                onChange={(e) =>
+                  setProfile({ ...profile, name: e.target.value })
+                }
+                fontSize="md"
+                bg="white"
+                borderColor="gray.300"
+                _hover={{ borderColor: 'gray.400' }}
+                _focus={{
+                  borderColor: 'blue.500',
+                  boxShadow: '0 0 0 1px #3182ce',
+                }}
+              />
               <Text fontSize="sm" color="gray.600" fontWeight="medium" mt={4}>
                 이메일
               </Text>
-              <Text fontSize="md">pizzayum@naver.com</Text>
+              <Text fontSize="md" color="gray.400">
+                pizzayum@naver.com
+              </Text>
             </VStack>
           </Flex>
 
@@ -67,13 +188,17 @@ const MyPageHome = () => {
             </Text>
             <Textarea
               value={profile.introduction}
-              onChange={(e) =>
-                setProfile({ ...profile, introduction: e.target.value })
-              }
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value.length <= 200) {
+                  setProfile({ ...profile, introduction: value });
+                }
+              }}
               placeholder="안녕하세요 김가빈입법담당수석 입니다~!"
               rows={4}
               bg="white"
               borderColor="gray.300"
+              maxLength={200}
               _hover={{ borderColor: 'gray.400' }}
               _focus={{
                 borderColor: 'blue.500',
@@ -81,7 +206,7 @@ const MyPageHome = () => {
               }}
             />
             <Text fontSize="xs" color="gray.500" mt={2} textAlign="right">
-              {profile.introduction.length}/0
+              {profile.introduction.length}/200
             </Text>
           </Box>
 
@@ -95,47 +220,26 @@ const MyPageHome = () => {
               확인할 수 있습니다.
             </Text>
             <VStack align="stretch" gap={3}>
-              <Input
-                placeholder="경상남도"
-                value={profile.location}
-                onChange={(e) =>
-                  setProfile({ ...profile, location: e.target.value })
+              <Dropdown
+                options={PROVINCES}
+                placeholder="시/도 선택"
+                value={profile.province}
+                onValueChange={(details) =>
+                  setProfile({ ...profile, province: details.value })
                 }
-                bg="white"
-                borderColor="gray.300"
-                _hover={{ borderColor: 'gray.400' }}
-                _focus={{
-                  borderColor: 'blue.500',
-                  boxShadow: '0 0 0 1px #3182ce',
-                }}
+                fullWidth
+                size="md"
               />
-              <Input
-                placeholder="진주시"
-                value={profile.city}
-                onChange={(e) =>
-                  setProfile({ ...profile, city: e.target.value })
-                }
-                bg="white"
-                borderColor="gray.300"
-                _hover={{ borderColor: 'gray.400' }}
-                _focus={{
-                  borderColor: 'blue.500',
-                  boxShadow: '0 0 0 1px #3182ce',
-                }}
-              />
-              <Input
-                placeholder="반곡"
+              <Dropdown
+                options={availableDistricts}
+                placeholder="시/군/구 선택"
                 value={profile.district}
-                onChange={(e) =>
-                  setProfile({ ...profile, district: e.target.value })
+                onValueChange={(details) =>
+                  setProfile({ ...profile, district: details.value })
                 }
-                bg="white"
-                borderColor="gray.300"
-                _hover={{ borderColor: 'gray.400' }}
-                _focus={{
-                  borderColor: 'blue.500',
-                  boxShadow: '0 0 0 1px #3182ce',
-                }}
+                fullWidth
+                size="md"
+                disabled={availableDistricts.length === 0}
               />
             </VStack>
           </Box>
