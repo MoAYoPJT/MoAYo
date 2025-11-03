@@ -9,6 +9,7 @@ import {
   Checkbox,
   VStack,
   HStack,
+  Separator,
 } from '@chakra-ui/react';
 import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
 import Dropdown, {
@@ -138,14 +139,17 @@ const MyPageHome = () => {
       {/* Main Content */}
       <Box flex={1} p={8}>
         <Box maxW="800px" mx="auto">
-          <Text fontSize="2xl" fontWeight="bold" mb={8}>
-            김수진님, 반갑습니다
+          <Text fontSize="2xl" fontWeight="bold" mb={0} whiteSpace="nowrap">
+            김수진
+            <Text fontSize="2xl" fontWeight="medium" mb={0} as="span">
+              님, 반갑습니다
+            </Text>
           </Text>
-
+          <Separator mt={2} mb={8} borderColor="gray.400" borderWidth="1px" />
           {/* Profile Section */}
-          <Flex gap={8} mb={8}>
-            <Box>
-              <Avatar.Root size="xl">
+          <Flex gap={4} mb={8} align="start">
+            <Box flexShrink={0} minW="120px" w="10%">
+              <Avatar.Root width="120px" height="120px">
                 <Avatar.Image src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400" />
                 <Avatar.Fallback name={profile.name} />
               </Avatar.Root>
@@ -168,7 +172,9 @@ const MyPageHome = () => {
                   boxShadow: '0 0 0 1px #3182ce',
                 }}
               />
-              <Text fontSize="sm" color="gray.600" fontWeight="medium" mt={4}>
+            </VStack>
+            <VStack align="stretch" gap={1} flex={1}>
+              <Text fontSize="sm" color="gray.600" fontWeight="medium">
                 이메일
               </Text>
               <Text fontSize="md" color="gray.400">
@@ -176,6 +182,8 @@ const MyPageHome = () => {
               </Text>
             </VStack>
           </Flex>
+
+          <Separator my={8} borderColor="gray.200" />
 
           {/* Profile Introduction */}
           <Box mb={8}>
