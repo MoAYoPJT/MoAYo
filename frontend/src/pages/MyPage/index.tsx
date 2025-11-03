@@ -10,12 +10,12 @@ import {
   VStack,
   HStack,
   Separator,
-  Button,
 } from '@chakra-ui/react';
 import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
 import Dropdown, {
   type DropdownOption,
 } from '@/components/common/dropdown/Dropdown';
+import BaseButton from '@/components/common/basebutton/BaseButton';
 
 // 시/도 목록
 const PROVINCES: DropdownOption[] = [
@@ -159,41 +159,20 @@ const MyPageHome = () => {
               <Text fontSize="sm" color="gray.600" fontWeight="medium">
                 닉네임
               </Text>
-              <HStack gap={2} align="center">
-                <Input
-                  value={profile.name}
-                  onChange={(e) =>
-                    setProfile({ ...profile, name: e.target.value })
-                  }
-                  fontSize="md"
-                  bg="white"
-                  borderColor="gray.300"
-                  flex={1}
-                  _hover={{ borderColor: 'gray.400' }}
-                  _focus={{
-                    borderColor: 'blue.500',
-                    boxShadow: '0 0 0 1px #3182ce',
-                  }}
-                />
-                <Button
-                  variant="ghost"
-                  size="md"
-                  px={3}
-                  border="none"
-                  bg="transparent"
-                  color="gray.700"
-                  fontWeight="medium"
-                  _hover={{ bg: 'transparent', color: 'gray.900' }}
-                  _active={{ bg: 'transparent' }}
-                  boxShadow="none"
-                  onClick={() => {
-                    // TODO: 닉네임 변경 API 호출
-                    console.log('닉네임 변경:', profile.name);
-                  }}
-                >
-                  확인
-                </Button>
-              </HStack>
+              <Input
+                value={profile.name}
+                onChange={(e) =>
+                  setProfile({ ...profile, name: e.target.value })
+                }
+                fontSize="md"
+                bg="white"
+                borderColor="gray.300"
+                _hover={{ borderColor: 'gray.400' }}
+                _focus={{
+                  borderColor: 'blue.500',
+                  boxShadow: '0 0 0 1px #3182ce',
+                }}
+              />
             </VStack>
             <VStack align="stretch" gap={1} flex={1}>
               <Text fontSize="sm" color="gray.600" fontWeight="medium">
@@ -311,6 +290,20 @@ const MyPageHome = () => {
                 <Checkbox.Control />
               </Checkbox.Root>
             </HStack>
+          </Box>
+
+          {/* 확인 버튼 */}
+          <Box mt={8} display="flex" justifyContent="flex-end">
+            <BaseButton
+              size="lg"
+              w="auto"
+              onClick={() => {
+                // TODO: 프로필 수정 API 호출
+                console.log('프로필 수정:', profile);
+              }}
+            >
+              확인
+            </BaseButton>
           </Box>
         </Box>
       </Box>
