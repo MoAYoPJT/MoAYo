@@ -531,7 +531,7 @@ const CrawlingPage = () => {
                     handleRowClick(site);
                   }}
                 >
-                  <Table.Cell>
+                  <Table.Cell onClick={(e) => e.stopPropagation()}>
                     <Checkbox.Root
                       checked={selectedSiteIds.includes(site.id)}
                       onCheckedChange={(details) => {
@@ -546,6 +546,7 @@ const CrawlingPage = () => {
                       }}
                       variant="outline"
                       size="md"
+                      onClick={(e) => e.stopPropagation()}
                     >
                       <Checkbox.HiddenInput />
                       <Checkbox.Control />
@@ -746,6 +747,12 @@ const CrawlingPage = () => {
                   <Table.Root variant="outline" size="sm">
                     <Table.Header bg="gray.50">
                       <Table.Row>
+                        <Table.ColumnHeader
+                          w="50px"
+                          textAlign="center"
+                          px="3"
+                          py="2"
+                        ></Table.ColumnHeader>
                         <Table.ColumnHeader px="3" py="2">
                           이름
                         </Table.ColumnHeader>
@@ -765,7 +772,12 @@ const CrawlingPage = () => {
                     <Table.Body>
                       {detailSubUrls.map((subUrl, index) => (
                         <Table.Row key={index}>
-                          <Table.Cell>
+                          <Table.Cell
+                            textAlign="center"
+                            py="2"
+                            px="3"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <Checkbox.Root
                               checked={selectedSubUrlIndices.includes(index)}
                               onCheckedChange={(details) => {
@@ -785,6 +797,7 @@ const CrawlingPage = () => {
                               }}
                               variant="outline"
                               size="sm"
+                              onClick={(e) => e.stopPropagation()}
                             >
                               <Checkbox.HiddenInput />
                               <Checkbox.Control />
@@ -836,12 +849,20 @@ const CrawlingPage = () => {
                               }}
                             />
                           </Table.Cell>
-                          <Table.Cell textAlign="center">
+                          <Table.Cell
+                            textAlign="center"
+                            py="2"
+                            px="3"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <IconButton
                               type="button"
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleToggleSubUrlActive(index)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleSubUrlActive(index);
+                              }}
                               aria-label={
                                 subUrl.isActive ? '비활성화' : '활성화'
                               }
