@@ -1,9 +1,12 @@
 import { useEffect } from "react";
-import { Box } from "@chakra-ui/react";
+import { Box, Flex } from "@chakra-ui/react";
 import { BrowserRouter } from "react-router-dom";
 import NavBar from "./components/NavBar";
 import AppRouter from "./routes/AppRouter";
 import { useAuthStore } from "./stores/authStore";
+import { Toaster } from "./components/ui/toaster";
+import Footer from "./components/common/footer/Footer";
+
 
 function App() {
   // 앱 시작 시 localStorage에서 토큰 복원
@@ -13,10 +16,14 @@ function App() {
 
   return (
     <BrowserRouter>
-      <Box w="100%" minH="100vh">
+      <Flex direction="column" w="100%" minH="100vh" overflowX="hidden">
         <NavBar />
-        <AppRouter />
-      </Box>
+        <Box flex="1">
+          <AppRouter />
+        </Box>
+        <Footer />
+        <Toaster />
+      </Flex>
     </BrowserRouter>
   );
 }

@@ -9,8 +9,9 @@ import { create } from 'zustand';
  * - bio: 상태 메시지 (없으면 null)
  * - email_opt_in: 이메일 수신 동의 여부
  * - location: 지역 정보 (없으면 null)
+ * - role: 사용자 역할 ('user' | 'admin')
  *
- * 하위 호환을 위해 기존 선택 필드(id, role 등)는 optional로 유지합니다.
+ * 하위 호환을 위해 기존 선택 필드(id 등)는 optional로 유지합니다.
  */
 export interface User {
   email: string;
@@ -19,6 +20,7 @@ export interface User {
   bio: string | null;
   email_opt_in: boolean;
   location: string | null;
+  role?: string; // 'user' | 'admin'
 }
 
 /**
@@ -39,6 +41,7 @@ export interface AuthState {
   initAuth: () => void;
   isLoggedIn: () => boolean;
   getUser: () => User | null;
+  isAdmin: () => boolean;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -130,5 +133,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
    */
   getUser: () => {
     return get().user;
+  },
+
+  /**
+   * 관리자 여부 확인
+   */
+  isAdmin: () => {
+    const user = get().user;
+    return user?.role === 'admin';
   },
 }));

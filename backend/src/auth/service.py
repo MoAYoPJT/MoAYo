@@ -4,18 +4,18 @@
 import logging
 from datetime import datetime, timedelta, timezone
 import jwt
-import secrets
 from sqlalchemy import select
 from .models import TokenBlacklist, RefreshToken
 from uuid import uuid4
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 from typing import Optional
 
 from .config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
 from .models import User as DBUser, RefreshToken
 from .schemas import UserCreate
-from .utils import get_password_hash
+from .utils import get_password_hash, verify_password, now_utc, token_fingerprint
 from .exceptions import DuplicateUsernameException, DuplicateEmailException, PasswordNotMatchException
 
 # 로거 설정
@@ -30,10 +30,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     :return: 생성된 액세스 토큰
     """
     to_encode = data.copy()
-    if expires_delta:
-        expire = datetime.now(timezone.utc) + expires_delta
-    else:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    expire = now_utc() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire, "jti": str(uuid4())})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
@@ -48,25 +45,28 @@ def create_refresh_token():
 
 async def save_refresh_token(db: AsyncSession, user_id: int, refresh_token: str) -> None:
     """
-    리프레시 토큰을 데이터베이스에 저장합니다.
-
-    :param db: 데이터베이스 세션
-    :param user_id: 사용자 ID
-    :param refresh_token: 리프레시 토큰
+    리프레시 토큰 저장 (전체 무효화 후 회전 발급).
+    - token_hash: Argon2/bcrypt 해시 (원문 저장 X)
+    - fingerprint: 조회용 결정적 식별자(HMAC-SHA256)
     """
-    token_hash = get_password_hash(refresh_token)  # 해싱하여 저장
-    expires_at = datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    expires_at = now_utc() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    token_hash = get_password_hash(refresh_token)
+    fingerprint = token_fingerprint(refresh_token)
 
     # 동일 사용자의 기존 토큰들을 무효화
     await db.execute(
-        RefreshToken.__table__.update().where(RefreshToken.user_id == user_id).values(is_revoked=True)
+        RefreshToken.__table__.update()
+        .where(RefreshToken.user_id == user_id)
+        .values(is_revoked=True)
     )
 
-    # 새로운 토큰 저장
+    # 새 토큰 저장
     db_token = RefreshToken(
-        token_hash=token_hash,
         user_id=user_id,
-        expires_at=expires_at
+        token_hash=token_hash,
+        fingerprint=fingerprint,
+        is_revoked=False,
+        expires_at=expires_at,
     )
     db.add(db_token)
     await db.commit()
@@ -80,20 +80,56 @@ async def validate_refresh_token(db: AsyncSession, refresh_token: str) -> Option
     :param refresh_token: 리프레시 토큰
     :return: 유효하면 사용자 객체, 그렇지 않으면 None
     """
-    token_hash = get_password_hash(refresh_token)
+    # 1) fingerprint로 후보 1건 조회
+    # 2) 만료/폐기 확인
+    # 3) verify_password로 최종 일치 확인
+    now = now_utc()
+    fingerprint = token_fingerprint(refresh_token)
 
     result = await db.execute(
         select(RefreshToken).where(
-            RefreshToken.token_hash == token_hash,
+            RefreshToken.fingerprint == fingerprint,
             RefreshToken.is_revoked == False,
-            RefreshToken.expires_at > datetime.now(timezone.utc)
+            RefreshToken.expires_at > now
         )
+        .options(selectinload(RefreshToken.user))  # MissingGreenlet 오류 해결용
     )
     db_token = result.scalars().first()
+    if not db_token:
+        return None
 
-    if db_token:
-        return db_token.user
-    return None
+    # 다시 해시하지 말고 반드시 verify 사용
+    if not verify_password(refresh_token, db_token.token_hash):
+        return None
+
+    return db_token.user
+
+
+async def refresh_access_token(db: AsyncSession, refresh_token_str: str) -> Optional[dict]:
+    """
+    리프레시 토큰을 사용하여 새로운 액세스 토큰을 발급합니다.
+
+    반환: dict with access_token and refresh_token
+    """
+    from ..users.exceptions import InvalidCredentialsException
+    logger.info("토큰 리프레시 요청")
+    try:
+        user = await validate_refresh_token(db=db, refresh_token=refresh_token_str)
+        if not user:
+            logger.warning("유효하지 않은 리프레시 토큰")
+            raise InvalidCredentialsException()
+
+        new_access_token = create_access_token(data={"sub": user.email})
+        new_refresh_token = create_refresh_token()
+
+        # DB에 새 리프레시 토큰 저장(이전 토큰은 invalidate 됨 inside save_refresh_token)
+        await save_refresh_token(db=db, user_id=user.id, refresh_token=new_refresh_token)
+
+        logger.info("토큰 리프레시 성공: %s", user.email)
+        return {"access_token": new_access_token, "refresh_token": new_refresh_token}
+    except Exception as e:
+        logger.exception("토큰 리프레시 중 예상치 못한 오류 발생: %s", str(e))
+        raise
 
 async def revoke_refresh_token(db: AsyncSession, user_id: int) -> None:
     """
@@ -229,12 +265,12 @@ async def change_user_password(db: AsyncSession, user_id: int, old_password: str
     - 새 비밀번호와 확인 비밀번호 일치 여부 확인
     - 새 비밀번호로 해시 후 저장
     - 모든 리프레시 토큰 무효화(보안상 권장)
-    
+
     :raises PasswordNotMatchException: 기존 비밀번호가 틀렸거나, 새 비밀번호와 확인 비밀번호가 불일치할 때
     :raises ValueError: 해당 사용자를 찾을 수 없을 때
     """
     from .utils import verify_password, get_password_hash
-    
+
     # 새 비밀번호와 확인 비밀번호가 일치하는지 확인
     if new_password != confirm_password:
         logger.warning("새 비밀번호 불일치: user_id=%d", user_id)

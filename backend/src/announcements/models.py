@@ -2,9 +2,14 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer, ForeignKey
+from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer, ForeignKey, CHAR
 
 from src.db.base import Base
+
+class RegionCode(Base):
+    __tablename__ = "region_codes"
+    region_code: Mapped[str] = mapped_column(CHAR(10), primary_key=True)
+    region_name: Mapped[str] = mapped_column(String(100), nullable=False)
 
 class Announcement(Base):
     __tablename__ = "announcements"
@@ -24,7 +29,12 @@ class Announcement(Base):
     content_hash: Mapped[str | None] = mapped_column(Text)
     content_text: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
-    location: Mapped[str | None] = mapped_column(String(50))
+    location: Mapped[str] = mapped_column(
+        CHAR(10),
+        ForeignKey("region_codes.region_code", onupdate="CASCADE", ondelete="RESTRICT"),
+        index=True,
+        nullable=False,
+    )
     thumbnail_url: Mapped[str | None] = mapped_column(Text)
     posted_at: Mapped["datetime | None"] = mapped_column(DateTime(timezone=True))
     start_at: Mapped["datetime | None"] = mapped_column(DateTime(timezone=True))
@@ -50,6 +60,8 @@ class Announcement(Base):
 
     # Bookmark relationships
     bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="announcement", cascade="all, delete-orphan")
+
+    region = relationship("RegionCode", lazy="joined", viewonly=True)
 
 # 조회 최적화 인덱스
 Index("ix_announcements_type_posted", Announcement.announcement_type, Announcement.posted_at.desc())

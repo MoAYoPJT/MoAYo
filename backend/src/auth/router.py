@@ -13,8 +13,8 @@ from fastapi import status, Depends
 from ..auth.dependencies import get_current_user
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..database import get_db
-from .schemas import PasswordChangeRequest, SimpleMessage
-from .service import change_user_password
+from .schemas import PasswordChangeRequest, SimpleMessage, RefreshTokenRequest
+from .service import change_user_password, refresh_access_token
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -83,4 +83,17 @@ async def change_password(
         logger.exception("비밀번호 변경 실패: user_id=%s, error=%s", getattr(current_user, "id", "-"), str(e))
         if isinstance(e, ValueError):
             raise HTTPException(status_code=404, detail="User not found")
+        raise
+
+
+@router.post("/refresh", response_model=Token)
+async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends(get_db)):
+    """
+    리프레시 토큰을 사용하여 새로운 액세스 토큰을 발급합니다.
+    """
+    try:
+        result = await refresh_access_token(db=db, refresh_token_str=request.refresh_token)
+        return Token(access_token=result["access_token"], refresh_token=result["refresh_token"])
+    except Exception as e:
+        logger.exception("토큰 리프레시 중 오류 발생: %s", str(e))
         raise

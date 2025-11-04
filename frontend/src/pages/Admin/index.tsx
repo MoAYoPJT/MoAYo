@@ -1,70 +1,81 @@
-import { Link } from "react-router-dom";
 import { Box, Container, VStack, Text, Card, Grid } from "@chakra-ui/react";
 import { LuFileText, LuGlobe, LuTrendingUp } from "react-icons/lu";
 
 const AdminPage = () => {
-  const adminActions = [
+  const adminStats = [
     {
-      title: "게시글 관리",
-      description: "게시글을 추가, 수정, 삭제할 수 있습니다",
-      href: "/admin/posts",
-      icon: LuFileText,
+      title: "총 사이트 수",
+      value: "189",
+      description: "크롤링 중인 사이트",
+      icon: LuGlobe,
       color: "blue",
     },
     {
-      title: "크롤링 관리",
-      description: "크롤링 대상 사이트를 관리합니다",
-      href: "/admin/crawling",
-      icon: LuGlobe,
+      title: "게시글 수",
+      value: "1,234",
+      description: "등록된 게시글",
+      icon: LuFileText,
       color: "green",
     },
     {
-      title: "통계",
-      description: "서비스 이용 통계를 확인합니다",
-      href: "/admin/stats",
+      title: "이번 달 조회수",
+      value: "45,678",
+      description: "사용자 조회 통계",
       icon: LuTrendingUp,
       color: "purple",
     },
   ];
 
   return (
-    <Box minH="100vh" bg="gray.50">
-      {/* Main Content */}
-      <Container maxW="7xl" px="4" py="8">
-        <Grid
-          templateColumns={{
-            base: "1fr",
-            md: "repeat(2, 1fr)",
-            lg: "repeat(3, 1fr)",
-          }}
-          gap="6"
-        >
-          {adminActions.map((action, index) => (
-            <Card.Root
-              key={index}
-              variant="elevated"
-              p="6"
-              cursor="pointer"
-              _hover={{ shadow: "lg" }}
-              transition="all 0.2s"
-            >
-              <Link to={action.href}>
+    <Box minH="100vh" bg="gray.50" p="6">
+      <Container maxW="7xl">
+        <VStack gap="8" align="stretch">
+          {/* 페이지 헤더 */}
+          <Box>
+            <Text fontSize="3xl" fontWeight="bold" color="gray.900" mb="2">
+              관리자 대시보드
+            </Text>
+            <Text color="gray.600">서비스 현황을 한눈에 확인하세요</Text>
+          </Box>
+
+          {/* 통계 카드 */}
+          <Grid
+            templateColumns={{
+              base: "1fr",
+              md: "repeat(2, 1fr)",
+              lg: "repeat(3, 1fr)",
+            }}
+            gap="6"
+          >
+            {adminStats.map((stat, index) => (
+              <Card.Root
+                key={index}
+                variant="elevated"
+                p="6"
+                _hover={{ shadow: "lg" }}
+                transition="all 0.2s"
+              >
                 <VStack gap="4" align="start">
-                  <action.icon
+                  <stat.icon
                     size="48px"
-                    color={`var(--chakra-colors-${action.color}-600)`}
+                    color={`var(--chakra-colors-${stat.color}-600)`}
                   />
                   <VStack gap="2" align="start">
-                    <Text fontSize="xl" fontWeight="bold" color="gray.900">
-                      {action.title}
+                    <Text fontSize="sm" color="gray.600">
+                      {stat.title}
                     </Text>
-                    <Text color="gray.600">{action.description}</Text>
+                    <Text fontSize="3xl" fontWeight="bold" color="gray.900">
+                      {stat.value}
+                    </Text>
+                    <Text fontSize="sm" color="gray.500">
+                      {stat.description}
+                    </Text>
                   </VStack>
                 </VStack>
-              </Link>
-            </Card.Root>
-          ))}
-        </Grid>
+              </Card.Root>
+            ))}
+          </Grid>
+        </VStack>
       </Container>
     </Box>
   );

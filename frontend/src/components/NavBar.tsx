@@ -3,18 +3,18 @@ import {
   Flex,
   Text,
   HStack,
+  Image,
   useBreakpointValue,
   Drawer,
   IconButton,
-} from "@chakra-ui/react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
-import BaseButton from "./common/basebutton/BaseButton";
-import { FiMapPin, FiMenu } from "react-icons/fi";
-import { LuArrowLeft, LuLogOut } from "react-icons/lu";
-import { useState } from "react";
-import { useAuthStore } from "@/stores/authStore";
-import ProfileMenu from "@/components/features/profile/ProfileMenu";
-import { logout as logoutAPI } from "@/api/logout";
+} from '@chakra-ui/react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import BaseButton from './common/basebutton/BaseButton';
+import { FiMapPin, FiMenu } from 'react-icons/fi';
+import { useState } from 'react';
+import { useAuthStore } from '@/stores/authStore';
+import ProfileMenu from '@/components/features/profile/ProfileMenu';
+import { logout as logoutAPI } from '@/api/logout';
 
 const NavBar = () => {
   const isMobile = useBreakpointValue({ base: true, md: false });
@@ -27,98 +27,20 @@ const NavBar = () => {
   const username = user?.username || null;
 
   // 관리자 페이지에서는 NavBar를 숨김
-  const isAdminPage = location.pathname.startsWith("/admin");
+  const isAdminPage = location.pathname.startsWith('/admin');
 
   const handleLogout = async () => {
     try {
       await logoutAPI();
     } finally {
       doLogout();
-      navigate("/login");
+      navigate('/login');
     }
   };
 
   // 관리자 네비게이션
   if (isAdminPage) {
-    return (
-      <Box
-        position="sticky"
-        top="0"
-        zIndex="1000"
-        bg="gray.900"
-        color="white"
-        borderBottom="1px solid"
-        borderColor="gray.700"
-        px={{ base: "4", md: "6" }}
-        py="4"
-      >
-        <Flex justify="space-between" align="center" maxW="1200px" mx="auto">
-          {location.pathname === "/admin" ? (
-            // 관리자 메인 페이지
-            <>
-              <Text
-                fontSize={{ base: "lg", md: "xl" }}
-                fontWeight="bold"
-                color="white"
-                cursor="pointer"
-                _hover={{ color: "gray.300" }}
-                transition="color 0.2s"
-              >
-                관리자 대시보드
-              </Text>
-              <BaseButton
-                onClick={handleLogout}
-                color="gray.300"
-                fontWeight="medium"
-                _hover={{ bg: "gray.800", color: "white" }}
-                w="auto"
-                bg="transparent"
-                border="none"
-                boxShadow="none"
-                _active={{ bg: "gray.700" }}
-                _disabled={{ opacity: 1 }}
-              >
-                <LuLogOut style={{ marginRight: "8px" }} />
-                로그아웃
-              </BaseButton>
-            </>
-          ) : (
-            // 관리자 하위 페이지 (크롤링 등)
-            <>
-              <HStack gap="4">
-                <Link to="/admin" style={{ textDecoration: "none" }}>
-                  <LuArrowLeft size="20px" color="white" />
-                </Link>
-                <Text
-                  fontSize={{ base: "lg", md: "xl" }}
-                  fontWeight="bold"
-                  color="white"
-                >
-                  {location.pathname === "/admin/crawling"
-                    ? "크롤링 사이트 관리"
-                    : "관리자 페이지"}
-                </Text>
-              </HStack>
-              <BaseButton
-                onClick={handleLogout}
-                color="gray.300"
-                fontWeight="medium"
-                _hover={{ bg: "gray.800", color: "white" }}
-                w="auto"
-                bg="transparent"
-                border="none"
-                boxShadow="none"
-                _active={{ bg: "gray.700" }}
-                _disabled={{ opacity: 1 }}
-              >
-                <LuLogOut style={{ marginRight: "8px" }} />
-                로그아웃
-              </BaseButton>
-            </>
-          )}
-        </Flex>
-      </Box>
-    );
+    return null; // 어드민 페이지에서는 NavBar를 렌더링하지 않음
   }
 
   return (
@@ -133,73 +55,75 @@ const NavBar = () => {
       py="4"
     >
       <Flex justify="space-between" align="center">
-        {/* 왼쪽 섹션 - 제목 */}
-        <Link to="/" style={{ textDecoration: "none" }}>
-          <Text
-            fontSize={{ base: "lg", md: "xl" }}
-            fontWeight="bold"
-            color="gray.800"
-            cursor="pointer"
-            _hover={{ color: "brand.500" }}
-            transition="color 0.2s"
-          >
-            모아요
-          </Text>
-        </Link>
-
-        {/* 중앙 섹션 - 메뉴 + 검색창 */}
-        {/* {!isMobile && (
-          <HStack gap="8">
-            <HStack gap="6">
-              <BaseButton
-                color="gray.700"
-                fontWeight="medium"
-                _hover={{ bg: "gray.50" }}
-                size="sm"
-                w="auto"
-                bg="transparent"
-                border="none"
-                boxShadow="none"
-                _active={{ bg: "gray.100" }}
-                _disabled={{ opacity: 1 }}
+        {/* 왼쪽 섹션 - 로고 + 메뉴 */}
+        <HStack gap={{ base: '4', md: '8' }} align="center">
+          <Link to="/" style={{ textDecoration: 'none' }}>
+            <HStack
+              gap="2"
+              cursor="pointer"
+              _hover={{ opacity: 0.8 }}
+              transition="opacity 0.2s"
+            >
+              <Image
+                src="/logo.svg"
+                alt="모아요 로고"
+                h={{ base: '32px', md: '40px' }}
+                objectFit="contain"
+              />
+              <Text
+                fontSize={{ base: 'lg', md: 'xl' }}
+                fontWeight="bold"
+                color="gray.800"
               >
-                <FiVolume2 style={{ marginRight: "8px" }} />
-                공지사항
-              </BaseButton>
-              <BaseButton
-                color="gray.700"
-                fontWeight="medium"
-                _hover={{ bg: "gray.50" }}
-                size="sm"
-                w="auto"
-                bg="transparent"
-                border="none"
-                boxShadow="none"
-                _active={{ bg: "gray.100" }}
-                _disabled={{ opacity: 1 }}
-              >
-                <FiCalendar style={{ marginRight: "8px" }} />
-                축제
-              </BaseButton>
+                모아요
+              </Text>
             </HStack>
-            {showSearch && (
-              <InputGroup
-                maxW="300px"
-                startElement={<FiSearch color="gray.400" />}
-              >
-                <Input
-                  placeholder="검색"
-                  borderRadius="full"
-                  borderColor="gray.300"
-                  _focus={{
-                    borderColor: "brand.500",
-                    boxShadow: "0 0 0 1px var(--chakra-colors-brand-500)",
-                  }}
-                />
-              </InputGroup>
-            )}
-          </HStack>
-        )} */}
+          </Link>
+
+          {/* 메뉴 */}
+          {!isMobile && (
+            <HStack gap="6">
+              <Link to="/notice" style={{ textDecoration: 'none' }}>
+                <Text
+                  fontSize="md"
+                  fontWeight={
+                    location.pathname.startsWith('/notice') ? 'bold' : 'medium'
+                  }
+                  color={
+                    location.pathname.startsWith('/notice')
+                      ? 'gray.800'
+                      : 'gray.500'
+                  }
+                  cursor="pointer"
+                  _hover={{ color: 'gray.700' }}
+                  transition="color 0.2s"
+                >
+                  공지사항
+                </Text>
+              </Link>
+              <Link to="/festival" style={{ textDecoration: 'none' }}>
+                <Text
+                  fontSize="md"
+                  fontWeight={
+                    location.pathname.startsWith('/festival')
+                      ? 'bold'
+                      : 'medium'
+                  }
+                  color={
+                    location.pathname.startsWith('/festival')
+                      ? 'gray.800'
+                      : 'gray.500'
+                  }
+                  cursor="pointer"
+                  _hover={{ color: 'gray.700' }}
+                  transition="color 0.2s"
+                >
+                  축제
+                </Text>
+              </Link>
+            </HStack>
+          )}
+        </HStack>
 
         {/* 오른쪽 섹션 - 위치 + 로그인 */}
         <HStack gap="4">
@@ -209,15 +133,15 @@ const NavBar = () => {
             color="gray.700"
             borderRadius="full"
             fontWeight="medium"
-            _hover={{ bg: "gray.200" }}
-            size={{ base: "sm", md: "md" }}
+            _hover={{ bg: 'gray.200' }}
+            size={{ base: 'sm', md: 'md' }}
             w="auto"
             border="none"
             boxShadow="none"
-            _active={{ bg: "gray.300" }}
+            _active={{ bg: 'gray.300' }}
             _disabled={{ opacity: 1 }}
           >
-            <FiMapPin style={{ marginRight: "8px" }} />
+            <FiMapPin style={{ marginRight: '8px' }} />
             봉명동
           </BaseButton>
 
@@ -246,18 +170,75 @@ const NavBar = () => {
                     </Drawer.Header>
                     <Drawer.Body>
                       <Flex direction="column" gap="4">
+                        {/* 공지사항 및 축제 메뉴 */}
+                        <BaseButton
+                          onClick={() => {
+                            navigate('/notice');
+                            setIsDrawerOpen(false);
+                          }}
+                          w="full"
+                          bg="transparent"
+                          border="none"
+                          boxShadow="none"
+                          _hover={{ bg: 'gray.50' }}
+                          justifyContent="flex-start"
+                          color={
+                            location.pathname.startsWith('/notice')
+                              ? 'gray.800'
+                              : 'gray.700'
+                          }
+                          fontWeight={
+                            location.pathname.startsWith('/notice')
+                              ? 'bold'
+                              : 'medium'
+                          }
+                        >
+                          공지사항
+                        </BaseButton>
+                        <BaseButton
+                          onClick={() => {
+                            navigate('/festival');
+                            setIsDrawerOpen(false);
+                          }}
+                          w="full"
+                          bg="transparent"
+                          border="none"
+                          boxShadow="none"
+                          _hover={{ bg: 'gray.50' }}
+                          justifyContent="flex-start"
+                          color={
+                            location.pathname.startsWith('/festival')
+                              ? 'gray.800'
+                              : 'gray.700'
+                          }
+                          fontWeight={
+                            location.pathname.startsWith('/festival')
+                              ? 'bold'
+                              : 'medium'
+                          }
+                        >
+                          축제
+                        </BaseButton>
+
+                        {/* 구분선 */}
+                        <Box
+                          borderTop="1px solid"
+                          borderColor="gray.200"
+                          my="2"
+                        />
+
                         {username ? (
                           <>
                             <BaseButton
                               onClick={() => {
-                                navigate("/mypage");
+                                navigate('/mypage');
                                 setIsDrawerOpen(false);
                               }}
                               w="full"
                               bg="transparent"
                               border="none"
                               boxShadow="none"
-                              _hover={{ bg: "gray.50" }}
+                              _hover={{ bg: 'gray.50' }}
                               justifyContent="flex-start"
                             >
                               마이페이지
@@ -272,7 +253,7 @@ const NavBar = () => {
                               bg="transparent"
                               border="none"
                               boxShadow="none"
-                              _hover={{ bg: "gray.50" }}
+                              _hover={{ bg: 'gray.50' }}
                               justifyContent="flex-start"
                             >
                               로그아웃
@@ -281,17 +262,17 @@ const NavBar = () => {
                         ) : (
                           <BaseButton
                             onClick={() => {
-                              navigate("/login");
+                              navigate('/login');
                               setIsDrawerOpen(false);
                             }}
                             color="gray.700"
                             fontWeight="medium"
-                            _hover={{ bg: "gray.50" }}
+                            _hover={{ bg: 'gray.50' }}
                             w="full"
                             bg="transparent"
                             border="none"
                             boxShadow="none"
-                            _active={{ bg: "gray.100" }}
+                            _active={{ bg: 'gray.100' }}
                             _disabled={{ opacity: 1 }}
                             justifyContent="flex-start"
                           >
@@ -307,22 +288,22 @@ const NavBar = () => {
           ) : username ? (
             <ProfileMenu
               username={username}
-              onClickMyPage={() => navigate("/mypage")}
-              onClickBookmark={() => navigate("/mypage/bookmark")}
-              onClickKeyword={() => navigate("/mypage/keyword")}
+              onClickMyPage={() => navigate('/mypage')}
+              onClickBookmark={() => navigate('/mypage/bookmark')}
+              onClickKeyword={() => navigate('/mypage/keyword')}
               onLogout={handleLogout}
             />
           ) : (
             <BaseButton
-              onClick={() => navigate("/login")}
+              onClick={() => navigate('/login')}
               color="gray.700"
               fontWeight="medium"
-              _hover={{ bg: "gray.50" }}
+              _hover={{ bg: 'gray.50' }}
               w="auto"
               bg="transparent"
               border="none"
               boxShadow="none"
-              _active={{ bg: "gray.100" }}
+              _active={{ bg: 'gray.100' }}
               _disabled={{ opacity: 1 }}
             >
               로그인/회원가입
