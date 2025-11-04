@@ -12,11 +12,8 @@ import {
   Separator,
 } from '@chakra-ui/react';
 import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
-import Dropdown, {
-  type DropdownOption,
-} from '@/components/common/dropdown/Dropdown';
 import BaseButton from '@/components/common/basebutton/BaseButton';
-import { PROVINCES, DISTRICTS } from '@/constants/regions';
+import RegionSelector from '@/components/common/region/RegionSelector';
 import { getUserProfile } from '@/api/users';
 
 interface ProfileData {
@@ -43,9 +40,6 @@ const MyPageHome = () => {
   const [originalProfile, setOriginalProfile] = useState<ProfileData | null>(
     null
   );
-  const [availableDistricts, setAvailableDistricts] = useState<
-    DropdownOption[]
-  >([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // 프로필 정보 조회
@@ -89,17 +83,6 @@ const MyPageHome = () => {
 
     fetchProfile();
   }, []);
-
-  // 시/도 변경 시 구/군 목록 업데이트 및 초기 로드 시 지역 정보 설정
-  useEffect(() => {
-    if (profile.province.length > 0) {
-      const provinceValue = profile.province[0];
-      const districts = DISTRICTS[provinceValue] || [];
-      setAvailableDistricts(districts);
-    } else {
-      setAvailableDistricts([]);
-    }
-  }, [profile.province]);
 
   // 원본 프로필과 현재 입력값 비교하여 수정 여부 확인
   const hasChanges = (): boolean => {
@@ -214,29 +197,17 @@ const MyPageHome = () => {
               관심 있는 지역을 등록해두면 해당 지역의 공지사항과 행사를 빠르게
               확인할 수 있습니다.
             </Text>
-            <VStack align="stretch" gap={3}>
-              <Dropdown
-                options={PROVINCES}
-                placeholder="시/도 선택"
-                value={profile.province}
-                onValueChange={(details) =>
-                  setProfile({ ...profile, province: details.value })
-                }
-                fullWidth
-                size="md"
-              />
-              <Dropdown
-                options={availableDistricts}
-                placeholder="시/군/구 선택"
-                value={profile.district}
-                onValueChange={(details) =>
-                  setProfile({ ...profile, district: details.value })
-                }
-                fullWidth
-                size="md"
-                disabled={availableDistricts.length === 0}
-              />
-            </VStack>
+            <RegionSelector
+              province={profile.province}
+              district={profile.district}
+              onProvinceChange={(value) =>
+                setProfile({ ...profile, province: value })
+              }
+              onDistrictChange={(value) =>
+                setProfile({ ...profile, district: value })
+              }
+              size="md"
+            />
           </Box>
 
           {/* Email Notification */}
