@@ -6,7 +6,7 @@ import {
   Input,
   Textarea,
   Avatar,
-  Checkbox,
+  Switch,
   VStack,
   HStack,
   Separator,
@@ -262,7 +262,7 @@ const MyPageHome = () => {
                   </Text>
                 </VStack>
               </HStack>
-              <Checkbox.Root
+              <Switch.Root
                 checked={profile.emailNotification}
                 onCheckedChange={(details) =>
                   setProfile({
@@ -270,11 +270,13 @@ const MyPageHome = () => {
                     emailNotification: !!details.checked,
                   })
                 }
-                colorPalette="blue"
+                colorPalette="brand"
               >
-                <Checkbox.HiddenInput />
-                <Checkbox.Control />
-              </Checkbox.Root>
+                <Switch.HiddenInput />
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Root>
             </HStack>
           </Box>
 
