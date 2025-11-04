@@ -1,4 +1,7 @@
-﻿import {
+﻿/* eslint-disable @typescript-eslint/no-unused-vars */
+// 주석 처리된 원래 배너 코드에서 Tag, Image, Autoplay를 사용 (되돌릴 때 필요)
+
+import {
   Box,
   Text,
   Heading,
@@ -18,6 +21,7 @@ import SectionHeader from '@/components/common/section/SectionHeader';
 import ListCard from '@/components/common/card/ListCard';
 import ImageCard from '@/components/common/card/ImageCard';
 import MoreButton from '@/components/common/button/morebutton/MoreButton';
+import BannerFullBackground from '@/components/common/section/BannerFullBackground';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -35,8 +39,8 @@ const heroSlides = [
     description:
       '다가오는 축제 소식을 한눈에 확인하고, 관심 있는 행사에는 바로 참가해 보세요.',
     imageUrl:
-      'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=900&h=640&fit=crop',
-    imageAlt: '축제에 참여하는 사람들의 손',
+      'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=1200&h=600&fit=crop',
+    imageAlt: '불꽃놀이',
   },
   {
     id: 'local-news',
@@ -45,8 +49,8 @@ const heroSlides = [
     description:
       '공공 공지부터 생활 정보까지 우리 동네에 필요한 소식을 지금 확인할 수 있어요.',
     imageUrl:
-      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=900&h=640&fit=crop',
-    imageAlt: '현대적인 도시 배경의 일러스트',
+      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&h=600&fit=crop',
+    imageAlt: '도시 전경',
   },
   {
     id: 'community',
@@ -55,8 +59,8 @@ const heroSlides = [
     description:
       '자주 찾는 서비스와 맞춤 소식을 모아 지역 생활에 필요한 정보를 한 번에 받아보세요.',
     imageUrl:
-      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=900&h=640&fit=crop',
-    imageAlt: '커뮤니티를 상징하는 사람들의 일러스트',
+      'https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=1200&h=600&fit=crop',
+    imageAlt: '이웃과 함께하는 커뮤니티',
   },
 ];
 
@@ -180,8 +184,61 @@ const MainPage = () => {
   }
 
   return (
-    <Box py={{ base: 10, md: 12 }}>
-      {/* 히어로 캐러셀 - 전체 화면 너비 */}
+    <Box pt={0} pb={{ base: 10, md: 12 }}>
+      {/* 배너 영역 - BannerFullBackground 컴포넌트를 Swiper로 감싼 캐러셀 */}
+      <Box mb={{ base: 12, md: 16 }} mx="-pageX" overflowX="hidden">
+        <Swiper
+          modules={[Pagination, Autoplay]}
+          slidesPerView={1}
+          pagination={{ clickable: true }}
+          autoplay={{ delay: 8000, disableOnInteraction: false }}
+          spaceBetween={0}
+          style={{ paddingBottom: '32px' }}
+        >
+          {heroSlides.map((slide) => (
+            <SwiperSlide key={slide.id}>
+              <BannerFullBackground
+                title={slide.label}
+                highlight={<Text whiteSpace="pre-line">{slide.title}</Text>}
+                description={slide.description}
+                videoSrc={
+                  slide.id === 'festival-now'
+                    ? '/festival2.mp4'
+                    : slide.id === 'local-news'
+                    ? '/city.mp4'
+                    : slide.id === 'community'
+                    ? '/community.mp4'
+                    : undefined
+                }
+                imageSrc={
+                  slide.id !== 'festival-now' &&
+                  slide.id !== 'local-news' &&
+                  slide.id !== 'community'
+                    ? slide.imageUrl
+                    : undefined
+                }
+                overlayOpacity={0.5}
+                minHeight={{ base: '340px', md: '400px' }}
+                contentPx={{ base: 6, md: 16 }}
+              />
+            </SwiperSlide>
+          ))}
+        </Swiper>
+      </Box>
+
+      {/* ========== 원래 히어로 캐러셀 코드 (주석 처리) ========== */}
+      {/* 
+        원래 코드: Swiper를 사용한 자동 슬라이드 배너
+        - 3개의 슬라이드가 자동으로 순환하며 표시됨
+        - 각 슬라이드는 지역 행사, 지역 소식, 우리 동네 주제로 구성
+        - 회색 배경(#E9ECF2)에 텍스트와 이미지를 나란히 배치
+        - 모바일에서는 세로 배치, 데스크톱에서는 가로 배치
+        
+        사용 방법:
+        1. 아래 주석을 해제
+        2. 위의 BannerFullBackground 컴포넌트를 주석 처리
+      */}
+      {/* 
       <Box mb={{ base: 12, md: 16 }} mx="-pageX">
         <Swiper
           modules={[Pagination, Autoplay]}
@@ -256,6 +313,7 @@ const MainPage = () => {
           ))}
         </Swiper>
       </Box>
+      */}
 
       {/* 나머지 콘텐츠 - pageX 패딩 적용 */}
       <Box px="pageX">

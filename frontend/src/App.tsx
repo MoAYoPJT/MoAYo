@@ -1,17 +1,21 @@
-import { Box } from "@chakra-ui/react";
+import { Box, Flex } from "@chakra-ui/react";
 import { BrowserRouter } from "react-router-dom";
 import NavBar from "./components/NavBar";
 import AppRouter from "./routes/AppRouter";
 import { Toaster } from "./components/ui/toaster";
+import Footer from "./components/common/footer/Footer";
 
 function App() {
   return (
     <BrowserRouter>
-      <Box w="100%" minH="100vh">
+      <Flex direction="column" w="100%" minH="100vh" overflowX="hidden">
         <NavBar />
-        <AppRouter />
+        <Box flex="1">
+          <AppRouter />
+        </Box>
+        <Footer />
         <Toaster />
-      </Box>
+      </Flex>
     </BrowserRouter>
   );
 }
