@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { Box, Text, VStack } from '@chakra-ui/react';
-import RegionSelector from './RegionSelector';
+import RegionSelector, { type RegionSelectorProps } from './RegionSelector';
 
 const meta = {
   title: 'Common/RegionSelector',
@@ -17,13 +17,19 @@ const meta = {
       </Box>
     ),
   ],
+  args: {
+    province: [],
+    district: [],
+    onProvinceChange: () => {},
+    onDistrictChange: () => {},
+  },
 } satisfies Meta<typeof RegionSelector>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 // 기본 Wrapper 컴포넌트 (상태 관리)
-const RegionSelectorWrapper = (args: any) => {
+const RegionSelectorWrapper = (args: Partial<RegionSelectorProps>) => {
   const [province, setProvince] = useState<string[]>(args.province || []);
   const [district, setDistrict] = useState<string[]>(args.district || []);
 
