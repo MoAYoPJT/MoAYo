@@ -175,10 +175,10 @@ const MyPageHome = () => {
           {/* Profile Introduction */}
           <Box mb={8}>
             <Text fontSize="lg" fontWeight="bold" mb={2}>
-              프로필소개
+              프로필 소개
             </Text>
             <Text fontSize="sm" color="gray.600" mb={4}>
-              간단한 자기소개를 작성할 수도 다른 사용자들의 내를 더 잘 이해할 수
+              간단한 자기소개를 작성해 두면 다른 사용자들이 나를 더 잘 이해할 수
               있습니다.
             </Text>
             <Textarea
@@ -189,7 +189,7 @@ const MyPageHome = () => {
                   setProfile({ ...profile, introduction: value });
                 }
               }}
-              placeholder="안녕하세요 김가빈입법담당수석 입니다~!"
+              placeholder="나를 잘 나타낼 수 있는 소개글을 작성해주세요."
               rows={4}
               bg="white"
               borderColor="gray.300"
@@ -211,7 +211,7 @@ const MyPageHome = () => {
               관심 지역
             </Text>
             <Text fontSize="sm" color="gray.600" mb={4}>
-              관심 있는 지역을 등록하면주, 해당 지역과 관련있었던 정사를 빠르게
+              관심 있는 지역을 등록해두면 해당 지역의 공지사항과 행사를 빠르게
               확인할 수 있습니다.
             </Text>
             <VStack align="stretch" gap={3}>
@@ -257,8 +257,8 @@ const MyPageHome = () => {
                     이메일 알림 설정
                   </Text>
                   <Text fontSize="sm" color="gray.600">
-                    중요한 알림 자이어니 커뮤니티와 보 로메디어 운영뉴스 및,
-                    이벤트와 업데이트 소식을 받아볼 수 있습니다.
+                    관심 있는 지역이나 카테고리의 새 공지사항이 등록될 때,
+                    이메일로 신속하게 소식을 받아볼 수 있습니다.
                   </Text>
                 </VStack>
               </HStack>
