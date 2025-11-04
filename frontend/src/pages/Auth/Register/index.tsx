@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import SignupStep1 from "./SignupStep1";
-import SignupStep2 from "./SignupStep2";
-import SignupStep3 from "./SignupStep3";
-import { registerUser } from "@/api/register";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import SignupStep1 from './SignupStep1';
+import SignupStep2 from './SignupStep2';
+import SignupStep3 from './SignupStep3';
+import { registerUser } from '@/api/register';
+import { formatRegionForAPI } from '@/utils/region';
 
 interface FormData {
   // Step 1
@@ -23,10 +24,10 @@ const SignupPage = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState<FormData>({
-    email: "",
-    password: "",
-    username: "",
-    bio: "",
+    email: '',
+    password: '',
+    username: '',
+    bio: '',
     emailAlarm: true,
     province: [],
     district: [],
@@ -72,7 +73,7 @@ const SignupPage = () => {
         district: data.district,
       };
 
-      console.log("회원가입 최종 데이터:", finalData);
+      console.log('회원가입 최종 데이터:', finalData);
 
       // ✅ 회원가입 API 호출
       const response = await registerUser({
@@ -82,18 +83,16 @@ const SignupPage = () => {
         confirmPassword: finalData.password,
         email_opt_in: finalData.emailAlarm,
         bio: finalData.bio,
-        region: finalData.province.length > 0 && finalData.district.length > 0
-          ? `${finalData.province[0]}-${finalData.district[0]}`
-          : '',
+        region: formatRegionForAPI(finalData.province, finalData.district),
       });
 
-      console.log("회원가입 성공:", response);
+      console.log('회원가입 성공:', response);
 
       // 로그인 페이지로 이동
-      navigate("/login");
+      navigate('/login');
     } catch (error) {
-      console.error("회원가입 실패:", error);
-      alert("회원가입에 실패했습니다");
+      console.error('회원가입 실패:', error);
+      alert('회원가입에 실패했습니다');
     } finally {
       setIsLoading(false);
     }

@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { VStack, HStack, Text, Link, Icon } from "@chakra-ui/react";
-import { LuArrowLeft, LuMapPin } from "react-icons/lu";
-import BaseButton from "@/components/common/basebutton/BaseButton";
-import RegionSelector from "@/components/common/region/RegionSelector";
-import SignupHeader from "@/components/features/signup/SignupHeader";
-import SignupLayout from "@/components/features/signup/SignupLayout";
+import { useState } from 'react';
+import { VStack, HStack, Text, Link, Icon } from '@chakra-ui/react';
+import { LuArrowLeft, LuMapPin } from 'react-icons/lu';
+import BaseButton from '@/components/common/basebutton/BaseButton';
+import RegionSelector from '@/components/common/region/RegionSelector';
+import SignupHeader from '@/components/features/signup/SignupHeader';
+import SignupLayout from '@/components/features/signup/SignupLayout';
 
 interface SignupStep3Props {
   onPrevious: () => void;
@@ -22,16 +22,17 @@ const SignupStep3 = ({
 
   // 현재 위치로 설정
   const handleCurrentLocation = () => {
+    alert('현재 위치 설정 기능은 추후 추가 예정입니다.');
     // TODO: 실제로는 Geolocation API를 사용하여 현재 위치를 가져옴
     // 임시로 서울특별시 강남구로 설정
-    setSelectedProvince(["서울특별시"]);
-    setTimeout(() => {
-      setSelectedDistrict(["강남구"]);
-    }, 100);
+    // setSelectedProvince(['서울특별시']);
+    // setTimeout(() => {
+    //   setSelectedDistrict(['강남구']);
+    // }, 100);
   };
 
   const handleComplete = () => {
-    console.log("Step3 데이터 전달:", {
+    console.log('Step3 데이터 전달:', {
       province: selectedProvince,
       district: selectedDistrict,
     });
@@ -55,7 +56,7 @@ const SignupStep3 = ({
         {/* 라벨과 현재 위치 버튼 */}
         <HStack justify="space-between" align="center">
           <Text textStyle="body-sm" color="gray.700" fontWeight="medium">
-            관심 지역{" "}
+            관심 지역{' '}
             <Text as="span" color="red.500">
               *
             </Text>
@@ -64,7 +65,7 @@ const SignupStep3 = ({
             onClick={handleCurrentLocation}
             color="brand.500"
             fontSize="sm"
-            _hover={{ textDecoration: "underline" }}
+            _hover={{ textDecoration: 'underline' }}
             cursor="pointer"
             display="flex"
             alignItems="center"
@@ -105,7 +106,7 @@ const SignupStep3 = ({
             w="50%"
             disabled={!isFormValid() || isLoading}
           >
-            <Text>{isLoading ? "가입 중..." : "가입완료"}</Text>
+            <Text>{isLoading ? '가입 중...' : '가입완료'}</Text>
           </BaseButton>
         </HStack>
       </VStack>

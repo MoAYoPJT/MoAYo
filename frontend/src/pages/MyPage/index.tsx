@@ -15,6 +15,7 @@ import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import RegionSelector from '@/components/common/region/RegionSelector';
 import { getUserProfile } from '@/api/users';
+import { parseRegionFromAPI } from '@/utils/region';
 
 interface ProfileData {
   name: string;
@@ -49,18 +50,11 @@ const MyPageHome = () => {
         setIsLoading(true);
         const userProfile = await getUserProfile();
 
-        // location 파싱 (format: "province-district")
-        let parsedProvince: string[] = [];
-        let parsedDistrict: string[] = [];
-        if (userProfile.location) {
-          const [province, district] = userProfile.location.split('-');
-          if (province) {
-            parsedProvince = [province];
-          }
-          if (district) {
-            parsedDistrict = [district];
-          }
-        }
+        // location 파싱 (format: "province district" 또는 "province-district")
+        const { province: parsedProvince, district: parsedDistrict } =
+          userProfile.location
+            ? parseRegionFromAPI(userProfile.location, ' ')
+            : { province: [], district: [] };
 
         const profileData: ProfileData = {
           name: userProfile.username || '',
