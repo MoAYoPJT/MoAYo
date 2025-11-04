@@ -1,5 +1,5 @@
 // Announcements API
-import { getRequest } from "./requests";
+import { getRequest } from './requests';
 
 // 메인 페이지 데이터 타입 정의
 export type AnnouncementItem = {
@@ -63,7 +63,7 @@ export type AnnouncementDetailResponse = {
  */
 export const getMainAnnouncements =
   async (): Promise<MainAnnouncementsResponse> => {
-    return getRequest<MainAnnouncementsResponse>("/api/announcements/main");
+    return getRequest<MainAnnouncementsResponse>('/announcements/main');
   };
 
 /**
@@ -79,7 +79,7 @@ export const getAllNoticesAPI = async (
   pageSize: number = 100
 ): Promise<NoticeSearchResponse> => {
   return getRequest<NoticeSearchResponse>(
-    `/api/announcements/search/notice?page=${page}&page_size=${pageSize}`
+    `/announcements/search/notice?page=${page}&page_size=${pageSize}`
   );
 };
 
@@ -96,7 +96,7 @@ export const getAllFestivalsAPI = async (
   pageSize: number = 100
 ): Promise<NoticeSearchResponse> => {
   return getRequest<NoticeSearchResponse>(
-    `/api/announcements/search/festival?page=${page}&page_size=${pageSize}`
+    `/announcements/search/festival?page=${page}&page_size=${pageSize}`
   );
 };
 
@@ -109,5 +109,5 @@ export const getAllFestivalsAPI = async (
 export const getAnnouncementDetail = async (
   id: number
 ): Promise<AnnouncementDetailResponse> => {
-  return getRequest<AnnouncementDetailResponse>(`/api/announcements/${id}`);
+  return getRequest<AnnouncementDetailResponse>(`/announcements/${id}`);
 };
