@@ -7,6 +7,7 @@ class AnnouncementItemResponse(BaseModel):
     title: str | None = None
     summary: str | None = None
     location: str | None = None
+    region_code: str | None = None
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     thumbnail_url: str | None = None
@@ -25,6 +26,7 @@ class NoticeSearchItem(BaseModel):
     title: str | None = None
     summary: str | None = None
     location: str | None = None
+    region_code: str | None = None
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     thumbnail_url: str | None = None
@@ -48,6 +50,7 @@ class AnnouncementDetailResponse(BaseModel):
     title: str | None = None
     content_text: str | None = None
     location: str | None = None
+    region_code: str | None = None
     origin_url: str
     posted_at: datetime | None = Field(default=None)
     announcement_type: str

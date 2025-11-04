@@ -15,12 +15,6 @@ class LoginResponse(BaseModel):
     username: str
     region: str
 
-class RefreshTokenRequest(BaseModel):
-    """
-    리프레시 토큰 요청 스키마
-    """
-    refresh_token: str
-
 
 class UserProfileResponse(BaseModel):
     """
@@ -47,3 +41,12 @@ class UserUpdateRequest(BaseModel):
     bio: Optional[str] = None
     email_opt_in: Optional[bool] = None
     location: Optional[str] = None
+
+
+class ProfileImageUploadResponse(BaseModel):
+    """
+    프로필 사진 업로드 응답 스키마
+    """
+    message: str
+    image_url: str  # presigned URL 반환
+    s3_key: str  # S3 키 (디버깅/로깅용, 선택사항)
