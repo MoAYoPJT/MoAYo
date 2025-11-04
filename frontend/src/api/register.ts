@@ -8,7 +8,7 @@ export interface RegisterData {
   email: string;
   password: string;
   confirmPassword: string;
-  emailAlarm: boolean;
+  email_opt_in: boolean;
   bio: string;
   region: string;
 }
@@ -47,7 +47,7 @@ export const registerUser = async (
     email: data.email,
     password: data.password,
     confirmPassword: data.confirmPassword,
-    emailAlarm: data.emailAlarm,
+    email_opt_in: data.email_opt_in,
     bio: data.bio,
     region: data.region,
   });
