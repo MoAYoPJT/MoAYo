@@ -55,83 +55,75 @@ const NavBar = () => {
       py="4"
     >
       <Flex justify="space-between" align="center">
-        {/* 왼쪽 섹션 - 로고 */}
-        <Link to="/" style={{ textDecoration: 'none' }}>
-          <HStack
-            gap="2"
-            cursor="pointer"
-            _hover={{ opacity: 0.8 }}
-            transition="opacity 0.2s"
-          >
-            <Image
-              src="/logo.svg"
-              alt="모아요 로고"
-              h={{ base: '32px', md: '40px' }}
-              objectFit="contain"
-            />
-            <Text
-              fontSize={{ base: 'lg', md: 'xl' }}
-              fontWeight="bold"
-              color="gray.800"
+        {/* 왼쪽 섹션 - 로고 + 메뉴 */}
+        <HStack gap={{ base: '4', md: '8' }} align="center">
+          <Link to="/" style={{ textDecoration: 'none' }}>
+            <HStack
+              gap="2"
+              cursor="pointer"
+              _hover={{ opacity: 0.8 }}
+              transition="opacity 0.2s"
             >
-              모아요
-            </Text>
-          </HStack>
-        </Link>
-
-        {/* 중앙 섹션 - 메뉴 + 검색창 */}
-        {/* {!isMobile && (
-          <HStack gap="8">
-            <HStack gap="6">
-              <BaseButton
-                color="gray.700"
-                fontWeight="medium"
-                _hover={{ bg: "gray.50" }}
-                size="sm"
-                w="auto"
-                bg="transparent"
-                border="none"
-                boxShadow="none"
-                _active={{ bg: "gray.100" }}
-                _disabled={{ opacity: 1 }}
+              <Image
+                src="/logo.svg"
+                alt="모아요 로고"
+                h={{ base: '32px', md: '40px' }}
+                objectFit="contain"
+              />
+              <Text
+                fontSize={{ base: 'lg', md: 'xl' }}
+                fontWeight="bold"
+                color="gray.800"
               >
-                <FiVolume2 style={{ marginRight: "8px" }} />
-                공지사항
-              </BaseButton>
-              <BaseButton
-                color="gray.700"
-                fontWeight="medium"
-                _hover={{ bg: "gray.50" }}
-                size="sm"
-                w="auto"
-                bg="transparent"
-                border="none"
-                boxShadow="none"
-                _active={{ bg: "gray.100" }}
-                _disabled={{ opacity: 1 }}
-              >
-                <FiCalendar style={{ marginRight: "8px" }} />
-                축제
-              </BaseButton>
+                모아요
+              </Text>
             </HStack>
-            {showSearch && (
-              <InputGroup
-                maxW="300px"
-                startElement={<FiSearch color="gray.400" />}
-              >
-                <Input
-                  placeholder="검색"
-                  borderRadius="full"
-                  borderColor="gray.300"
-                  _focus={{
-                    borderColor: "brand.500",
-                    boxShadow: "0 0 0 1px var(--chakra-colors-brand-500)",
-                  }}
-                />
-              </InputGroup>
-            )}
-          </HStack>
-        )} */}
+          </Link>
+
+          {/* 메뉴 */}
+          {!isMobile && (
+            <HStack gap="6">
+              <Link to="/notice" style={{ textDecoration: 'none' }}>
+                <Text
+                  fontSize="md"
+                  fontWeight={
+                    location.pathname.startsWith('/notice') ? 'bold' : 'medium'
+                  }
+                  color={
+                    location.pathname.startsWith('/notice')
+                      ? 'gray.800'
+                      : 'gray.500'
+                  }
+                  cursor="pointer"
+                  _hover={{ color: 'gray.700' }}
+                  transition="color 0.2s"
+                >
+                  공지사항
+                </Text>
+              </Link>
+              <Link to="/festival" style={{ textDecoration: 'none' }}>
+                <Text
+                  fontSize="md"
+                  fontWeight={
+                    location.pathname.startsWith('/festival')
+                      ? 'bold'
+                      : 'medium'
+                  }
+                  color={
+                    location.pathname.startsWith('/festival')
+                      ? 'gray.800'
+                      : 'gray.500'
+                  }
+                  cursor="pointer"
+                  _hover={{ color: 'gray.700' }}
+                  transition="color 0.2s"
+                >
+                  축제
+                </Text>
+              </Link>
+            </HStack>
+          )}
+        </HStack>
 
         {/* 오른쪽 섹션 - 위치 + 로그인 */}
         <HStack gap="4">
@@ -178,6 +170,63 @@ const NavBar = () => {
                     </Drawer.Header>
                     <Drawer.Body>
                       <Flex direction="column" gap="4">
+                        {/* 공지사항 및 축제 메뉴 */}
+                        <BaseButton
+                          onClick={() => {
+                            navigate('/notice');
+                            setIsDrawerOpen(false);
+                          }}
+                          w="full"
+                          bg="transparent"
+                          border="none"
+                          boxShadow="none"
+                          _hover={{ bg: 'gray.50' }}
+                          justifyContent="flex-start"
+                          color={
+                            location.pathname.startsWith('/notice')
+                              ? 'gray.800'
+                              : 'gray.700'
+                          }
+                          fontWeight={
+                            location.pathname.startsWith('/notice')
+                              ? 'bold'
+                              : 'medium'
+                          }
+                        >
+                          공지사항
+                        </BaseButton>
+                        <BaseButton
+                          onClick={() => {
+                            navigate('/festival');
+                            setIsDrawerOpen(false);
+                          }}
+                          w="full"
+                          bg="transparent"
+                          border="none"
+                          boxShadow="none"
+                          _hover={{ bg: 'gray.50' }}
+                          justifyContent="flex-start"
+                          color={
+                            location.pathname.startsWith('/festival')
+                              ? 'gray.800'
+                              : 'gray.700'
+                          }
+                          fontWeight={
+                            location.pathname.startsWith('/festival')
+                              ? 'bold'
+                              : 'medium'
+                          }
+                        >
+                          축제
+                        </BaseButton>
+
+                        {/* 구분선 */}
+                        <Box
+                          borderTop="1px solid"
+                          borderColor="gray.200"
+                          my="2"
+                        />
+
                         {username ? (
                           <>
                             <BaseButton
