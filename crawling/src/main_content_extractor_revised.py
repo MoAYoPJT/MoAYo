@@ -28,6 +28,85 @@ from webdriver_manager.chrome import ChromeDriverManager
 from selenium.webdriver.chrome.service import Service as ChromeService
 from selenium.webdriver.chrome.options import Options
 from requests.adapters import HTTPAdapter, Retry
+from dotenv import load_dotenv
+import boto3
+
+# .env 파일 로드
+load_dotenv()
+
+# S3 설정
+# S3 업로드 활성화 여부 (코드에서 직접 설정)
+S3_ENABLED = True  # S3 업로드를 사용하려면 True, 사용하지 않으려면 False
+
+# 환경변수에서 읽기
+S3_BUCKET_NAME = os.getenv("S3_BUCKET_NAME", "")
+S3_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
+AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
+AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+
+# S3 클라이언트는 필요할 때만 초기화
+_s3_client = None
+
+def get_s3_client():
+    """S3 클라이언트를 초기화하고 반환합니다."""
+    global _s3_client
+    if _s3_client is None:
+        if not S3_ENABLED:
+            return None
+        if not S3_BUCKET_NAME or not AWS_ACCESS_KEY_ID or not AWS_SECRET_ACCESS_KEY:
+            logger.warning("S3 설정이 완료되지 않았습니다.")
+            return None
+        _s3_client = boto3.client(
+            's3',
+            region_name=S3_REGION,
+            aws_access_key_id=AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=AWS_SECRET_ACCESS_KEY
+        )
+    return _s3_client
+
+def upload_to_s3(local_file_path: str, filename: str, office: str) -> Optional[str]:
+    """
+    로컬 파일을 S3에 업로드하고 S3 키를 반환합니다.
+    
+    Returns:
+        S3 키 (성공 시) 또는 None (실패 시)
+    """
+    try:
+        if not S3_ENABLED or not S3_BUCKET_NAME:
+            return None
+        
+        client = get_s3_client()
+        if client is None:
+            return None
+        
+        # S3 키 생성: 임시로 크롤링 폴더에 저장 (나중에 announcement_id를 알게 되면 이동)
+        # 백엔드 구조: images/announcements/{announcement_id}/attachments/{filename}
+        # 크롤링 중: images/crawling/{office}/{filename} (임시)
+        sanitized_office = sanitize_filename(office)
+        sanitized_filename = sanitize_filename(filename)
+        s3_key = f"images/crawling/{sanitized_office}/{sanitized_filename}"
+        
+        # 파일명 충돌 방지 (같은 이름이 있으면 카운터 추가)
+        base, ext = os.path.splitext(s3_key)
+        counter = 1
+        while True:
+            try:
+                # S3에 파일이 이미 존재하는지 확인
+                client.head_object(Bucket=S3_BUCKET_NAME, Key=s3_key)
+                # 파일이 존재하면 카운터를 증가시켜 새로운 키 생성
+                s3_key = f"{base}_{counter}{ext}"
+                counter += 1
+            except Exception:
+                # 파일이 없으면 (Exception 발생) 이 키를 사용
+                break
+        
+        # S3에 업로드
+        client.upload_file(local_file_path, S3_BUCKET_NAME, s3_key)
+        logger.info(f"Uploaded to S3: {s3_key}")
+        return s3_key
+    except Exception as e:
+        logger.error(f"S3 업로드 실패 ({local_file_path}): {e}")
+        return None
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -315,10 +394,15 @@ class ContentExtractor:
                     f.write(chunk)
 
             logger.info(f"Saved attachment to {local_path}")
+            
+            # S3에 업로드 시도 (실패해도 계속 진행)
+            s3_key = upload_to_s3(local_path, original_filename, office)
+            
             return {
                 "filename": original_filename, # Use the good filename we found
                 "original_url": file_url,
-                "local_path": local_path
+                "local_path": local_path,
+                "s3_key": s3_key  # S3 키 추가 (없으면 None)
             }
 
         except requests.exceptions.RequestException as e:
@@ -394,6 +478,11 @@ class ContentExtractor:
                                 # 제목 행 제거
                                 if tr.get('class') and 'p-table__subject' in tr.get('class'):
                                     tr.decompose()
+                
+                # 강남구청: 첨부파일은 soup 전체에서 찾아야 함
+                if '강남구청' in office or 'gangnam.go.kr' in url:
+                    # 첨부파일 검색용으로 soup 전체 사용
+                    attachment_search_element = soup
                 
                 # 서울시청: 평가 시스템 및 불필요한 요소 제거 (텍스트 추출 전에 먼저 제거)
                 if '서울특별시청' in office or '서울시청' in office or 'news.seoul.go.kr' in url:
@@ -503,51 +592,53 @@ class ContentExtractor:
                         file_url = urljoin(url, href)
                         
                         if file_url not in processed_urls:
-                            # 첨부파일 다운로드 비활성화 - URL만 저장 (다운로드 없이)
-                            # attachment_info = self._download_attachment(file_url, office)
-                            # if attachment_info:
-                            #     attachments.append(attachment_info)
-                            # URL만 저장 (다운로드 없이)
-                            filename = None
-                            
-                            # 성동구청의 경우 링크 안의 마지막 span에서 파일명 추출
-                            if '성동구청' in office or 'sd.go.kr' in url:
-                                # 링크 안의 span 요소들 찾기
-                                spans = link.find_all('span')
-                                if spans:
-                                    # 마지막 span이 파일명 (첫 번째는 아이콘, 두 번째가 파일명)
-                                    for span in reversed(spans):
-                                        span_text = span.get_text(strip=True)
-                                        # 아이콘 텍스트가 아닌 실제 파일명 찾기
-                                        if span_text and not span_text.endswith('파일') and span_text not in ['미리보기', '다운로드']:
-                                            filename = span_text
-                                            break
-                            
-                            # 강남구청의 경우 링크 텍스트에서 파일명 추출 (파일 크기 제거)
-                            if not filename and ('강남구청' in office or 'gangnam.go.kr' in url):
-                                link_text_full = link.get_text(strip=True)
-                                # 파일 크기 패턴 제거: [숫자 KB] 또는 [숫자 MB] 등
-                                filename = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
-                                # 이미지 alt 속성에도 파일명이 있을 수 있음
+                            # 첨부파일 다운로드 활성화
+                            attachment_info = self._download_attachment(file_url, office)
+                            if attachment_info:
+                                attachments.append(attachment_info)
+                            else:
+                                # 다운로드 실패 시 URL만 저장 (다운로드 없이)
+                                filename = None
+                                
+                                # 성동구청의 경우 링크 안의 마지막 span에서 파일명 추출
+                                if '성동구청' in office or 'sd.go.kr' in url:
+                                    # 링크 안의 span 요소들 찾기
+                                    spans = link.find_all('span')
+                                    if spans:
+                                        # 마지막 span이 파일명 (첫 번째는 아이콘, 두 번째가 파일명)
+                                        for span in reversed(spans):
+                                            span_text = span.get_text(strip=True)
+                                            # 아이콘 텍스트가 아닌 실제 파일명 찾기
+                                            if span_text and not span_text.endswith('파일') and span_text not in ['미리보기', '다운로드']:
+                                                filename = span_text
+                                                break
+                                
+                                # 강남구청의 경우 링크 텍스트에서 파일명 추출 (파일 크기 제거)
+                                if not filename and ('강남구청' in office or 'gangnam.go.kr' in url):
+                                    link_text_full = link.get_text(strip=True)
+                                    # 파일 크기 패턴 제거: [숫자 KB] 또는 [숫자 MB] 등
+                                    filename = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
+                                    # 이미지 alt 속성에도 파일명이 있을 수 있음
+                                    if not filename:
+                                        img = link.find('img')
+                                        if img:
+                                            filename = img.get('alt', '').strip()
+                                
+                                # 파일명을 찾지 못한 경우 링크 텍스트에서 추출
                                 if not filename:
-                                    img = link.find('img')
-                                    if img:
-                                        filename = img.get('alt', '').strip()
-                            
-                            # 파일명을 찾지 못한 경우 링크 텍스트에서 추출
-                            if not filename:
-                                filename = link.get_text(strip=True)
-                                # 불필요한 텍스트 제거
-                                if filename.lower() in ['미리보기', '다운로드', 'download'] or not filename:
-                                    filename = None
-                            # 여전히 파일명을 찾지 못한 경우 URL에서 추출
-                            if not filename:
-                                filename = os.path.basename(file_url) or "attachment"
-                            attachments.append({
-                                "filename": filename,
-                                "original_url": file_url,
-                                "local_path": None
-                            })
+                                    filename = link.get_text(strip=True)
+                                    # 불필요한 텍스트 제거
+                                    if filename.lower() in ['미리보기', '다운로드', 'download'] or not filename:
+                                        filename = None
+                                # 여전히 파일명을 찾지 못한 경우 URL에서 추출
+                                if not filename:
+                                    filename = os.path.basename(file_url) or "attachment"
+                                attachments.append({
+                                    "filename": filename,
+                                    "original_url": file_url,
+                                    "local_path": None,
+                                    "s3_key": None  # S3 업로드 실패했으므로 None
+                                })
                             processed_urls.add(file_url)
                 # --- END: MODIFIED ATTACHMENT LOGIC ---
 
@@ -649,6 +740,11 @@ class ContentExtractor:
                                 if tr.get('class') and 'p-table__subject' in tr.get('class'):
                                     tr.decompose()
                 
+                # 강남구청: 첨부파일은 soup 전체에서 찾아야 함
+                if '강남구청' in office or 'gangnam.go.kr' in url:
+                    # 첨부파일 검색용으로 soup 전체 사용
+                    attachment_search_element = soup
+                
                 # 서울시청: 평가 시스템 및 불필요한 요소 제거
                 if '서울특별시청' in office or '서울시청' in office or 'news.seoul.go.kr' in url:
                     # 평가 시스템 제거
@@ -706,51 +802,53 @@ class ContentExtractor:
                         file_url = urljoin(url, href)
                         
                         if file_url not in processed_urls:
-                            # 첨부파일 다운로드 비활성화 - URL만 저장 (다운로드 없이)
-                            # attachment_info = self._download_attachment(file_url, office)
-                            # if attachment_info:
-                            #     attachments.append(attachment_info)
-                            # URL만 저장 (다운로드 없이)
-                            filename = None
-                            
-                            # 성동구청의 경우 링크 안의 마지막 span에서 파일명 추출
-                            if '성동구청' in office or 'sd.go.kr' in url:
-                                # 링크 안의 span 요소들 찾기
-                                spans = link.find_all('span')
-                                if spans:
-                                    # 마지막 span이 파일명 (첫 번째는 아이콘, 두 번째가 파일명)
-                                    for span in reversed(spans):
-                                        span_text = span.get_text(strip=True)
-                                        # 아이콘 텍스트가 아닌 실제 파일명 찾기
-                                        if span_text and not span_text.endswith('파일') and span_text not in ['미리보기', '다운로드']:
-                                            filename = span_text
-                                            break
-                            
-                            # 강남구청의 경우 링크 텍스트에서 파일명 추출 (파일 크기 제거)
-                            if not filename and ('강남구청' in office or 'gangnam.go.kr' in url):
-                                link_text_full = link.get_text(strip=True)
-                                # 파일 크기 패턴 제거: [숫자 KB] 또는 [숫자 MB] 등
-                                filename = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
-                                # 이미지 alt 속성에도 파일명이 있을 수 있음
+                            # 첨부파일 다운로드 활성화
+                            attachment_info = self._download_attachment(file_url, office)
+                            if attachment_info:
+                                attachments.append(attachment_info)
+                            else:
+                                # 다운로드 실패 시 URL만 저장 (다운로드 없이)
+                                filename = None
+                                
+                                # 성동구청의 경우 링크 안의 마지막 span에서 파일명 추출
+                                if '성동구청' in office or 'sd.go.kr' in url:
+                                    # 링크 안의 span 요소들 찾기
+                                    spans = link.find_all('span')
+                                    if spans:
+                                        # 마지막 span이 파일명 (첫 번째는 아이콘, 두 번째가 파일명)
+                                        for span in reversed(spans):
+                                            span_text = span.get_text(strip=True)
+                                            # 아이콘 텍스트가 아닌 실제 파일명 찾기
+                                            if span_text and not span_text.endswith('파일') and span_text not in ['미리보기', '다운로드']:
+                                                filename = span_text
+                                                break
+                                
+                                # 강남구청의 경우 링크 텍스트에서 파일명 추출 (파일 크기 제거)
+                                if not filename and ('강남구청' in office or 'gangnam.go.kr' in url):
+                                    link_text_full = link.get_text(strip=True)
+                                    # 파일 크기 패턴 제거: [숫자 KB] 또는 [숫자 MB] 등
+                                    filename = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
+                                    # 이미지 alt 속성에도 파일명이 있을 수 있음
+                                    if not filename:
+                                        img = link.find('img')
+                                        if img:
+                                            filename = img.get('alt', '').strip()
+                                
+                                # 파일명을 찾지 못한 경우 링크 텍스트에서 추출
                                 if not filename:
-                                    img = link.find('img')
-                                    if img:
-                                        filename = img.get('alt', '').strip()
-                            
-                            # 파일명을 찾지 못한 경우 링크 텍스트에서 추출
-                            if not filename:
-                                filename = link.get_text(strip=True)
-                                # 불필요한 텍스트 제거
-                                if filename.lower() in ['미리보기', '다운로드', 'download'] or not filename:
-                                    filename = None
-                            # 여전히 파일명을 찾지 못한 경우 URL에서 추출
-                            if not filename:
-                                filename = os.path.basename(file_url) or "attachment"
-                            attachments.append({
-                                "filename": filename,
-                                "original_url": file_url,
-                                "local_path": None
-                            })
+                                    filename = link.get_text(strip=True)
+                                    # 불필요한 텍스트 제거
+                                    if filename.lower() in ['미리보기', '다운로드', 'download'] or not filename:
+                                        filename = None
+                                # 여전히 파일명을 찾지 못한 경우 URL에서 추출
+                                if not filename:
+                                    filename = os.path.basename(file_url) or "attachment"
+                                attachments.append({
+                                    "filename": filename,
+                                    "original_url": file_url,
+                                    "local_path": None,
+                                    "s3_key": None  # S3 업로드 실패했으므로 None
+                                })
                             processed_urls.add(file_url)
                 # --- END: MODIFIED ATTACHMENT LOGIC ---
 
