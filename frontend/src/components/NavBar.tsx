@@ -11,14 +11,19 @@ import {
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import BaseButton from './common/basebutton/BaseButton';
 import { FiMapPin, FiMenu } from 'react-icons/fi';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import ProfileMenu from '@/components/features/profile/ProfileMenu';
 import { logout as logoutAPI } from '@/api/logout';
+import RegionModal from '@/components/common/region/RegionModal';
+import { parseRegionFromAPI } from '@/utils/region';
 
 const NavBar = () => {
   const isMobile = useBreakpointValue({ base: true, md: false });
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isRegionModalOpen, setIsRegionModalOpen] = useState(false);
+  const [selectedProvince, setSelectedProvince] = useState<string[]>([]);
+  const [selectedDistrict, setSelectedDistrict] = useState<string[]>([]);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -29,6 +34,15 @@ const NavBar = () => {
   // 관리자 페이지에서는 NavBar를 숨김
   const isAdminPage = location.pathname.startsWith('/admin');
 
+  // 사용자 정보에서 지역 정보 초기화
+  useEffect(() => {
+    if (user?.location) {
+      const { province, district } = parseRegionFromAPI(user.location, ' ');
+      setSelectedProvince(province);
+      setSelectedDistrict(district);
+    }
+  }, [user?.location]);
+
   const handleLogout = async () => {
     try {
       await logoutAPI();
@@ -36,6 +50,23 @@ const NavBar = () => {
       doLogout();
       navigate('/login');
     }
+  };
+
+  // 지역 표시 텍스트 생성
+  const getRegionDisplayText = () => {
+    if (selectedDistrict.length > 0) {
+      return selectedDistrict[0];
+    }
+    if (selectedProvince.length > 0) {
+      return selectedProvince[0];
+    }
+    // 사용자 정보에 지역이 있으면 사용
+    if (user?.location) {
+      const parts = user.location.split(' ');
+      return parts.length > 1 ? parts[1] : parts[0];
+    }
+    // 지역이 선택되지 않았을 때
+    return '지역을 선택해주세요';
   };
 
   // 관리자 네비게이션
@@ -140,9 +171,10 @@ const NavBar = () => {
             boxShadow="none"
             _active={{ bg: 'gray.300' }}
             _disabled={{ opacity: 1 }}
+            onClick={() => setIsRegionModalOpen(true)}
           >
             <FiMapPin style={{ marginRight: '8px' }} />
-            봉명동
+            {getRegionDisplayText()}
           </BaseButton>
 
           {/* 모바일에서는 햄버거 메뉴, 데스크톱에서는 로그인/프로필 메뉴 */}
@@ -310,6 +342,16 @@ const NavBar = () => {
             </BaseButton>
           )}
         </HStack>
+
+        {/* 지역 선택 모달 */}
+        <RegionModal
+          open={isRegionModalOpen}
+          onOpenChange={(details) => setIsRegionModalOpen(details.open)}
+          province={selectedProvince}
+          district={selectedDistrict}
+          onProvinceChange={setSelectedProvince}
+          onDistrictChange={setSelectedDistrict}
+        />
       </Flex>
     </Box>
   );

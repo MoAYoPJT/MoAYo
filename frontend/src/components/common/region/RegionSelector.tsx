@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, type RefObject } from 'react';
 import { VStack } from '@chakra-ui/react';
 import Dropdown, {
   type DropdownOption,
@@ -22,6 +22,8 @@ export interface RegionSelectorProps {
   provincePlaceholder?: string;
   /** 구/군 placeholder */
   districtPlaceholder?: string;
+  /** Portal container (모달 내부에서 사용할 때 필요) */
+  portalContainer?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -38,6 +40,7 @@ const RegionSelector = ({
   size = 'md',
   provincePlaceholder = '시/도 선택',
   districtPlaceholder = '시/군/구 선택',
+  portalContainer,
 }: RegionSelectorProps) => {
   const [availableDistricts, setAvailableDistricts] = useState<
     DropdownOption[]
@@ -47,14 +50,18 @@ const RegionSelector = ({
   // 시/도 변경 시 구/군 목록 업데이트
   useEffect(() => {
     const currentProvinceValue = province.length > 0 ? province[0] : '';
-    const prevProvinceValue = prevProvinceRef.current.length > 0 ? prevProvinceRef.current[0] : '';
+    const prevProvinceValue =
+      prevProvinceRef.current.length > 0 ? prevProvinceRef.current[0] : '';
 
     if (province.length > 0) {
       const provinceValue = province[0];
       setAvailableDistricts(DISTRICTS[provinceValue] || []);
-      
+
       // 시/도가 실제로 변경된 경우에만 구/군 선택 초기화
-      if (currentProvinceValue !== prevProvinceValue && prevProvinceValue !== '') {
+      if (
+        currentProvinceValue !== prevProvinceValue &&
+        prevProvinceValue !== ''
+      ) {
         onDistrictChange([]);
       }
     } else {
@@ -78,6 +85,7 @@ const RegionSelector = ({
         fullWidth
         size={size}
         disabled={disabled}
+        portalContainer={portalContainer}
       />
       <Dropdown
         options={availableDistricts}
@@ -87,10 +95,10 @@ const RegionSelector = ({
         fullWidth
         size={size}
         disabled={disabled || availableDistricts.length === 0}
+        portalContainer={portalContainer}
       />
     </VStack>
   );
 };
 
 export default RegionSelector;
-

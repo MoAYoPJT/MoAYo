@@ -18,7 +18,7 @@ from .auth.router import router as auth
 from .users.router import router as users
 from .admin.router import router as admin
 from .admin import models as admin_models
-from .users import models as user_models  
+from .users import models as user_models
 from .announcements.router import router as announcements
 from .bookmark.router import router as bookmark
 
