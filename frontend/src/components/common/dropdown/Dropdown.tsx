@@ -1,9 +1,10 @@
-import { forwardRef } from "react";
+import { forwardRef } from 'react';
 import {
   Select as ChakraSelect,
   Portal,
   createListCollection,
-} from "@chakra-ui/react";
+} from '@chakra-ui/react';
+import type { RefObject } from 'react';
 
 export interface DropdownOption {
   label: string;
@@ -29,12 +30,12 @@ export interface DropdownProps {
    * 크기
    * @default "md"
    */
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   /**
    * 변형 스타일
    * @default "outline"
    */
-  variant?: "outline" | "subtle";
+  variant?: 'outline' | 'subtle';
   /**
    * 비활성화 여부
    * @default false
@@ -66,6 +67,10 @@ export interface DropdownProps {
    * name 속성 (form 제출용)
    */
   name?: string;
+  /**
+   * Portal container (모달 내부에서 사용할 때 필요)
+   */
+  portalContainer?: RefObject<HTMLElement | null>;
 }
 
 const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
@@ -73,9 +78,9 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
     {
       options,
       label,
-      placeholder = "선택하세요",
-      size = "md",
-      variant = "outline",
+      placeholder = '선택하세요',
+      size = 'md',
+      variant = 'outline',
       disabled = false,
       required = false,
       fullWidth = false,
@@ -83,6 +88,7 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
       defaultValue,
       onValueChange,
       name,
+      portalContainer,
     },
     ref
   ) => {
@@ -98,7 +104,7 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
         variant={variant}
         disabled={disabled}
         required={required}
-        width={fullWidth ? "full" : undefined}
+        width={fullWidth ? 'full' : undefined}
         value={value}
         defaultValue={defaultValue}
         onValueChange={onValueChange}
@@ -115,9 +121,32 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
             <ChakraSelect.Indicator />
           </ChakraSelect.IndicatorGroup>
         </ChakraSelect.Control>
-        <Portal>
-          <ChakraSelect.Positioner>
-            <ChakraSelect.Content>
+        <Portal container={portalContainer}>
+          <ChakraSelect.Positioner style={{ zIndex: 9999 }}>
+            <ChakraSelect.Content
+              maxH="300px"
+              overflowY="auto"
+              style={{
+                scrollbarWidth: 'thin',
+                scrollbarColor: '#cbd5e0 #f7fafc',
+              }}
+              css={{
+                '&::-webkit-scrollbar': {
+                  width: '8px',
+                },
+                '&::-webkit-scrollbar-track': {
+                  background: '#f7fafc',
+                  borderRadius: '4px',
+                },
+                '&::-webkit-scrollbar-thumb': {
+                  background: '#cbd5e0',
+                  borderRadius: '4px',
+                },
+                '&::-webkit-scrollbar-thumb:hover': {
+                  background: '#a0aec0',
+                },
+              }}
+            >
               {options.map((option) => (
                 <ChakraSelect.Item key={option.value} item={option}>
                   {option.label}
@@ -132,6 +161,6 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
   }
 );
 
-Dropdown.displayName = "Dropdown";
+Dropdown.displayName = 'Dropdown';
 
 export default Dropdown;

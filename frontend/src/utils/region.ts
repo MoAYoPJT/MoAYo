@@ -41,4 +41,3 @@ export const parseRegionFromAPI = (
     district: [parts[1]],
   };
 };
-

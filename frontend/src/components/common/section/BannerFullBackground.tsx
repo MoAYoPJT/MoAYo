@@ -107,9 +107,9 @@ export default function BannerFullBackground({
           <Text fontSize="lg" fontWeight="500" opacity={0.95}>
             {title}
           </Text>
-          <Text fontSize="2xl" fontWeight="600" mt={1}>
+          <Box fontSize="2xl" fontWeight="600" mt={1} as="div" color="white">
             {highlight}
-          </Text>
+          </Box>
           <Text fontSize="sm" mt={3} opacity={0.9}>
             {description}
           </Text>
