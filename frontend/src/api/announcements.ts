@@ -76,7 +76,7 @@ export const getMainAnnouncements =
  */
 export const getAllNoticesAPI = async (
   page: number = 1,
-  pageSize: number = 100
+  pageSize: number = 50
 ): Promise<NoticeSearchResponse> => {
   return getRequest<NoticeSearchResponse>(
     `/announcements/search/notice?page=${page}&page_size=${pageSize}`
