@@ -72,15 +72,19 @@ export const getMainAnnouncements =
  *
  * @param page - 조회할 페이지 (기본값: 1)
  * @param pageSize - 페이지 크기 (기본값: 100)
+ * @param location - 지역 정보 (선택, 예: "서울특별시 성동구")
  * @returns Promise<NoticeSearchResponse> - 공지사항 목록과 페이지네이션 메타데이터
  */
 export const getAllNoticesAPI = async (
   page: number = 1,
-  pageSize: number = 50
+  pageSize: number = 50,
+  location?: string | null
 ): Promise<NoticeSearchResponse> => {
-  return getRequest<NoticeSearchResponse>(
-    `/announcements/search/notice?page=${page}&page_size=${pageSize}`
-  );
+  let url = `/announcements/search/notice?page=${page}&page_size=${pageSize}`;
+  if (location) {
+    url += `&location=${encodeURIComponent(location)}`;
+  }
+  return getRequest<NoticeSearchResponse>(url);
 };
 
 /**
@@ -89,15 +93,19 @@ export const getAllNoticesAPI = async (
  *
  * @param page - 조회할 페이지 (기본값: 1)
  * @param pageSize - 페이지 크기 (기본값: 100)
+ * @param location - 지역 정보 (선택, 예: "서울특별시 성동구")
  * @returns Promise<NoticeSearchResponse> - 축제 목록과 페이지네이션 메타데이터
  */
 export const getAllFestivalsAPI = async (
   page: number = 1,
-  pageSize: number = 100
+  pageSize: number = 100,
+  location?: string | null
 ): Promise<NoticeSearchResponse> => {
-  return getRequest<NoticeSearchResponse>(
-    `/announcements/search/festival?page=${page}&page_size=${pageSize}`
-  );
+  let url = `/announcements/search/festival?page=${page}&page_size=${pageSize}`;
+  if (location) {
+    url += `&location=${encodeURIComponent(location)}`;
+  }
+  return getRequest<NoticeSearchResponse>(url);
 };
 
 /**

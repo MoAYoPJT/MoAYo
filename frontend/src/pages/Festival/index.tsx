@@ -7,11 +7,13 @@ import {
   type NoticeListItem,
 } from '@/mocks/api';
 import { getAllFestivalsAPI } from '@/api/announcements';
+import { useRegionStore } from '@/stores/regionStore';
 
 const FestivalListPage = () => {
   const navigate = useNavigate();
   const [festivals, setFestivals] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const locationString = useRegionStore((s) => s.locationString);
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
@@ -24,7 +26,7 @@ const FestivalListPage = () => {
           const data = await getAllFestivalsMock();
           setFestivals(data);
         } else {
-          const response = await getAllFestivalsAPI(1, 50);
+          const response = await getAllFestivalsAPI(1, 50, locationString);
           // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
           setFestivals(
             response.items.map((item) => ({
@@ -47,7 +49,7 @@ const FestivalListPage = () => {
       }
     };
     fetchFestivals();
-  }, [useMockAPI]);
+  }, [useMockAPI, locationString]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);

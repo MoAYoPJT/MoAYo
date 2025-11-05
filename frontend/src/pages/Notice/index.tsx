@@ -8,11 +8,13 @@ import {
 } from '@/mocks/api';
 import { getAllNoticesAPI } from '@/api/announcements';
 import BannerSection from '@/components/common/section/BannerSection';
+import { useRegionStore } from '@/stores/regionStore';
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
   const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const locationString = useRegionStore((s) => s.locationString);
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
@@ -25,7 +27,7 @@ const NoticeListPage = () => {
           const data = await getAllNoticesMock();
           setNotices(data);
         } else {
-          const response = await getAllNoticesAPI(1, 50);
+          const response = await getAllNoticesAPI(1, 50, locationString);
           // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
           setNotices(
             response.items.map((item) => ({
@@ -49,7 +51,7 @@ const NoticeListPage = () => {
     };
 
     fetchNotices();
-  }, [useMockAPI]);
+  }, [useMockAPI, locationString]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);

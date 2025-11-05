@@ -17,6 +17,7 @@ import ProfileMenu from '@/components/features/profile/ProfileMenu';
 import { logout as logoutAPI } from '@/api/logout';
 import RegionModal from '@/components/common/region/RegionModal';
 import { parseRegionFromAPI } from '@/utils/region';
+import { useRegionStore } from '@/stores/regionStore';
 
 const NavBar = () => {
   const isMobile = useBreakpointValue({ base: true, md: false });
@@ -30,18 +31,40 @@ const NavBar = () => {
   const user = useAuthStore((s) => s.user);
   const doLogout = useAuthStore((s) => s.logout);
   const username = user?.username || null;
+  const setRegion = useRegionStore((s) => s.setRegion);
+  const regionStoreProvince = useRegionStore((s) => s.province);
+  const regionStoreDistrict = useRegionStore((s) => s.district);
 
   // 관리자 페이지에서는 NavBar를 숨김
   const isAdminPage = location.pathname.startsWith('/admin');
 
-  // 사용자 정보에서 지역 정보 초기화
+  // 사용자 정보에서 지역 정보 초기화 및 기본값 설정
   useEffect(() => {
     if (user?.location) {
       const { province, district } = parseRegionFromAPI(user.location, ' ');
-      setSelectedProvince(province);
-      setSelectedDistrict(district);
+      // 파싱된 지역이 유효하면 설정
+      if (province.length > 0 && district.length > 0) {
+        setSelectedProvince(province);
+        setSelectedDistrict(district);
+        setRegion(province, district);
+        return;
+      }
     }
-  }, [user?.location]);
+    // 지역이 없거나 유효하지 않으면 기본값으로 성동구 설정
+    const defaultProvince = ['서울특별시'];
+    const defaultDistrict = ['성동구'];
+    setSelectedProvince(defaultProvince);
+    setSelectedDistrict(defaultDistrict);
+    setRegion(defaultProvince, defaultDistrict);
+  }, [user?.location, setRegion]);
+
+  // 지역 store와 동기화 (초기 마운트 시)
+  useEffect(() => {
+    if (regionStoreProvince.length > 0 && regionStoreDistrict.length > 0) {
+      setSelectedProvince(regionStoreProvince);
+      setSelectedDistrict(regionStoreDistrict);
+    }
+  }, [regionStoreProvince, regionStoreDistrict]);
 
   const handleLogout = async () => {
     try {
@@ -349,8 +372,17 @@ const NavBar = () => {
           onOpenChange={(details) => setIsRegionModalOpen(details.open)}
           province={selectedProvince}
           district={selectedDistrict}
-          onProvinceChange={setSelectedProvince}
-          onDistrictChange={setSelectedDistrict}
+          onProvinceChange={(value) => {
+            setSelectedProvince(value);
+          }}
+          onDistrictChange={(value) => {
+            setSelectedDistrict(value);
+          }}
+          onConfirm={() => {
+            // 지역 변경 시 store 업데이트
+            // locationString이 변경되면 Notice/Festival 페이지의 useEffect가 자동으로 재실행됨
+            setRegion(selectedProvince, selectedDistrict);
+          }}
         />
       </Flex>
     </Box>
