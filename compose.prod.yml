@@ -2,7 +2,7 @@ services:
     backend:
         build: ./backend
         ports:
-          - "8000:8000"
+            - "8000:8000"
         env_file:
             - .env.production
         depends_on:
@@ -13,9 +13,15 @@ services:
         build:
             context: .
             dockerfile: ./nginx/Dockerfile
+            args:
+                VITE_APP_ENV: ${VITE_APP_ENV}
+                VITE_BASE_URL: ${VITE_BASE_URL}
+                VITE_USE_MOCK_API: ${VITE_USE_MOCK_API}
         ports:
             - "80:80"
             - "443:443"
+        env_file:
+            - .env.production
         volumes:
             # - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
             - /etc/letsencrypt:/etc/letsencrypt:ro
@@ -70,14 +76,11 @@ services:
     #         - /var/run/docker.sock:/var/run/docker.sock
     #     restart: always
 
-
-
 networks:
-  shared_net:
-      external: true
-      name: shared_network
+    shared_net:
+        external: true
+        name: shared_network
 
 volumes:
     n8n_data:
     postgres_data:
-

@@ -3,11 +3,19 @@ FROM node:18-alpine AS build-frontend
 
 WORKDIR /app/frontend
 
+ARG VITE_APP_ENV
+ARG VITE_BASE_URL
+ARG VITE_USE_MOCK_API
+
+ENV VITE_APP_ENV=$VITE_APP_ENV
+ENV VITE_BASE_URL=$VITE_BASE_URL
+ENV VITE_USE_MOCK_API=$VITE_USE_MOCK_API
+
 COPY frontend/package*.json .
 RUN npm install
 
 COPY frontend/. .
-RUN npm run build -- --force
+RUN npm run build --force
 
 # Stage 2: Serve with Nginx
 FROM nginx:1.28.0-alpine
