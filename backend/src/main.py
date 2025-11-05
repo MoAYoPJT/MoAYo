@@ -18,7 +18,7 @@ from .auth.router import router as auth
 from .users.router import router as users
 from .admin.router import router as admin
 from .admin import models as admin_models
-from .users import models as user_models  
+from .users import models as user_models
 from .announcements.router import router as announcements
 from .bookmark.router import router as bookmark
 
@@ -42,7 +42,11 @@ app = FastAPI(
 bearer_scheme = HTTPBearer()
 
 origins = [
-    "*"
+    "http://localhost",
+    "http://localhost:80",
+    "http://127.0.0.1",
+    "http://127.0.0.1:80",
+    "https://k13s301.p.ssafy.io"
 ]
 
 app.add_middleware(
