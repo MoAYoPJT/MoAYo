@@ -1,0 +1,1021 @@
+#!/usr/bin/env python3
+"""
+Extracts main content from URLs in extracted_contents.json.
+Handles both static and dynamic web pages using requests + BeautifulSoup and Selenium.
+Cleans boilerplate text from the extracted content.
+"""
+
+import os
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import json
+import logging
+import time
+from typing import Optional, List, Dict
+import re
+import requests
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin, urlparse, parse_qs, unquote
+import certifi
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException, WebDriverException
+from tqdm import tqdm
+from webdriver_manager.chrome import ChromeDriverManager
+from selenium.webdriver.chrome.service import Service as ChromeService
+from selenium.webdriver.chrome.options import Options
+from requests.adapters import HTTPAdapter, Retry
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
+
+USER_AGENT = (
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+    'AppleWebKit/537.36 (KHTML, like Gecko) '
+    'Chrome/91.0.4472.124 Safari/537.36'
+)
+
+# Content selector patterns to try
+CONTENT_SELECTORS = [
+    '#post_content',  # 서울시청 WordPress 본문
+    '#view_ct',  # 서울시청 본문 컨테이너
+    '.ntt_cn_container',  # 성동구청 본문 컨테이너
+    'article',
+    'main',
+    '.content',
+    '.article-content',
+    '.post-content',
+    '.news-content',
+    '.board-content',
+    '.view-content',
+    '.detail-content',
+    '#content',
+    '.txt-content',
+    '.content-txt',
+    '.detail',
+    '.view-txt',
+    '.article',
+    '.contents'
+]
+
+# File extensions for downloadable attachments
+ATTACHMENT_EXTENSIONS = [
+    '.pdf', '.hwp', '.hwpx', '.zip', '.7z', '.rar',
+    '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx',
+    '.jpg', '.jpeg', '.png', '.gif', '.bmp', '.txt'
+]
+
+DOWNLOAD_DIR = 'data/downloads'
+
+def sanitize_filename(filename):
+    """Remove invalid characters from a filename."""
+    return re.sub(r'[\\/*?:"<>|]', "", filename)
+
+
+class ContentExtractor:
+    def __init__(self):
+        self.session = requests.Session()
+        retries = Retry(total=3, backoff_factor=1, status_forcelist=[429, 500, 502, 503, 504])
+        self.session.mount('http://', HTTPAdapter(max_retries=retries))
+        self.session.mount('https://', HTTPAdapter(max_retries=retries))
+
+        self.thread_local = threading.local()
+        self.office_base_urls = self._load_office_base_urls()
+
+        # Create download directory
+        if not os.path.exists(DOWNLOAD_DIR):
+            os.makedirs(DOWNLOAD_DIR)
+
+    def _load_office_base_urls(self):
+        """Load office names to base URLs mapping from local_sites.csv."""
+        office_map = {}
+        try:
+            with open('data/local_sites.csv', 'r', encoding='utf-8') as f:
+                from csv import DictReader
+                reader = DictReader(f, delimiter=';')
+                for row in reader:
+                    # Clean office name (remove '청' suffix for matching)
+                    office_name = row.get('지자체명', '').strip() + '청'
+                    base_url = row.get('홈페이지', '').strip()
+                    if office_name and base_url:
+                        office_map[office_name] = base_url
+        except Exception as e:
+            logger.warning(f"Could not load office base URLs: {e}")
+
+        # Add any missing mappings based on data patterns
+        additions = {
+            '서대문구청': 'http://www.sdm.go.kr',
+            '중구청': 'http://www.junggu.seoul.kr',
+            '종로구청': 'http://www.jongno.go.kr',
+            '용산구청': 'http://www.yongsan.go.kr',
+            '성동구청': 'http://www.sd.go.kr',
+            '강남구청': 'http://www.gangnam.go.kr',
+            '송파구청': 'http://www.songpa.go.kr',
+            '부산진구청': 'http://www.busanjin.go.kr',
+            '북구청': 'http://www.bukgu.ulsan.kr',
+            '기장군청': 'http://www.gijang.go.kr',
+            '동구청': 'http://www.bsdonggu.go.kr',
+            '남구청': 'http://www.bsnamgu.go.kr',
+            '수영구청': 'http://www.suyeong.go.kr'
+        }
+        office_map.update(additions)
+
+        return office_map
+
+    def __del__(self):
+        self.close_driver()
+
+    def close_driver(self):
+        """Close the WebDriver for the current thread."""
+        driver = getattr(self.thread_local, 'driver', None)
+        if driver:
+            try:
+                driver.quit()
+                self.thread_local.driver = None
+                logger.info("Selenium WebDriver for thread closed.")
+            except Exception as e:
+                logger.error(f"Error closing WebDriver: {e}")
+
+    def get_driver(self):
+        """Get or initialize a WebDriver instance for the current thread."""
+        driver = getattr(self.thread_local, 'driver', None)
+        if driver is None:
+            chrome_options = Options()
+            chrome_options.add_argument("--headless")
+            chrome_options.add_argument("--disable-gpu")
+            chrome_options.add_argument("--no-sandbox")
+            chrome_options.add_argument("--disable-dev-shm-usage")
+            chrome_options.add_argument(f"user-agent={USER_AGENT}")
+            chrome_options.add_argument("--log-level=3")
+            chrome_options.add_experimental_option('excludeSwitches', ['enable-logging'])
+
+            service = ChromeService(ChromeDriverManager().install())
+            driver = webdriver.Chrome(service=service, options=chrome_options)
+            self.thread_local.driver = driver
+            logger.info("New Selenium WebDriver initialized for thread.")
+        return driver
+
+    def normalize_url(self, url: str, office: str) -> Optional[str]:
+        """
+        Convert relative URLs or JavaScript URLs to full URLs.
+        Returns None if URL cannot be normalized.
+        """
+        if not url or url.strip() == '':
+            return None
+
+        url = url.strip()
+
+        if url.startswith('http://') or url.startswith('https://'):
+            return url
+
+        # Handle JavaScript URLs
+        if url.startswith('javascript:'):
+            base_url = self.office_base_urls.get(office)
+            if not base_url:
+                logger.warning(f"JavaScript URL detected but no base URL for {office}: {url}")
+                return None
+
+            # Try to extract parameters from JavaScript calls
+            # Common patterns: goView('param'), viewMove('param'), goDetail('param'), etc.
+            js_matches = re.findall(r"goView\(['\"]([^\"']+)['\"]*\)|viewMove\(['\"]([^\"']+)['\"]*\)|goDetail\(['\"]([^\"']+)['\"]*\)", url)
+
+            if js_matches:
+                param = js_matches[0][0] or js_matches[0][1] or js_matches[0][2]
+
+                # Try different URL patterns based on office
+                possible_patterns = []
+
+                # Common news/board detail patterns
+                if 'sdm' in base_url:  # 서대문구청
+                    possible_patterns = [
+                        f"{base_url.rstrip('/')}/news/news/newsDetail.do?newsId={param}",
+                        f"{base_url.rstrip('/')}/portal/bbs/selectBbsNttView.do?key=293&id=&bbsNo=4&nttNo={param}",
+                    ]
+                elif 'yjung' in base_url.lower() or 'junggu' in base_url.lower():  # 중구청 (서울)
+                    possible_patterns = [
+                        f"{base_url.rstrip('/')}/content.do?cmsid=14231&mode=view&cid={param}",
+                        f"{base_url.rstrip('/')}/portal/bbs/selectBbsNttView.do?bbsNo=41&nttNo={param}",
+                    ]
+                elif 'jongno' in base_url.lower():  # 종로구청
+                    possible_patterns = [
+                        f"{base_url.rstrip('/')}/portal/bbs/B0000041/view.do?nttId={param}",
+                    ]
+                else:
+                    # Generic patterns for other offices
+                    possible_patterns = [
+                        f"{base_url.rstrip('/')}/portal/bbs/B0000041/view.do?nttId={param}",
+                        f"{base_url.rstrip('/')}/www/selectBbsNttView.do?key=283&bbsNo=42&nttNo={param}",
+                        f"{base_url.rstrip('/')}/news/news/newsDetail.do?newsId={param}",
+                    ]
+
+                # For now, return the first pattern and let extraction handle failures
+                resolved_url = possible_patterns[0]
+                logger.info(f"Resolved JavaScript URL {url} to {resolved_url}")
+                return resolved_url
+
+            else:
+                logger.warning(f"Could not parse JavaScript URL: {url}")
+                return None
+
+        # Try relative URLs with base URL
+        base_url = self.office_base_urls.get(office)
+        if base_url:
+            full_url = urljoin(base_url, url)
+            logger.info(f"Resolved relative URL {url} to {full_url}")
+            return full_url
+        else:
+            logger.warning(f"Relative URL {url} but no base URL for office {office}")
+            return None
+
+    # --- START: MODIFIED FUNCTION ---
+    def _download_attachment(self, file_url: str, office: str) -> Optional[Dict[str, str]]:
+        """Downloads a file from a URL, intelligently finding the filename."""
+        try:
+            if file_url.startswith('javascript:'):
+                logger.warning(f"Skipping JavaScript link in download: {file_url}")
+                return None
+                
+            logger.info(f"Downloading attachment: {file_url}")
+            headers = {'User-Agent': USER_AGENT}
+            
+            # Use stream=True to get headers first without downloading the whole file
+            response = self.session.get(file_url, headers=headers, timeout=30, stream=True, verify=certifi.where())
+            response.raise_for_status()
+
+            # --- START NEW FILENAME LOGIC ---
+            filename = None
+            
+            # 1. Try Content-Disposition (Most reliable)
+            if 'Content-Disposition' in response.headers:
+                disposition = response.headers['Content-Disposition']
+                # Handles 'filename="...".' and 'filename*=UTF-8''...'
+                fn_matches = re.findall(r'filename\*?=(?:UTF-8\'\')?([^;]+)', disposition, re.IGNORECASE)
+                if fn_matches:
+                    filename = unquote(fn_matches[0].strip('"'))
+                    logger.debug(f"Filename from Content-Disposition: {filename}")
+
+            # 2. Try URL Query Parameters (Second most reliable)
+            parsed_url = urlparse(file_url)
+            if not filename:
+                query_params = parse_qs(parsed_url.query)
+                # Check for 'streFileNm' (as in user example) first
+                for key in ['streFileNm', 'filename', 'fileName', 'file']:
+                    if key in query_params:
+                        filename = query_params[key][0]
+                        logger.debug(f"Filename from query param '{key}': {filename}")
+                        break
+            
+            # 3. Try URL Path (Least reliable)
+            if not filename:
+                filename_from_path = os.path.basename(parsed_url.path)
+                # Check if it's a *real* filename, not a script (e.g., Download.do)
+                if any(filename_from_path.lower().endswith(ext) for ext in ATTACHMENT_EXTENSIONS):
+                    filename = filename_from_path
+                    logger.debug(f"Filename from URL path: {filename}")
+                else:
+                    logger.debug(f"Skipping path filename '{filename_from_path}' as it looks like a script.")
+
+            # 4. Fallback (if still no good name)
+            if not filename:
+                # Use the script name (like "Download.do") but add a unique timestamp
+                filename_from_path = os.path.basename(parsed_url.path)
+                filename = f"{filename_from_path or 'download'}_{int(time.time())}"
+                logger.warning(f"Could not find real filename, using fallback: {filename}")
+            # --- END NEW FILENAME LOGIC ---
+
+            # Check for HTML content, *unless* the filename explicitly has a valid extension
+            is_html = 'text/html' in response.headers.get('Content-Type', '')
+            has_valid_extension = any(filename.lower().endswith(ext) for ext in ATTACHMENT_EXTENSIONS)
+
+            if is_html and not has_valid_extension:
+                logger.warning(f"Skipping download for {file_url} as it appears to be an HTML page.")
+                response.close() # Close the stream
+                return None
+
+            # Sanitize and create a unique local path
+            original_filename = filename 
+            sanitized_filename_base = sanitize_filename(f"{office}_{original_filename}")
+            local_path = os.path.join(DOWNLOAD_DIR, sanitized_filename_base)
+
+            # Handle potential filename collisions (e.g., two "Download.do")
+            counter = 1
+            base, ext = os.path.splitext(local_path)
+            while os.path.exists(local_path):
+                local_path = f"{base}_{counter}{ext}"
+                counter += 1
+                
+            with open(local_path, 'wb') as f:
+                for chunk in response.iter_content(chunk_size=8192):
+                    f.write(chunk)
+
+            logger.info(f"Saved attachment to {local_path}")
+            return {
+                "filename": original_filename, # Use the good filename we found
+                "original_url": file_url,
+                "local_path": local_path
+            }
+
+        except requests.exceptions.RequestException as e:
+            logger.error(f"Failed to download {file_url}: {e}")
+            return None
+        except Exception as e:
+            # Ensure stream is closed if an error happens *after* the request
+            if 'response' in locals() and response:
+                response.close()
+            logger.error(f"Unexpected error in _download_attachment for {file_url}: {e}")
+            return None
+    # --- END: MODIFIED FUNCTION ---
+
+    def extract_static_content(self, url: str, office: str) -> (Optional[str], List[Dict]):
+        """Extract content using requests + BeautifulSoup."""
+        try:
+            logger.debug(f"Fetching static content from: {url} for office: {office}")
+            headers = {'User-Agent': USER_AGENT}
+            response = self.session.get(url, headers=headers, timeout=15, verify=certifi.where())
+            response.raise_for_status()
+
+            soup = BeautifulSoup(response.content, 'lxml')
+
+            # Try different selectors
+            content_element = None
+            for selector in CONTENT_SELECTORS:
+                element = soup.select_one(selector)
+                if element:
+                    content_element = element
+                    break
+
+            if not content_element:
+                # Fallback: find largest text block
+                text_elements = soup.find_all('div', class_=lambda x: x and ('content' in x or 'article' in x))
+                if text_elements:
+                    text_elements.sort(key=lambda x: len(x.get_text()), reverse=True)
+                    content_element = text_elements[0]
+
+            text_content = None
+            attachments = []
+            processed_urls = set() # To avoid downloading the same file multiple times
+
+            # 성동구청: 첨부파일은 테이블 전체에서 찾아야 하므로, 본문 추출 전에 별도로 저장
+            attachment_search_element = None
+
+            if content_element:
+                # 성동구청: 본문 컨테이너가 선택되었는지 확인하고, 테이블 메타데이터 제거
+                if '성동구청' in office or 'sd.go.kr' in url:
+                    # 첨부파일 검색용으로 soup 전체 또는 테이블 전체 사용
+                    # 테이블이 있는 경우 테이블 전체를, 없으면 soup 전체를 사용
+                    table = soup.select_one('table.p-table')
+                    if table:
+                        attachment_search_element = table
+                    else:
+                        attachment_search_element = soup
+                    
+                    # .ntt_cn_container가 선택되었는지 확인
+                    ntt_container = content_element.select_one('.ntt_cn_container')
+                    if ntt_container:
+                        # 본문 컨테이너만 사용 (텍스트 추출용)
+                        content_element = ntt_container
+                    else:
+                        # 테이블이 선택된 경우, 본문 컨테이너를 찾아서 사용
+                        ntt_container = soup.select_one('.ntt_cn_container')
+                        if ntt_container:
+                            content_element = ntt_container
+                        else:
+                            # 테이블 메타데이터 제거 (담당부서, 문의처 등)
+                            for tr in content_element.find_all('tr'):
+                                th = tr.find('th')
+                                if th and th.get_text(strip=True) in ['담당부서', '문의처', '첨부파일']:
+                                    tr.decompose()
+                                # 제목 행 제거
+                                if tr.get('class') and 'p-table__subject' in tr.get('class'):
+                                    tr.decompose()
+                
+                # 서울시청: 평가 시스템 및 불필요한 요소 제거 (텍스트 추출 전에 먼저 제거)
+                if '서울특별시청' in office or '서울시청' in office or 'news.seoul.go.kr' in url:
+                    # 평가 시스템 제거
+                    for rating_elem in content_element.find_all(['div', 'form'], class_=lambda x: x and ('rating' in str(x).lower() or 'satisfaction' in str(x).lower())):
+                        rating_elem.decompose()
+                    # SNS 공유 버튼 제거
+                    for sns_elem in content_element.find_all(['div', 'ul'], class_=lambda x: x and ('sns' in str(x).lower() or 'scrap' in str(x).lower())):
+                        sns_elem.decompose()
+                    # 댓글 영역 제거 - 직접 클래스명으로도 찾기
+                    for comment_elem in content_element.find_all(['div', 'section'], class_='comment_eungdapso'):
+                        comment_elem.decompose()
+                    # 댓글 영역 제거 (class로 찾기)
+                    for comment_elem in content_element.find_all(['div', 'section'], class_=lambda x: x and ('comment' in str(x).lower() or 'eungdapso' in str(x).lower())):
+                        comment_elem.decompose()
+                    # 댓글 영역 제거 (id로 찾기)
+                    for comment_elem in content_element.find_all(['div', 'section'], id=lambda x: x and ('comment' in str(x).lower() or 'livere' in str(x).lower())):
+                        comment_elem.decompose()
+                    # 메일 박스 제거 - 직접 클래스명으로도 찾기
+                    for mail_elem in content_element.find_all(['div', 'form'], class_='mail_box'):
+                        mail_elem.decompose()
+                    for mail_elem in content_element.find_all(['div', 'form'], class_=lambda x: x and ('mail' in str(x).lower())):
+                        mail_elem.decompose()
+                    # 공공누리 정보 제거 - 직접 id로도 찾기
+                    for ccl_elem in content_element.find_all(['div'], id='content_manager_info'):
+                        ccl_elem.decompose()
+                    for ccl_elem in content_element.find_all(['div'], id=lambda x: x and ('content_manager' in str(x).lower())):
+                        ccl_elem.decompose()
+                    # 버튼 그룹 (목록 버튼 등) 제거 - 직접 클래스명으로도 찾기
+                    for btn_elem in content_element.find_all(['div', 'a'], class_='btn-back-list'):
+                        btn_elem.decompose()
+                    for btn_elem in content_element.find_all(['div', 'a'], class_=lambda x: x and ('btn' in str(x).lower() and 'back' in str(x).lower())):
+                        btn_elem.decompose()
+                
+                # 이미지만 있는 경우 먼저 확인 (텍스트 추출 전)
+                images = content_element.find_all('img')
+                if images:
+                    # 임시로 텍스트 추출해서 이미지만 있는지 확인
+                    temp_content = content_element.get_text(separator='\n', strip=True)
+                    # 텍스트가 거의 없고 이미지만 있는 경우
+                    if len(temp_content.strip()) < 50:
+                        image_urls = []
+                        image_alts = []
+                        for img in images:
+                            src = img.get('src', '')
+                            if src:
+                                img_url = urljoin(url, src)
+                                image_urls.append(img_url)
+                            alt = img.get('alt', '').strip()
+                            if alt and alt not in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']:
+                                image_alts.append(alt)
+                        
+                        if image_urls:
+                            # og:description 메타 태그 확인
+                            og_desc = soup.find('meta', property='og:description')
+                            if og_desc:
+                                desc = og_desc.get('content', '').strip()
+                                if desc and len(desc) > 10:
+                                    text_content = f"[이미지 콘텐츠]\n{desc}\n\n이미지 {len(image_urls)}개 포함"
+                                else:
+                                    text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
+                            else:
+                                text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
+                            
+                            if image_alts:
+                                text_content += f"\n\n이미지 설명: {', '.join(image_alts[:5])}"
+                            
+                            # 이미지만 있는 경우 attachments에 이미지 URL 추가
+                            for img_url in image_urls:
+                                attachments.append({
+                                    "filename": os.path.basename(img_url) or "image",
+                                    "original_url": img_url,
+                                    "local_path": None
+                                })
+                            
+                            return text_content, attachments
+                
+                # --- START: MODIFIED ATTACHMENT LOGIC ---
+                # 성동구청의 경우 첨부파일은 테이블 전체에서 찾아야 함
+                attachment_search_target = attachment_search_element if attachment_search_element else content_element
+                for link in attachment_search_target.find_all('a', href=True):
+                    href = link.get('href', '')
+                    link_text = link.get_text().lower().strip()
+                    href_lower = href.lower()
+
+                    # Check if href or link text indicates a file extension
+                    is_attachment_link = (
+                        any(href_lower.endswith(ext) for ext in ATTACHMENT_EXTENSIONS) or
+                        any(link_text.endswith(ext) for ext in ATTACHMENT_EXTENSIONS) or
+                        'downloadBbsFile' in href_lower or  # 성동구청 첨부파일 다운로드 링크
+                        '/file/' in href_lower and '/download.do' in href_lower  # 강남구청 첨부파일 다운로드 링크
+                    )
+
+                    if is_attachment_link:
+                        # Skip common "do-nothing" javascript links
+                        if href.startswith('javascript:void') or href == '#':
+                            continue
+                        
+                        # Skip image preview/zoom links (이미지 확대보기 링크 제외)
+                        link_text_full = link.get_text(strip=True)
+                        skip_keywords = ['사진 확대보기', '이미지 확대', '확대보기', '원본보기', '이미지보기', 
+                                        '사진보기', '크게보기', 'view image', 'zoom', 'preview']
+                        if any(keyword in link_text_full for keyword in skip_keywords):
+                            continue
+                        
+                        # Resolve relative URLs
+                        file_url = urljoin(url, href)
+                        
+                        if file_url not in processed_urls:
+                            # 첨부파일 다운로드 비활성화 - URL만 저장 (다운로드 없이)
+                            # attachment_info = self._download_attachment(file_url, office)
+                            # if attachment_info:
+                            #     attachments.append(attachment_info)
+                            # URL만 저장 (다운로드 없이)
+                            filename = None
+                            
+                            # 성동구청의 경우 링크 안의 마지막 span에서 파일명 추출
+                            if '성동구청' in office or 'sd.go.kr' in url:
+                                # 링크 안의 span 요소들 찾기
+                                spans = link.find_all('span')
+                                if spans:
+                                    # 마지막 span이 파일명 (첫 번째는 아이콘, 두 번째가 파일명)
+                                    for span in reversed(spans):
+                                        span_text = span.get_text(strip=True)
+                                        # 아이콘 텍스트가 아닌 실제 파일명 찾기
+                                        if span_text and not span_text.endswith('파일') and span_text not in ['미리보기', '다운로드']:
+                                            filename = span_text
+                                            break
+                            
+                            # 강남구청의 경우 링크 텍스트에서 파일명 추출 (파일 크기 제거)
+                            if not filename and ('강남구청' in office or 'gangnam.go.kr' in url):
+                                link_text_full = link.get_text(strip=True)
+                                # 파일 크기 패턴 제거: [숫자 KB] 또는 [숫자 MB] 등
+                                filename = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
+                                # 이미지 alt 속성에도 파일명이 있을 수 있음
+                                if not filename:
+                                    img = link.find('img')
+                                    if img:
+                                        filename = img.get('alt', '').strip()
+                            
+                            # 파일명을 찾지 못한 경우 링크 텍스트에서 추출
+                            if not filename:
+                                filename = link.get_text(strip=True)
+                                # 불필요한 텍스트 제거
+                                if filename.lower() in ['미리보기', '다운로드', 'download'] or not filename:
+                                    filename = None
+                            # 여전히 파일명을 찾지 못한 경우 URL에서 추출
+                            if not filename:
+                                filename = os.path.basename(file_url) or "attachment"
+                            attachments.append({
+                                "filename": filename,
+                                "original_url": file_url,
+                                "local_path": None
+                            })
+                            processed_urls.add(file_url)
+                # --- END: MODIFIED ATTACHMENT LOGIC ---
+
+                # Extract text content (이미지 처리 후)
+                text_content = content_element.get_text(separator='\n', strip=True)
+
+            # If no content yet, do a last resort text extraction
+            if not text_content or len(text_content.strip()) < 10:
+                # 메타 태그에서 설명 추출 시도
+                og_desc = soup.find('meta', property='og:description')
+                if og_desc:
+                    meta_desc = og_desc.get('content', '').strip()
+                    if meta_desc and len(meta_desc) > 10:
+                        text_content = meta_desc
+                
+                if not text_content:
+                    for script in soup(["script", "style", "a"]): # remove anchors too
+                        script.extract()
+                    text_content = soup.body.get_text(separator='\n', strip=True) if soup.body else soup.get_text(separator='\n', strip=True)
+
+            return text_content if text_content and len(text_content.strip()) > 10 else None, attachments
+
+        except requests.exceptions.RequestException as e:
+            logger.error(f"Error fetching {url}: {e}")
+            return None, []
+        except Exception as e:
+            logger.error(f"Unexpected error processing static content from {url}: {e}")
+            return None, []
+
+    def extract_selenium_content(self, url: str, office: str) -> (Optional[str], List[Dict]):
+        """Extract content using Selenium."""
+        driver = self.get_driver()
+
+        try:
+            logger.debug(f"Fetching dynamic content from: {url} for office: {office}")
+            driver.set_page_load_timeout(30)
+            driver.get(url)
+
+            # Wait for page to load
+            WebDriverWait(driver, 10).until(
+                EC.presence_of_element_located((By.TAG_NAME, 'body'))
+            )
+
+            # Give extra time for dynamic content
+            time.sleep(2)
+
+            soup = BeautifulSoup(driver.page_source, 'lxml')
+
+            # Try selectors
+            content_element = None
+            for selector in CONTENT_SELECTORS:
+                element = soup.select_one(selector)
+                if element:
+                    content_element = element
+                    break
+
+            if not content_element:
+                # Fallback: largest text block
+                text_elements = soup.find_all('div', class_=lambda x: x and ('content' in x or 'article' in x))
+                if text_elements:
+                    text_elements.sort(key=lambda x: len(x.get_text()), reverse=True)
+                    content_element = text_elements[0]
+
+            text_content = None
+            attachments = []
+            processed_urls = set() # To avoid downloading the same file multiple times
+
+            # 성동구청: 첨부파일은 테이블 전체에서 찾아야 하므로, 본문 추출 전에 별도로 저장
+            attachment_search_element = None
+
+            if content_element:
+                # 성동구청: 본문 컨테이너가 선택되었는지 확인하고, 테이블 메타데이터 제거
+                if '성동구청' in office or 'sd.go.kr' in url:
+                    # 첨부파일 검색용으로 soup 전체 또는 테이블 전체 사용
+                    # 테이블이 있는 경우 테이블 전체를, 없으면 soup 전체를 사용
+                    table = soup.select_one('table.p-table')
+                    if table:
+                        attachment_search_element = table
+                    else:
+                        attachment_search_element = soup
+                    
+                    # .ntt_cn_container가 선택되었는지 확인
+                    ntt_container = content_element.select_one('.ntt_cn_container')
+                    if ntt_container:
+                        # 본문 컨테이너만 사용 (텍스트 추출용)
+                        content_element = ntt_container
+                    else:
+                        # 테이블이 선택된 경우, 본문 컨테이너를 찾아서 사용
+                        ntt_container = soup.select_one('.ntt_cn_container')
+                        if ntt_container:
+                            content_element = ntt_container
+                        else:
+                            # 테이블 메타데이터 제거 (담당부서, 문의처 등)
+                            for tr in content_element.find_all('tr'):
+                                th = tr.find('th')
+                                if th and th.get_text(strip=True) in ['담당부서', '문의처', '첨부파일']:
+                                    tr.decompose()
+                                # 제목 행 제거
+                                if tr.get('class') and 'p-table__subject' in tr.get('class'):
+                                    tr.decompose()
+                
+                # 서울시청: 평가 시스템 및 불필요한 요소 제거
+                if '서울특별시청' in office or '서울시청' in office or 'news.seoul.go.kr' in url:
+                    # 평가 시스템 제거
+                    for rating_elem in content_element.find_all(['div', 'form'], class_=lambda x: x and ('rating' in x.lower() or 'satisfaction' in x.lower())):
+                        rating_elem.decompose()
+                    # SNS 공유 버튼 제거
+                    for sns_elem in content_element.find_all(['div', 'ul'], class_=lambda x: x and ('sns' in x.lower() or 'scrap' in x.lower())):
+                        sns_elem.decompose()
+                    # 댓글 영역 제거 (comment_eungdapso 클래스 포함)
+                    # class로 찾기
+                    for comment_elem in content_element.find_all(['div', 'section'], class_=lambda x: x and ('comment' in str(x).lower() or 'eungdapso' in str(x).lower())):
+                        comment_elem.decompose()
+                    # id로 찾기
+                    for comment_elem in content_element.find_all(['div', 'section'], id=lambda x: x and ('comment' in str(x).lower() or 'livere' in str(x).lower())):
+                        comment_elem.decompose()
+                    # 메일 박스 제거
+                    for mail_elem in content_element.find_all(['div', 'form'], class_=lambda x: x and ('mail' in str(x).lower())):
+                        mail_elem.decompose()
+                    # 공공누리 정보 제거
+                    for ccl_elem in content_element.find_all(['div'], id=lambda x: x and ('content_manager' in str(x).lower())):
+                        ccl_elem.decompose()
+                    # 버튼 그룹 (목록 버튼 등) 제거
+                    for btn_elem in content_element.find_all(['div', 'a'], class_=lambda x: x and ('btn' in str(x).lower() and 'back' in str(x).lower())):
+                        btn_elem.decompose()
+                
+                # --- START: MODIFIED ATTACHMENT LOGIC ---
+                # 성동구청의 경우 첨부파일은 테이블 전체에서 찾아야 함
+                attachment_search_target = attachment_search_element if attachment_search_element else content_element
+                for link in attachment_search_target.find_all('a', href=True):
+                    href = link.get('href', '')
+                    link_text = link.get_text().lower().strip()
+                    href_lower = href.lower()
+
+                    # Check if href or link text indicates a file extension
+                    is_attachment_link = (
+                        any(href_lower.endswith(ext) for ext in ATTACHMENT_EXTENSIONS) or
+                        any(link_text.endswith(ext) for ext in ATTACHMENT_EXTENSIONS) or
+                        'downloadBbsFile' in href_lower or  # 성동구청 첨부파일 다운로드 링크
+                        '/file/' in href_lower and '/download.do' in href_lower  # 강남구청 첨부파일 다운로드 링크
+                    )
+
+                    if is_attachment_link:
+                        # Skip common "do-nothing" javascript links
+                        if href.startswith('javascript:void') or href == '#':
+                            continue
+                        
+                        # Skip image preview/zoom links (이미지 확대보기 링크 제외)
+                        link_text_full = link.get_text(strip=True)
+                        skip_keywords = ['사진 확대보기', '이미지 확대', '확대보기', '원본보기', '이미지보기', 
+                                        '사진보기', '크게보기', 'view image', 'zoom', 'preview']
+                        if any(keyword in link_text_full for keyword in skip_keywords):
+                            continue
+                        
+                        # Resolve relative URLs
+                        file_url = urljoin(url, href)
+                        
+                        if file_url not in processed_urls:
+                            # 첨부파일 다운로드 비활성화 - URL만 저장 (다운로드 없이)
+                            # attachment_info = self._download_attachment(file_url, office)
+                            # if attachment_info:
+                            #     attachments.append(attachment_info)
+                            # URL만 저장 (다운로드 없이)
+                            filename = None
+                            
+                            # 성동구청의 경우 링크 안의 마지막 span에서 파일명 추출
+                            if '성동구청' in office or 'sd.go.kr' in url:
+                                # 링크 안의 span 요소들 찾기
+                                spans = link.find_all('span')
+                                if spans:
+                                    # 마지막 span이 파일명 (첫 번째는 아이콘, 두 번째가 파일명)
+                                    for span in reversed(spans):
+                                        span_text = span.get_text(strip=True)
+                                        # 아이콘 텍스트가 아닌 실제 파일명 찾기
+                                        if span_text and not span_text.endswith('파일') and span_text not in ['미리보기', '다운로드']:
+                                            filename = span_text
+                                            break
+                            
+                            # 강남구청의 경우 링크 텍스트에서 파일명 추출 (파일 크기 제거)
+                            if not filename and ('강남구청' in office or 'gangnam.go.kr' in url):
+                                link_text_full = link.get_text(strip=True)
+                                # 파일 크기 패턴 제거: [숫자 KB] 또는 [숫자 MB] 등
+                                filename = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
+                                # 이미지 alt 속성에도 파일명이 있을 수 있음
+                                if not filename:
+                                    img = link.find('img')
+                                    if img:
+                                        filename = img.get('alt', '').strip()
+                            
+                            # 파일명을 찾지 못한 경우 링크 텍스트에서 추출
+                            if not filename:
+                                filename = link.get_text(strip=True)
+                                # 불필요한 텍스트 제거
+                                if filename.lower() in ['미리보기', '다운로드', 'download'] or not filename:
+                                    filename = None
+                            # 여전히 파일명을 찾지 못한 경우 URL에서 추출
+                            if not filename:
+                                filename = os.path.basename(file_url) or "attachment"
+                            attachments.append({
+                                "filename": filename,
+                                "original_url": file_url,
+                                "local_path": None
+                            })
+                            processed_urls.add(file_url)
+                # --- END: MODIFIED ATTACHMENT LOGIC ---
+
+                # Extract text content
+                text_content = content_element.get_text(separator='\n', strip=True)
+                
+                # 이미지만 있는 경우 처리: 이미지 URL과 alt 텍스트 추출
+                if text_content and len(text_content.strip()) < 50:
+                    images = content_element.find_all('img')
+                    if images:
+                        image_urls = []
+                        image_alts = []
+                        for img in images:
+                            src = img.get('src', '')
+                            if src:
+                                # 상대 URL을 절대 URL로 변환
+                                img_url = urljoin(url, src)
+                                image_urls.append(img_url)
+                            alt = img.get('alt', '').strip()
+                            if alt and alt not in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']:  # 단순 숫자 제외
+                                image_alts.append(alt)
+                        
+                        # 이미지 URL이 있으면 메타 태그에서 설명 가져오기
+                        if image_urls:
+                            # og:description 메타 태그 확인
+                            og_desc = soup.find('meta', property='og:description')
+                            if og_desc:
+                                desc = og_desc.get('content', '').strip()
+                                if desc:
+                                    text_content = f"[이미지 콘텐츠]\n{desc}\n\n이미지 {len(image_urls)}개 포함"
+                                else:
+                                    text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
+                            else:
+                                text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
+                            
+                            # 이미지 alt 텍스트가 있으면 추가
+                            if image_alts:
+                                text_content += f"\n\n이미지 설명: {', '.join(image_alts[:5])}"  # 최대 5개만
+
+            if not text_content or len(text_content.strip()) < 10:
+                # 메타 태그에서 설명 추출 시도
+                og_desc = soup.find('meta', property='og:description')
+                if og_desc:
+                    meta_desc = og_desc.get('content', '').strip()
+                    if meta_desc and len(meta_desc) > 10:
+                        text_content = meta_desc
+                
+                if not text_content:
+                    for script in soup(["script", "style", "a"]):
+                        script.extract()
+                    text_content = soup.body.get_text(separator='\n', strip=True) if soup.body else soup.get_text(separator='\n', strip=True)
+
+            return text_content if text_content and len(text_content.strip()) > 10 else None, attachments
+
+        except (TimeoutException, WebDriverException) as e:
+            logger.error(f"Selenium error for {url}: {e}")
+            return None, []
+        except Exception as e:
+            logger.error(f"Unexpected error processing Selenium content from {url}: {e}")
+            return None, []
+
+    def extract_content(self, url: str, office: str) -> (Optional[str], List[Dict]):
+        """
+        Extract content from URL, trying static first, then Selenium if needed.
+        """
+        logger.info(f"Extracting content from {office}: {url}")
+
+        content, attachments = self.extract_static_content(url, office)
+        if content or attachments:
+            logger.info(f"Static extraction successful. Content: {len(content) if content else 0} chars, Attachments: {len(attachments)}")
+            return content, attachments
+
+        logger.info("Static extraction yielded no results, trying Selenium...")
+        content, attachments = self.extract_selenium_content(url, office)
+        if content or attachments:
+            logger.info(f"Selenium extraction successful. Content: {len(content) if content else 0} chars, Attachments: {len(attachments)}")
+            return content, attachments
+
+        logger.warning(f"Failed to extract anything from {url}")
+        return None, []
+
+def clean_scraped_content(text: Optional[str]) -> Optional[str]:
+    """
+    Cleans raw scraped text by removing common boilerplate.
+    Uses regex to remove headers, footers, metadata, etc.
+    """
+    if not text:
+        return None
+
+    cleaned_text = text
+
+    # Define a list of regex patterns to remove
+    # re.DOTALL makes '.' match newlines
+    # re.MULTILINE makes '^' match the start of lines
+    patterns_to_remove = [
+        # --- [기존] 페이지 설명 (가장 일반적인 형태) ---
+        r'^\s*.*? 내용 상세보기로 .*? 첨부파일을 보여줍니다\s*\.\n',
+
+        # --- [신규] 다양한 "상세보기/정보제공" 페이지 설명 (금천, 구로, 노원, 동구 등) ---
+        # 예: "... 상세보기 - ... 정보 제공", "게시물 상세 정보를 ... 정보 제공", "...로 구성"
+        r'^\s*.*?(?:상세보기|정보 제공|정보를 제공합니다|로 구성)\s*[-:–].*?\n',
+
+        # --- [기존] 영등포구 헤더 ---
+        r'^\s*우리구소식\n홈\n.*?\n공공누리의 정보를 제공합니다\s*\.\n',
+
+        # --- [기존] 강동구 헤더 ---
+        r'^\s*강동소식 상세보기\s-.*?(?:\n\s*이전글\n|\n\s*다음글\n)', # 강동구
+
+        # --- [신규] 송파구 헤더 ---
+        # 예: "본문\n공지사항 상세보기 - \t\t\t\t\n\t\t\t\t\t제목"
+        r'^\s*본문\n공지사항 상세보기\s-.*?\n\s*제목\n',
+
+        # --- [기D] 헤더/경로 (가장 일반적인 형태) ---
+        r'^\s*새소식\nHOME\n.*?\n새소식\n',
+        
+        # --- [신규] 기타 헤더/경로 (중구, 금천, 서초, 은평, 동구 등) ---
+        # 예: "공지사항\n홈\n중구소개...", "금천소식\n홈\n우리금천...", "홈\n열린구청..."
+        r'^\s*(?:공지사항|금천소식|홈|HOME)\n.*?(?:공지사항|금천소식|새소식|알림사항)\s*\n',
+
+        # --- [신규] 접근성/공유 버튼 블록 (금천, 은평, 전남 등) ---
+        # 예: "점자뷰어보기\n...인쇄", "인쇄하기\nSNS퍼가기..."
+        r'^\s*(?:점자뷰어보기|인쇄하기|SNS공유 열림버튼)\n.*?(?:인쇄|닫기|본문 시작)\s*\n',
+        
+        # --- [기존] SNS/인쇄 버튼 (일반) ---
+        r'SNS 공유하기 레이어 열기\nSNS 공유하기 레이어 닫기\n프린트하기\n',
+        
+        # --- [기존] 메타데이터 블록 (가장 일반적인 형태) ---
+        r'담당부서\n.*?\n조회수\n\s*\d+\s*\n',
+
+        # --- [신규] 다양한 메타데이터 블록 (중구, 노원, 부산진, 수영, 기장, 마포 등) ---
+        # 예: "분류\n...\n담당부서\n...\n작성일...", "부서/팀\n...\n전화번호...", "작성자\n...\n문의전화...", "작성일 : ...\n조회수 : ..."
+        r'^\s*(?:분류|부서/팀|작성자|작성일|등록일)\s*[:\n].*?(?:조회수|조회|연락처|전화번호)\s*[:\n].*?\n',
+        
+        # --- [신규] 간단한 메타데이터 블록 (순창, 영덕, 의령 등) ---
+        # 예: "조회수 : ...\n등록일 : ...\n작성부서 : ..."
+        r'^\s*조회수\s*:.*?\n\s*등록일\s*:.*?\n\s*작성부서\s*:.*?\n',
+
+        # --- [기존] 첨부파일 블록 (일반) ---
+        r'첨부파일\n.*?(?=(?:본 공공저작물은|콘텐츠 만족도|이 페이지에서 제공하는|목록\n|본 저작물은))',
+
+        # --- [기존] 저작권/라이선스 (가장 일반적인 형태) ---
+        r'본 (?:공공)?저작물은.*?\n',
+        
+        # --- [신규] 저작권/라이선스 (유형 표시 형태) (중구, 동구, 남원, 창원, 나주 등) ---
+        # 예: "제1유형:출처표시\n조건에 따라 이용 할 수 있습니다."
+        r'^\s*(?:제\d유형|출처표시)[\s\S]*?조건에 따라 (?:이용|사용) ?할 수 있습니다\s*\.?\n',
+
+        # --- [기존] 하단 네비게이션 (일반) ---
+        r'목록\n(?:이전글\n.*?\n)?(?:다음글\n.*)?',
+
+        # --- [신규] 하단 네비게이션 (이전/다음글만 있는 경우) (중구, 목포 등) ---
+        # "목록" 키워드 없이 이전글/다음글만 있는 경우
+        r'^\s*(?:이전글|다음글)\n.*?(?:\n\n|\Z)',
+
+        # --- [기존] 만족도 조사 (일반) ---
+        r'콘텐츠 만족도\n.*?\n맨 위로\n',
+        r'이 페이지에서 제공하는 정보에 대하여.*?모달창 닫기',
+        
+        # --- [신규] 만족도 조사 (다른 형태) (중구, 수영, 기장 등) ---
+        # 예: "해당 메뉴에 대한 만족도를 알려주세요...", "만족도 영역\n페이지의 내용이나..."
+        r'^\s*(?:해당 메뉴|만족도 영역|페이지의 내용)[\s\S]*?(?:확인|매우 불만족|모달창 닫기)\s*$',
+
+        # --- [신규] 하단 담당자 정보 (부산진, 동구, 남원 등) ---
+        # 예: "담당부서 :\n연락처 :\n최종수정일 : ..."
+        r'^\s*담당부서\s*:[\s\S]*?(?:연락처|최종수정일)\s*:[\s\S]*$',
+
+        # --- [기존] 기타 푸터 (일반) ---
+        r'관련사이트\n.*?\n이 누리집은.*?\n',
+        r'게시물 저장 중입니다\.',
+        r'최종업데이트\n\d{4}\.\d{2}\.\d{2}', 
+    ]
+
+    for pattern in patterns_to_remove:
+        cleaned_text = re.sub(
+            pattern,
+            '',
+            cleaned_text,
+            flags=re.DOTALL | re.MULTILINE
+        )
+
+    # Final cleanup: strip leading/trailing whitespace
+    cleaned_text = cleaned_text.strip()
+
+    # Optional: Consolidate excessive blank lines
+    cleaned_text = re.sub(r'\n{3,}', '\n\n', cleaned_text)
+
+    # If cleaning removed everything, return None
+    return cleaned_text if cleaned_text else None
+
+def process_notice(notice: Dict, extractor: ContentExtractor) -> Dict:
+    """Worker function to process a single notice."""
+    try:
+        url = extractor.normalize_url(notice.get('url'), notice.get('office'))
+        if not url:
+            logger.warning(f"Skipping '{notice['title']}' - invalid or unresolvable URL")
+            return {**notice, 'content': None, 'attachments': [], 'extraction_status': 'invalid_url'}
+
+        office_name = notice.get('office', 'Unknown')
+
+        # 1. Get the raw content
+        raw_content, attachments = extractor.extract_content(url, office_name)
+
+        # 2. Clean the raw content
+        cleaned_content = clean_scraped_content(raw_content)
+        
+        # 3. Clean the raw content AGAIN (some sites have nested footers)
+        # This second pass helps clean up remainders
+        if cleaned_content:
+             cleaned_content = clean_scraped_content(cleaned_content)
+
+        # 4. Return the result with the cleaned content
+        return {
+            **notice,
+            'attachments': attachments,
+            'content': cleaned_content,  # <-- USE THE CLEANED CONTENT
+            # Update status logic based on cleaned content
+            'extraction_status': 'success' if cleaned_content or attachments else 'failed'
+        }
+    except Exception as e:
+        logger.error(f"Error processing '{notice['title']}': {e}")
+        return {**notice, 'content': None, 'attachments': [], 'extraction_status': 'error'}
+
+def main():
+    input_file = 'data/extracted_contents.json'
+    output_file = 'data/extracted_contents_with_content.json'
+    MAX_WORKERS = 5
+
+    extractor = ContentExtractor()
+
+    try:
+        with open(input_file, 'r', encoding='utf-8') as f:
+            notices = json.load(f)
+
+        results = [None] * len(notices)
+        notice_map = {id(notice): i for i, notice in enumerate(notices)}
+
+        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+            future_to_notice = {executor.submit(process_notice, notice, extractor): notice for notice in notices}
+
+            for future in tqdm(as_completed(future_to_notice), total=len(notices), desc="Extracting Content"):
+                original_notice = future_to_notice[future]
+                try:
+                    result = future.result()
+                    idx = notice_map[id(original_notice)]
+                    results[idx] = result
+                except Exception as exc:
+                    logger.error(f"'{original_notice['title']}' generated an exception: {exc}")
+                    idx = notice_map[id(original_notice)]
+                    results[idx] = {**original_notice, 'content': None, 'attachments': [], 'extraction_status': 'exception'}
+
+        # Save results
+        with open(output_file, 'w', encoding='utf-8') as f:
+            json.dump([r for r in results if r is not None], f, ensure_ascii=False, indent=4)
+
+        success_count = sum(1 for r in results if r and r['extraction_status'] == 'success')
+        logger.info(f"Extraction complete. {success_count}/{len(results)} successful extractions saved to {output_file}")
+
+    except FileNotFoundError:
+        logger.error(f"Input file {input_file} not found")
+        sys.exit(1)  # 에러 발생 시 종료 코드 1 반환
+    except Exception as e:
+        logger.error(f"An error occurred: {e}")
+        sys.exit(1)  # 에러 발생 시 종료 코드 1 반환
+    finally:
+        extractor.close_driver() # Ensure main thread's driver is closed if it was created
+
+if __name__ == "__main__":
+    main()
