@@ -1,20 +1,20 @@
-import { Box, Text, Heading, Stack, VStack, Separator } from "@chakra-ui/react";
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import AnnouncementCard from "@/components/common/card/AnnouncementCard";
+import { Box, Text, Heading, Stack, VStack, Separator } from '@chakra-ui/react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import {
   getAllNotices as getAllNoticesMock,
   type NoticeListItem,
-} from "@/mocks/api";
-import { getAllNoticesAPI } from "@/api/announcements";
-import BannerSection from "@/components/common/section/BannerSection";
+} from '@/mocks/api';
+import { getAllNoticesAPI } from '@/api/announcements';
+import BannerSection from '@/components/common/section/BannerSection';
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
   const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
   useEffect(() => {
     const fetchNotices = async () => {
@@ -25,15 +25,15 @@ const NoticeListPage = () => {
           const data = await getAllNoticesMock();
           setNotices(data);
         } else {
-          const response = await getAllNoticesAPI(1, 100);
+          const response = await getAllNoticesAPI(1, 50);
           // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
           setNotices(
             response.items.map((item) => ({
               id: item.id || 0,
-              title: item.title || "",
-              summary: item.summary || "",
-              location: item.location || "",
-              posted_at: item.posted_at || "",
+              title: item.title || '',
+              summary: item.summary || '',
+              location: item.location || '',
+              posted_at: item.posted_at || '',
               announcement_type: item.announcement_type,
               thumbnail_url: item.thumbnail_url,
               view_count: item.view_count,
@@ -41,7 +41,7 @@ const NoticeListPage = () => {
           );
         }
       } catch (error) {
-        console.error("공지사항 로드 실패:", error);
+        console.error('공지사항 로드 실패:', error);
         setNotices([]);
       } finally {
         setIsLoading(false);
@@ -54,8 +54,8 @@ const NoticeListPage = () => {
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
     const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
     return `${year}.${month}.${day}`;
   };
 
@@ -83,7 +83,7 @@ const NoticeListPage = () => {
               <>
                 <Box as="span" fontWeight="800">
                   여기서 한번에
-                </Box>{" "}
+                </Box>{' '}
                 확인하세요
               </>
             }
@@ -100,7 +100,7 @@ const NoticeListPage = () => {
                 content={notice.summary}
                 date={formatDate(notice.posted_at)}
                 source={notice.location}
-                thumbnailUrl={notice.thumbnail_url || ""}
+                thumbnailUrl={notice.thumbnail_url || ''}
                 onClick={() => navigate(`/notice/${notice.id}`)}
               />
               {index !== notices.length - 1 && (
