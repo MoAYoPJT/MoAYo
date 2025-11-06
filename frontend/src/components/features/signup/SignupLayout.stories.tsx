@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { MemoryRouter } from "react-router-dom";
 import SignupLayout from "./SignupLayout";
 import { VStack, Text } from "@chakra-ui/react";
 import BaseButton from "../../common/basebutton/BaseButton";
@@ -15,6 +16,13 @@ const meta: Meta<typeof SignupLayout> = {
       },
     },
   },
+  decorators: [
+    (Story) => (
+      <MemoryRouter>
+        <Story />
+      </MemoryRouter>
+    ),
+  ],
 };
 
 export default meta;

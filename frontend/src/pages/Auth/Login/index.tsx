@@ -6,12 +6,11 @@ import {
   HStack,
   Text,
   Link,
-  Icon,
+  Image,
   Flex,
   Container,
   Checkbox,
 } from '@chakra-ui/react';
-import { LuArrowRight } from 'react-icons/lu';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import TextInput from '@/components/common/input/TextInput';
 import { login } from '@/api/login';
@@ -98,7 +97,7 @@ const LoginPage = () => {
           role: string;
         }>('/users/me');
         useAuthStore.getState().updateUser(me);
-        
+
         // 관리자면 관리자 대시보드로, 일반 사용자는 메인으로 이동
         if (me.role === 'admin') {
           navigate('/admin');
@@ -132,28 +131,20 @@ const LoginPage = () => {
           <VStack gap={8} align="stretch">
             {/* 로고 및 제목 */}
             <VStack gap={3} align="center">
-              <Box
-                bg="brand.500"
-                borderRadius="lg"
-                p={3}
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-              >
-                <Icon as={LuArrowRight} color="white" boxSize={6} />
-              </Box>
-              <VStack gap={1} align="center">
-                <Text
-                  textStyle="heading-lg"
-                  color="gray.800"
-                  textAlign="center"
-                >
-                  우리소식
+              <HStack gap={2} align="center" ml="-50px">
+                <Image
+                  src="/logo.svg"
+                  alt="모아요 로고"
+                  h="48px"
+                  objectFit="contain"
+                />
+                <Text textStyle="heading-lg" color="gray.800">
+                  모아요
                 </Text>
-                <Text textStyle="body-sm" color="gray.600" textAlign="center">
-                  지역 소식을 한눈에
-                </Text>
-              </VStack>
+              </HStack>
+              <Text textStyle="body-sm" color="gray.600" textAlign="center">
+                지역 소식을 한눈에
+              </Text>
             </VStack>
 
             {/* 입력 폼 */}
