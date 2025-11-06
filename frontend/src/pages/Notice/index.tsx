@@ -1,12 +1,4 @@
-import {
-  Box,
-  Text,
-  Heading,
-  Stack,
-  VStack,
-  Separator,
-  Flex,
-} from '@chakra-ui/react';
+import { Box, Text, Stack, VStack, Separator, Flex } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
@@ -85,19 +77,6 @@ const NoticeListPage = () => {
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}.${month}.${day}`;
   };
-
-  if (isLoading) {
-    return (
-      <Box px="pageX" py={12} textAlign="center">
-        <Heading textStyle="heading-xl" mb={3}>
-          공지사항을 불러오는 중이에요
-        </Heading>
-        <Text textStyle="body-md" color="gray.600">
-          최신 공지사항을 준비하고 있어요. 잠시만 기다려 주세요.
-        </Text>
-      </Box>
-    );
-  }
 
   return (
     <Box px="pageX">

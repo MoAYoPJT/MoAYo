@@ -90,22 +90,7 @@ const NoticeDetailPage = () => {
     fetchNoticeDetail();
   }, [id, useMockAPI]);
 
-  if (isLoading) {
-    return (
-      <Container maxW="4xl" py={8}>
-        <Box textAlign="center" py={12}>
-          <Heading textStyle="heading-xl" mb={3}>
-            공지사항을 불러오는 중이에요
-          </Heading>
-          <Text textStyle="body-md" color="gray.600">
-            잠시만 기다려 주세요.
-          </Text>
-        </Box>
-      </Container>
-    );
-  }
-
-  if (!noticeData) {
+  if (!noticeData && !isLoading) {
     return (
       <Container maxW="4xl" py={8}>
         <Box textAlign="center" py={12}>
@@ -128,6 +113,10 @@ const NoticeDetailPage = () => {
   const handleViewAllPosts = () => {
     navigate("/notice");
   };
+
+  if (!noticeData) {
+    return null;
+  }
 
   const detailProps: NoticeDetailPageProps = {
     id: noticeData.id,
