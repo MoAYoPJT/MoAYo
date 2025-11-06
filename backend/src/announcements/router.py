@@ -20,7 +20,10 @@ router = APIRouter()
         500: {"description": "데이터베이스 조회 중 내부 서버 오류가 발생했습니다."},
     },
 )
-async def get_main_announcements(db: AsyncSession = Depends(get_db)):
+async def get_main_announcements(
+    db: AsyncSession = Depends(get_db),
+    region: str | None = Query(None, description="지역명 (예: '서울특별시 성동구')")
+):
     """
     메인 페이지용으로 최신 공지(NOTICE) 3건과 행사(FESTIVAL) 3건을 조회하여 반환합니다.
     내부적으로 서비스 레이어를 호출해 타입별 최신 N개(=MAIN_LIMIT)를 가져오며,
@@ -28,12 +31,13 @@ async def get_main_announcements(db: AsyncSession = Depends(get_db)):
 
     Args:
         db (AsyncSession, optional): 비동기 데이터베이스 세션 의존성. Defaults to Depends(get_db).
+        region (str, optional): 지역명 필터 (예: '서울특별시 성동구'). Defaults to None.
 
     Returns:
         MainAnnouncementsResponse: notices(공지 3건)와 festivals(행사 3건)를 포함한 응답 객체.
     """
-    notices = await fetch_latest_by_type(db, AnnouncementType.NOTICE, MAIN_LIMIT)
-    festivals = await fetch_latest_by_type(db, AnnouncementType.FESTIVAL, MAIN_LIMIT)
+    notices = await fetch_latest_by_type(db, AnnouncementType.NOTICE, MAIN_LIMIT, region)
+    festivals = await fetch_latest_by_type(db, AnnouncementType.FESTIVAL, MAIN_LIMIT, region)
 
     logger.info(
         "[API 성공] /announcements/main - 공지 %d개, 행사 %d개 반환",
@@ -56,21 +60,23 @@ async def get_main_announcements(db: AsyncSession = Depends(get_db)):
 async def search_notice_endpoint(
     page: int = Query(1, ge=1, description="조회할 페이지(1부터)"),
     page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="페이지 크기"),
+    region: str | None = Query(None, description="지역명 (예: '서울특별시 성동구')"),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    _summary_
+    공지사항(NOTICE) 목록을 페이지네이션으로 조회합니다.
 
     Args:
         page (int, optional): 조회할 페이지(1부터). Defaults to 1.
         page_size (int, optional): 페이지 크기. Defaults to DEFAULT_PAGE_SIZE.
+        region (str, optional): 지역명 필터 (예: '서울특별시 성동구'). Defaults to None.
         db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
 
     Returns:
         NoticeSearchResponse: items(목록) + meta(페이지/전체 개수) 응답.
     """
-    logger.info("[API 호출] /search/notice page=%d, size=%d", page, page_size)
-    return await search_notice(db=db, page=page, page_size=page_size)
+    logger.info("[API 호출] /search/notice page=%d, size=%d, region=%s", page, page_size, region)
+    return await search_notice(db=db, page=page, page_size=page_size, region_name=region)
 
 
 @router.get(
@@ -85,6 +91,7 @@ async def search_notice_endpoint(
 async def search_festival_endpoint(
     page: int = Query(1, ge=1, description="조회할 페이지(1부터)"),
     page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="페이지 크기"),
+    region: str | None = Query(None, description="지역명 (예: '서울특별시 성동구')"),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -93,13 +100,14 @@ async def search_festival_endpoint(
     Args:
         page (int, optional): 조회할 페이지(1부터). Defaults to 1.
         page_size (int, optional): 페이지 크기. Defaults to DEFAULT_PAGE_SIZE.
+        region (str, optional): 지역명 필터 (예: '서울특별시 성동구'). Defaults to None.
         db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
 
     Returns:
         NoticeSearchResponse: items(목록) + meta(페이지/전체 개수) 응답.
     """
-    logger.info("[API 호출] /search/festival page=%d, size=%d", page, page_size)
-    return await search_festival(db=db, page=page, page_size=page_size)
+    logger.info("[API 호출] /search/festival page=%d, size=%d, region=%s", page, page_size, region)
+    return await search_festival(db=db, page=page, page_size=page_size, region_name=region)
 
 
 @router.get(
