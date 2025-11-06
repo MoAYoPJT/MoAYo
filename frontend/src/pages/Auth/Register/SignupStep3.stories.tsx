@@ -1,15 +1,16 @@
-import type { Meta, StoryObj } from "@storybook/react";
-import { MemoryRouter } from "react-router-dom";
-import SignupStep3 from "./SignupStep3";
+import type { Meta, StoryObj } from '@storybook/react';
+import { MemoryRouter } from 'react-router-dom';
+import SignupStep3 from './SignupStep3';
 
 const meta: Meta<typeof SignupStep3> = {
-  title: "Pages/Signup/Step3",
+  title: 'Pages/Signup/Step3',
   component: SignupStep3,
+  tags: ['autodocs'],
   parameters: {
-    layout: "fullscreen",
+    layout: 'fullscreen',
     docs: {
       description: {
-        component: "회원가입 3단계 - 최종 확인 페이지입니다. (추후 구현 예정)",
+        component: '회원가입 3단계 - 최종 확인 페이지입니다.',
       },
     },
   },
@@ -21,8 +22,8 @@ const meta: Meta<typeof SignupStep3> = {
     ),
   ],
   argTypes: {
-    onPrevious: { action: "previous clicked" },
-    onComplete: { action: "complete clicked" },
+    onPrevious: { action: 'previous clicked' },
+    onComplete: { action: 'complete clicked' },
   },
 };
 
@@ -38,7 +39,7 @@ export const WithPlaceholderContent: Story = {
   parameters: {
     docs: {
       description: {
-        story: "3단계는 현재 빈 상태로, 추후 구현 예정입니다.",
+        story: '3단계에서 지역선택을 할 수 있습니다.',
       },
     },
   },
