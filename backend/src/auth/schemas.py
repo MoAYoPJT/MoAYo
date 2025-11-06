@@ -4,6 +4,7 @@ Pydantic 스키마
 from pydantic import BaseModel, ConfigDict, EmailStr
 from datetime import datetime
 from typing import Optional
+from fastapi import UploadFile
 
 class UserBase(BaseModel):
     """
@@ -21,6 +22,7 @@ class UserCreate(UserBase):
     email_opt_in: bool # This should probably be email_opt_in to match the model
     bio: Optional[str] = None
     region: str
+    profile_image: Optional[UploadFile] = None
 
 class User(UserBase):
     """
@@ -28,12 +30,13 @@ class User(UserBase):
     """
     id: int
     is_email_verified: bool
+    profile_url: Optional[str] = None
     email_opt_in: bool
     role: str
     created_at: datetime
     updated_at: datetime | None = None
     bio: Optional[str] = None
-    location: str
+    location: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
