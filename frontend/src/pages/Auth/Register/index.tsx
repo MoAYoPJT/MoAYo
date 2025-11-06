@@ -14,6 +14,7 @@ interface FormData {
   // Step 2
   bio: string;
   emailAlarm: boolean;
+  profileImageFile: File | null;
   // Step 3
   province: string[];
   district: string[];
@@ -29,6 +30,7 @@ const SignupPage = () => {
     username: '',
     bio: '',
     emailAlarm: true,
+    profileImageFile: null,
     province: [],
     district: [],
   });
@@ -49,11 +51,16 @@ const SignupPage = () => {
   };
 
   // Step 2에서 데이터 받아서 업데이트
-  const handleStep2Data = (data: { bio: string; emailAlarm: boolean }) => {
+  const handleStep2Data = (data: {
+    bio: string;
+    emailAlarm: boolean;
+    profileImageFile: File | null;
+  }) => {
     setFormData((prev) => ({
       ...prev,
       bio: data.bio,
       emailAlarm: data.emailAlarm,
+      profileImageFile: data.profileImageFile,
     }));
     setCurrentStep(3);
   };
@@ -75,16 +82,42 @@ const SignupPage = () => {
 
       console.log('회원가입 최종 데이터:', finalData);
 
-      // ✅ 회원가입 API 호출
-      const response = await registerUser({
-        username: finalData.username,
-        email: finalData.email,
-        password: finalData.password,
-        confirmPassword: finalData.password,
-        email_opt_in: finalData.emailAlarm,
-        bio: finalData.bio,
-        region: formatRegionForAPI(finalData.province, finalData.district),
-      });
+      // ✅ FormData로 변환하여 회원가입 API 호출
+      const formDataToSend = new FormData();
+      formDataToSend.append('username', finalData.username);
+      formDataToSend.append('email', finalData.email);
+      formDataToSend.append('password', finalData.password);
+      formDataToSend.append('confirmPassword', finalData.password);
+      formDataToSend.append('email_opt_in', String(finalData.emailAlarm));
+      formDataToSend.append('bio', finalData.bio || '');
+      formDataToSend.append(
+        'region',
+        formatRegionForAPI(finalData.province, finalData.district)
+      );
+
+      // 프로필 이미지가 있으면 추가
+      if (finalData.profileImageFile) {
+        formDataToSend.append('profile_image', finalData.profileImageFile);
+        console.log('프로필 이미지 FormData에 추가:', {
+          filename: finalData.profileImageFile.name,
+          size: finalData.profileImageFile.size,
+          type: finalData.profileImageFile.type,
+        });
+      } else {
+        console.log('프로필 이미지 파일이 없습니다.');
+      }
+
+      // FormData 내용 확인 (디버깅용)
+      console.log('FormData 내용:');
+      for (const [key, value] of formDataToSend.entries()) {
+        if (value instanceof File) {
+          console.log(`  ${key}: File(${value.name}, ${value.size} bytes)`);
+        } else {
+          console.log(`  ${key}: ${value}`);
+        }
+      }
+
+      const response = await registerUser(formDataToSend);
 
       console.log('회원가입 성공:', response);
 
