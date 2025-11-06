@@ -30,6 +30,65 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 
+INSERT INTO users (
+  id,
+  profile_url,
+  email,
+  password_hash,
+  username,
+  is_email_verified,
+  role,
+  bio,
+  location,
+  email_opt_in,
+  created_at,
+  updated_at
+) VALUES
+(
+  1,
+  NULL,
+  'user@example.com',
+  '$argon2id$v=19$m=65536,t=3,p=4$A1tKo6551XusxtADdEQQuQ$Tm/BYi3KtcHkZh78ZI9CiUErEvvL9h4ElPmoTyO+7Is',
+  '김민수',
+  TRUE,
+  'user',
+  NULL,
+  '서울특별시 성동구',
+  TRUE,
+  '2025-11-04 09:14:13.132015+09',
+  '2025-11-04 09:14:13.132015+09'
+),
+(
+  2,
+  NULL,
+  'admin@example.com',
+  '$argon2id$v=19$m=65536,t=3,p=4$A1tKo6551XusxtADdEQQuQ$Tm/BYi3KtcHkZh78ZI9CiUErEvvL9h4ElPmoTyO+7Is',
+  '관리자',
+  TRUE,
+  'admin',
+  NULL,
+  '서울특별시 성동구',
+  TRUE,
+  '2025-11-04 09:14:13.132015+09',
+  '2025-11-04 09:14:13.132015+09'
+);
+
+
+-- Create region_codes table
+CREATE TABLE region_codes (
+  region_code CHAR(10) PRIMARY KEY,      -- 1100000000
+  region_name VARCHAR(100) NOT NULL
+  CONSTRAINT ck_region_code_digits CHECK (region_code ~ '^[0-9]{10}$')
+);
+
+-- Insert sample region codes
+INSERT INTO region_codes (region_code, region_name) VALUES
+  ('1100000000', '서울특별시'),
+  ('1111000000', '서울특별시 종로구'),
+  ('1120000000', '서울특별시 성동구'),
+  ('1150000000', '서울특별시 강서구'),
+  ('1168000000', '서울특별시 강남구');
+
 
 -- Create posts table
 CREATE TABLE IF NOT EXISTS posts (
@@ -81,21 +140,11 @@ CREATE TABLE IF NOT EXISTS token_blacklist (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- Create trigger for token_blacklist updated_at (if needed, though not in model)
--- Note: The Python model does not have an 'updated_at' for TokenBlacklist, so this trigger is not strictly necessary based on the model.
--- However, if we want to be consistent with other tables having an updated_at, we can add it.
--- For now, I will omit the trigger as the model doesn't define 'updated_at' for this table.
 
 -- Add indexes for token_blacklist
 CREATE INDEX IF NOT EXISTS idx_token_blacklist_jti ON token_blacklist(jti);
 CREATE INDEX IF NOT EXISTS idx_token_blacklist_expires_at ON token_blacklist(expires_at);
 
--- Create region_codes table
-CREATE TABLE region_codes (
-  region_code CHAR(10) PRIMARY KEY,      -- 1100000000
-  region_name VARCHAR(100) NOT NULL
-  CONSTRAINT ck_region_code_digits CHECK (region_code ~ '^[0-9]{10}$')
-);
 
 -- Create source_sites table
 CREATE TABLE IF NOT EXISTS source_sites (
@@ -110,6 +159,14 @@ CREATE TABLE IF NOT EXISTS source_sites (
 );
 
 CREATE INDEX idx_source_sites_region_code ON source_sites(region_code);
+
+-- Insert example data for source_sites
+INSERT INTO source_sites (name, base_url, region_code) VALUES
+  ('서울시청', 'https://www.seoul.go.kr/main/index.jsp', '1100000000'),
+  ('강남구청', 'https://www.gangnam.go.kr/office/index.do', '1168000000'),
+  ('종로구청', 'https://www.jongno.go.kr', '1111000000'),
+  ('성동구청', 'https://www.seongdong.go.kr', '1120000000'),
+  ('강서구청', 'https://www.gangseo.seoul.kr',  '1150000000');
 
 
 -- Create crawling_sites table
@@ -130,10 +187,17 @@ CREATE INDEX idx_crawling_sites_site_id ON crawling_sites(site_id);
 CREATE TRIGGER update_crawling_sites_updated_at BEFORE UPDATE ON crawling_sites
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+
 -- Create trigger for source_sites updated_at
 CREATE TRIGGER update_source_sites_updated_at BEFORE UPDATE ON source_sites
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+INSERT INTO crawling_sites (site_id, crawlsite_url, crawlsite_name, is_active)
+VALUES ((SELECT id FROM source_sites WHERE name = '서울시청'), 'http://www.daejeon.go.kr/drh/MediaList.do?menuSeq=2558', '서울특별시청 공지사항', true);
+INSERT INTO crawling_sites (site_id, crawlsite_url, crawlsite_name, is_active)
+VALUES ((SELECT id FROM source_sites WHERE name = '성동구청'), 'https://www.sd.go.kr/main/selectBbsNttList.do?bbsNo=183&key=1472&', '성동구청 공지사항', true);
+INSERT INTO crawling_sites (site_id, crawlsite_url, crawlsite_name, is_active)
+VALUES ((SELECT id FROM source_sites WHERE name = '강남구청'), 'http://www.gangnam.go.kr/board/B_000001/list.do?mid=FM040101', '강남구청 공지사항', true);
 
 
 CREATE TABLE IF NOT EXISTS announcements (
@@ -230,6 +294,7 @@ CREATE INDEX IF NOT EXISTS idx_announcements_posted_at ON announcements(posted_a
 CREATE INDEX IF NOT EXISTS idx_announcements_status ON announcements(status);
 CREATE INDEX IF NOT EXISTS idx_announcements_created_at ON announcements(created_at);
 
+
 -- Create bookmarks table
 CREATE TABLE IF NOT EXISTS bookmarks (
     user_id BIGINT NOT NULL,
@@ -242,6 +307,7 @@ CREATE TABLE IF NOT EXISTS bookmarks (
 
 CREATE INDEX IF NOT EXISTS idx_bookmarks_user_id ON bookmarks(user_id);
 CREATE INDEX IF NOT EXISTS idx_bookmarks_announcement_id ON bookmarks(announcement_id);
+
 
 -- Create images table
 CREATE TABLE IF NOT EXISTS images (
@@ -260,19 +326,3 @@ CREATE INDEX IF NOT EXISTS idx_images_user_id ON images(user_id);
 CREATE TRIGGER update_images_updated_at BEFORE UPDATE ON images
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
-
--- Attachment 테이블
-CREATE TABLE attachments (
-    attachment_id BIGINT PRIMARY KEY,
-    announcement_id BIGINT NOT NULL,
-    file_url TEXT,
-    file_type VARCHAR(30),
-    file_name TEXT,
-    local_path TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_announcement FOREIGN KEY (announcement_id) REFERENCES announcements ON DELETE CASCADE
-);
-
--- 조회 성능 보강 인덱스
-CREATE INDEX IF NOT EXISTS idx_attachments_announcement_id
-    ON attachments (announcement_id);
