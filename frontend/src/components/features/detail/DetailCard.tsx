@@ -4,7 +4,6 @@ import {
   HStack,
   Heading,
   Icon,
-  IconButton,
   Image,
   Link,
   Separator,
@@ -12,8 +11,8 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { ExternalLink } from 'lucide-react';
-import { FiBookmark } from 'react-icons/fi';
 import { processHtmlString, isHtmlContent } from '@/utils/htmlUtils';
+import BookmarkButton from './BookmarkButton';
 
 export interface DetailCardProps {
   // 기본 정보
@@ -41,6 +40,9 @@ export interface DetailCardProps {
   // 분류 및 상태
   category?: string;
   status?: string;
+
+  // 북마크
+  announcementId?: number; // 북마크용 공지사항 ID
 }
 
 const DetailCard = ({
@@ -52,24 +54,14 @@ const DetailCard = ({
   image,
   thumbnailUrl,
   children,
+  announcementId,
 }: DetailCardProps) => {
   return (
     <Card.Root variant="subtle" border="none" boxShadow="none" bg="transparent">
       <Card.Body p={{ base: 4, md: 8 }}>
         {/* 제목과 북마크 */}
         <HStack pb={4}>
-          <IconButton
-            aria-label="북마크"
-            variant="ghost"
-            size="lg"
-            color="gray.600"
-            bg="transparent"
-            _hover={{ color: 'brand.500', bg: 'transparent' }}
-            _active={{ color: 'brand.600' }}
-            padding={0}
-          >
-            <FiBookmark size={24} />
-          </IconButton>
+          {announcementId && <BookmarkButton announcementId={announcementId} />}
           <Heading
             as="h1"
             fontSize={{ base: 'xl', md: '2xl' }}

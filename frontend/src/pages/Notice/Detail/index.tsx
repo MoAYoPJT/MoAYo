@@ -153,6 +153,7 @@ const NoticeDetailPage = () => {
           thumbnailUrl={detailProps.thumbnailUrl}
           category={detailProps.category}
           status={detailProps.status}
+          announcementId={noticeData.id}
         >
           {detailProps.images && detailProps.images.length > 0 && (
             <ImageCarousel images={detailProps.images} alt={detailProps.title} />
