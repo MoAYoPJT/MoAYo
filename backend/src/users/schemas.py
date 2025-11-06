@@ -37,7 +37,6 @@ class UserUpdateRequest(BaseModel):
     모든 필드는 선택적이며, 제공된 필드만 업데이트됩니다.
     """
     username: Optional[str] = None
-    profile_url: Optional[str] = None
     bio: Optional[str] = None
     email_opt_in: Optional[bool] = None
     location: Optional[str] = None

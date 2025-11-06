@@ -171,8 +171,6 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
         # 허용된 필드만 업데이트
         if payload.username is not None:
             db_user.username = payload.username
-        if payload.profile_url is not None:
-            db_user.profile_url = payload.profile_url
         if payload.bio is not None:
             db_user.bio = payload.bio
         if payload.email_opt_in is not None:
@@ -185,11 +183,22 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
 
         # profile_url 필드로부터 S3 키 확인하고 Presigned URL 생성
         proxy_url = getattr(db_user, "profile_url", None)
+        profile_url = None
+
+        if proxy_url:
+            # Image 테이블에서 S3 키 조회
+            result = await db.execute(
+                select(Image).where(Image.user_id == db_user.id)
+            )
+            image = result.scalars().first()
+            if image and image.image_url:
+                # S3 키로부터 Presigned URL 생성
+                profile_url = await generate_presigned_url(image.image_url, expiration=3600)
 
         return UserProfileResponse(
             email=db_user.email,
             username=db_user.username,
-            profile_url=profile_url,  # 백엔드 프록시 URL 반환
+            profile_url=profile_url,  # Presigned URL 반환
             bio=db_user.bio,
             email_opt_in=db_user.email_opt_in,
             location=db_user.location,
