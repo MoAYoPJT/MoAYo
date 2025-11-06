@@ -1,6 +1,12 @@
 // Announcements API
 import { getRequest } from './requests';
 
+// 첨부파일 타입 정의
+export type Attachment = {
+  file_name: string;
+  file_url: string;
+};
+
 // 메인 페이지 데이터 타입 정의
 export type AnnouncementItem = {
   id: number;
@@ -53,6 +59,7 @@ export type AnnouncementDetailResponse = {
   end_at: string | null;
   thumbnail_url?: string | null;
   images?: string[];
+  attachments?: Attachment[];
 };
 
 /**

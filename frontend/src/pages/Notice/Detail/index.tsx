@@ -4,6 +4,7 @@ import { Button, Container, HStack, VStack, Heading, Text, Box } from "@chakra-u
 import BackButton from "@/components/common/backbutton/BackButton";
 import DetailCard from "@/components/features/detail/DetailCard";
 import ImageCarousel from "@/components/features/detail/ImageCarousel";
+import AttachmentList from "@/components/features/detail/AttachmentList";
 import { getAnnouncementDetailMock, type MainItem } from "@/mocks/api";
 import { getAnnouncementDetail } from "@/api/announcements";
 import { getSourceNameFromUrl } from "@/utils/sourceUtils";
@@ -57,7 +58,7 @@ const NoticeDetailPage = () => {
         setIsLoading(true);
 
         if (useMockAPI) {
-          const data = await getAnnouncementDetailMock(Number(id));
+            const data = await getAnnouncementDetailMock(Number(id));
           setNoticeData(data);
         } else {
           const data = await getAnnouncementDetail(Number(id));
@@ -76,6 +77,7 @@ const NoticeDetailPage = () => {
               end_at: data.end_at,
               thumbnail_url: data.thumbnail_url || "",
               images: data.images,
+              attachments: data.attachments,
             });
           }
         }
@@ -154,6 +156,9 @@ const NoticeDetailPage = () => {
         >
           {detailProps.images && detailProps.images.length > 0 && (
             <ImageCarousel images={detailProps.images} alt={detailProps.title} />
+          )}
+          {noticeData.attachments && noticeData.attachments.length > 0 && (
+            <AttachmentList attachments={noticeData.attachments} />
           )}
         </DetailCard>
         {(detailProps.onViewAllPosts || sourceUrl) && (
