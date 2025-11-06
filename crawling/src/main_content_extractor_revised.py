@@ -409,6 +409,80 @@ class ContentExtractor:
         
         return encoded_name
 
+    def _extract_html_from_original(self, original_html: str, element) -> Optional[str]:
+        """
+        원본 HTML 문자열에서 특정 요소의 HTML을 추출합니다.
+        BeautifulSoup으로 파싱된 요소를 원본 HTML 문자열에서 찾아서 그대로 반환합니다.
+        
+        Args:
+            original_html: 원본 HTML 문자열
+            element: BeautifulSoup 요소 객체
+        
+        Returns:
+            원본 HTML 문자열에서 추출한 HTML (태그 포함)
+        """
+        if not element:
+            return None
+        
+        try:
+            # 요소의 시작 태그 찾기
+            element_str = str(element)
+            # 원본 HTML에서 해당 문자열 찾기
+            idx = original_html.find(element_str)
+            if idx != -1:
+                return element_str
+            
+            # 정확히 일치하지 않으면, 요소의 클래스나 ID로 찾기
+            if hasattr(element, 'get'):
+                element_id = element.get('id')
+                element_class = element.get('class')
+                
+                if element_id:
+                    # ID로 찾기
+                    import re
+                    pattern = f'<[^>]+id=["\']{re.escape(element_id)}["\'][^>]*>.*?</[^>]+>'
+                    match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
+                    if match:
+                        return match.group(0)
+                
+                if element_class:
+                    # 클래스로 찾기 (첫 번째 클래스만)
+                    class_name = element_class[0] if isinstance(element_class, list) else element_class
+                    pattern = f'<[^>]+class=["\'][^"\']*{re.escape(class_name)}[^"\']*["\'][^>]*>.*?</[^>]+>'
+                    match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
+                    if match:
+                        # 닫는 태그까지 찾기
+                        start_tag = match.group(0)
+                        tag_name = element.name
+                        # 해당 태그의 닫는 태그까지 찾기
+                        start_pos = match.start()
+                        depth = 0
+                        in_tag = False
+                        for i in range(start_pos, len(original_html)):
+                            if original_html[i] == '<':
+                                if i + 1 < len(original_html) and original_html[i+1] == '/':
+                                    # 닫는 태그
+                                    tag_end = original_html.find('>', i)
+                                    if tag_end != -1:
+                                        tag = original_html[i:tag_end+1]
+                                        if tag_name in tag:
+                                            depth -= 1
+                                            if depth == 0:
+                                                return original_html[start_pos:tag_end+1]
+                                else:
+                                    # 여는 태그
+                                    tag_end = original_html.find('>', i)
+                                    if tag_end != -1:
+                                        tag = original_html[i:tag_end+1]
+                                        if tag_name in tag and '/' not in tag:
+                                            depth += 1
+            
+            # 최후의 방법: BeautifulSoup으로 변환된 HTML 사용 (약간의 정규화는 있지만 태그는 포함됨)
+            return str(element)
+        except Exception as e:
+            logger.warning(f"원본 HTML 추출 실패, BeautifulSoup 변환 사용: {e}")
+            return str(element)
+
     def normalize_url(self, url: str, office: str) -> Optional[str]:
         """
         Convert relative URLs or JavaScript URLs to full URLs.
@@ -625,7 +699,7 @@ class ContentExtractor:
             
             return {
                 "filename": original_filename, # Use the good filename we found
-                "original_url": file_url,
+                "file_url": file_url,
                 "local_path": local_path,
                 "s3_key": s3_key  # S3 키 추가 (없으면 None)
             }
@@ -641,7 +715,7 @@ class ContentExtractor:
             return None
     # --- END: MODIFIED FUNCTION ---
 
-    def extract_static_content(self, url: str, office: str) -> (Optional[str], List[Dict]):
+    def extract_static_content(self, url: str, office: str) -> (Optional[str], Optional[str], List[Dict], Optional[str]):
         """Extract content using requests + BeautifulSoup."""
         try:
             logger.debug(f"Fetching static content from: {url} for office: {office}")
@@ -649,15 +723,78 @@ class ContentExtractor:
             response = self.session.get(url, headers=headers, timeout=15, verify=certifi.where())
             response.raise_for_status()
 
+            # 원본 HTML 문자열 저장 (태그 보존을 위해)
+            original_html = response.text  # 또는 response.content.decode('utf-8', errors='ignore')
             soup = BeautifulSoup(response.content, 'lxml')
+            
+            # 강남구청: 날짜 추출 (post-info > text-right span에서)
+            extracted_date = None
+            if '강남구청' in office or 'gangnam.go.kr' in url:
+                post_info = soup.select_one('.post-info')
+                if post_info:
+                    text_right = post_info.select_one('.text-right')
+                    if text_right:
+                        # 첫 번째 span에서 날짜 추출 (YYYY-MM-DD 형식)
+                        first_span = text_right.find('span')
+                        if first_span:
+                            date_text = first_span.get_text(strip=True)
+                            # YYYY-MM-DD 형식인지 확인
+                            if re.match(r'^\d{4}-\d{2}-\d{2}$', date_text):
+                                extracted_date = date_text
+                                logger.info(f"강남구청 날짜 추출 성공: {extracted_date}")
 
-            # Try different selectors
+            # WordPress 본문 주석 기반 추출 시도 (최우선)
             content_element = None
-            for selector in CONTENT_SELECTORS:
-                element = soup.select_one(selector)
-                if element:
-                    content_element = element
-                    break
+            
+            # 원본 HTML 문자열에서 주석 찾기
+            start_idx = original_html.find('<!-- wp본문시작 -->')
+            end_idx = original_html.find('<!-- wp본문끝 -->')
+            
+            if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+                # 주석 사이의 HTML 추출 (주석 자체는 제외)
+                wp_content_html = original_html[start_idx + len('<!-- wp본문시작 -->'):end_idx].strip()
+                if wp_content_html:
+                    # html_content를 바로 설정 (주석 사이의 HTML을 그대로 사용)
+                    html_content = wp_content_html
+                    
+                    # 추출된 HTML을 그대로 사용할 수 있도록 div로 감싸기
+                    wrapper = soup.new_tag('div')
+                    # HTML 문자열을 파싱하여 추가
+                    try:
+                        wp_content_parsed = BeautifulSoup(wp_content_html, 'lxml')
+                        # 모든 최상위 요소를 wrapper에 추가
+                        for element in wp_content_parsed.children:
+                            if hasattr(element, 'name') and element.name:
+                                wrapper.append(element.extract() if hasattr(element, 'extract') else element)
+                        content_element = wrapper
+                        logger.info("WordPress 본문 주석 기반 추출 성공")
+                    except Exception as e:
+                        logger.warning(f"WordPress 주석 기반 추출 실패, 다른 방법 시도: {e}")
+                        html_content = None
+            
+            # WordPress 주석 기반 추출 실패 시 선택자 사용
+            if not content_element:
+                # 성동구청: .ntt_cn_container 우선 확인
+                if '성동구청' in office or 'sd.go.kr' in url:
+                    ntt_container = soup.select_one('.ntt_cn_container')
+                    if ntt_container:
+                        content_element = ntt_container
+                        logger.info("성동구청 .ntt_cn_container 본문 추출 성공")
+                
+                # 강남구청: .post-content 우선 확인
+                if not content_element and ('강남구청' in office or 'gangnam.go.kr' in url):
+                    post_content = soup.select_one('.post-content')
+                    if post_content:
+                        content_element = post_content
+                        logger.info("강남구청 .post-content 본문 추출 성공")
+                
+                # 선택자 목록에서 찾기
+                if not content_element:
+                    for selector in CONTENT_SELECTORS:
+                        element = soup.select_one(selector)
+                        if element:
+                            content_element = element
+                            break
 
             if not content_element:
                 # Fallback: find largest text block
@@ -667,6 +804,7 @@ class ContentExtractor:
                     content_element = text_elements[0]
 
             text_content = None
+            html_content = None
             attachments = []
             processed_urls = set() # To avoid downloading the same file multiple times
 
@@ -742,11 +880,37 @@ class ContentExtractor:
                     for btn_elem in content_element.find_all(['div', 'a'], class_=lambda x: x and ('btn' in str(x).lower() and 'back' in str(x).lower())):
                         btn_elem.decompose()
                 
+                # Extract HTML content 먼저 (이미지 처리 전에)
+                # WordPress 주석 기반 추출이 성공했으면 html_content는 이미 설정됨
+                if 'html_content' not in locals() or html_content is None:
+                    html_content = None
+                    if 'wp본문시작' in original_html:
+                        # 주석 사이의 HTML을 원본에서 그대로 추출
+                        start_idx = original_html.find('<!-- wp본문시작 -->')
+                        end_idx = original_html.find('<!-- wp본문끝 -->')
+                        if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+                            html_content = original_html[start_idx + len('<!-- wp본문시작 -->'):end_idx].strip()
+                        else:
+                            # 원본 HTML에서 content_element 부분을 그대로 추출
+                            html_content = self._extract_html_from_original(original_html, content_element) if content_element else None
+                    else:
+                        # 원본 HTML에서 해당 요소를 찾아서 추출 (태그 완전 보존)
+                        html_content = self._extract_html_from_original(original_html, content_element) if content_element else None
+                
                 # 이미지만 있는 경우 먼저 확인 (텍스트 추출 전)
                 images = content_element.find_all('img')
                 if images:
                     # 임시로 텍스트 추출해서 이미지만 있는지 확인
                     temp_content = content_element.get_text(separator='\n', strip=True)
+                    
+                    # 강남구청: hidden input의 value도 확인
+                    if ('강남구청' in office or 'gangnam.go.kr' in url) and len(temp_content.strip()) < 50:
+                        hidden_input = soup.select_one('#content_main_text')
+                        if hidden_input and hidden_input.get('value'):
+                            hidden_text = hidden_input.get('value').strip()
+                            if hidden_text and len(hidden_text) > 10:
+                                temp_content = hidden_text
+                    
                     # 텍스트가 거의 없고 이미지만 있는 경우
                     if len(temp_content.strip()) < 50:
                         image_urls = []
@@ -779,11 +943,12 @@ class ContentExtractor:
                             for img_url in image_urls:
                                 attachments.append({
                                     "filename": os.path.basename(img_url) or "image",
-                                    "original_url": img_url,
+                                    "file_url": img_url,
                                     "local_path": None
                                 })
                             
-                            return text_content, attachments
+                            # html_content가 이미 추출되었으므로 그대로 반환
+                            return text_content, html_content, attachments
                 
                 # --- START: MODIFIED ATTACHMENT LOGIC ---
                 # 성동구청의 경우 첨부파일은 테이블 전체에서 찾아야 함
@@ -864,7 +1029,7 @@ class ContentExtractor:
                                     filename = os.path.basename(file_url) or "attachment"
                                 attachments.append({
                                     "filename": filename,
-                                    "original_url": file_url,
+                                    "file_url": file_url,
                                     "local_path": None,
                                     "s3_key": None  # S3 업로드 실패했으므로 None
                                 })
@@ -873,6 +1038,17 @@ class ContentExtractor:
 
                 # Extract text content (이미지 처리 후)
                 text_content = content_element.get_text(separator='\n', strip=True)
+                
+                # 강남구청: 숨겨진 input 필드에서 텍스트 추출 시도 (더 정확할 수 있음)
+                if ('강남구청' in office or 'gangnam.go.kr' in url) and (not text_content or len(text_content.strip()) < 50):
+                    hidden_input = soup.select_one('#content_main_text')
+                    if hidden_input and hidden_input.get('value'):
+                        hidden_text = hidden_input.get('value').strip()
+                        if hidden_text and len(hidden_text) > len(text_content or ''):
+                            text_content = hidden_text
+                            logger.info("강남구청 숨겨진 input 필드에서 텍스트 추출")
+                
+                # html_content는 이미 추출되었으므로 재추출하지 않음
 
             # If no content yet, do a last resort text extraction
             if not text_content or len(text_content.strip()) < 10:
@@ -887,17 +1063,24 @@ class ContentExtractor:
                     for script in soup(["script", "style", "a"]): # remove anchors too
                         script.extract()
                     text_content = soup.body.get_text(separator='\n', strip=True) if soup.body else soup.get_text(separator='\n', strip=True)
+                    
+                # HTML도 추출 시도
+                if not html_content and soup.body:
+                    html_content = str(soup.body.decode_contents())
 
-            return text_content if text_content and len(text_content.strip()) > 10 else None, attachments
+            return (text_content if text_content and len(text_content.strip()) > 10 else None, 
+                    html_content, 
+                    attachments,
+                    extracted_date)  # 날짜 반환 추가
 
         except requests.exceptions.RequestException as e:
             logger.error(f"Error fetching {url}: {e}")
-            return None, []
+            return None, None, [], None
         except Exception as e:
             logger.error(f"Unexpected error processing static content from {url}: {e}")
-            return None, []
+            return None, None, [], None
 
-    def extract_selenium_content(self, url: str, office: str) -> (Optional[str], List[Dict]):
+    def extract_selenium_content(self, url: str, office: str) -> (Optional[str], Optional[str], List[Dict], Optional[str]):
         """Extract content using Selenium."""
         driver = self.get_driver()
 
@@ -914,15 +1097,78 @@ class ContentExtractor:
             # Give extra time for dynamic content
             time.sleep(2)
 
+            # 원본 HTML 문자열 저장 (태그 보존을 위해)
+            original_html = driver.page_source
             soup = BeautifulSoup(driver.page_source, 'lxml')
+            
+            # 강남구청: 날짜 추출 (post-info > text-right span에서)
+            extracted_date = None
+            if '강남구청' in office or 'gangnam.go.kr' in url:
+                post_info = soup.select_one('.post-info')
+                if post_info:
+                    text_right = post_info.select_one('.text-right')
+                    if text_right:
+                        # 첫 번째 span에서 날짜 추출 (YYYY-MM-DD 형식)
+                        first_span = text_right.find('span')
+                        if first_span:
+                            date_text = first_span.get_text(strip=True)
+                            # YYYY-MM-DD 형식인지 확인
+                            if re.match(r'^\d{4}-\d{2}-\d{2}$', date_text):
+                                extracted_date = date_text
+                                logger.info(f"강남구청 날짜 추출 성공 (Selenium): {extracted_date}")
 
-            # Try selectors
+            # WordPress 본문 주석 기반 추출 시도 (최우선)
             content_element = None
-            for selector in CONTENT_SELECTORS:
-                element = soup.select_one(selector)
-                if element:
-                    content_element = element
-                    break
+            
+            # 원본 HTML 문자열에서 주석 찾기
+            start_idx = original_html.find('<!-- wp본문시작 -->')
+            end_idx = original_html.find('<!-- wp본문끝 -->')
+            
+            if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+                # 주석 사이의 HTML 추출 (주석 자체는 제외)
+                wp_content_html = original_html[start_idx + len('<!-- wp본문시작 -->'):end_idx].strip()
+                if wp_content_html:
+                    # html_content를 바로 설정 (주석 사이의 HTML을 그대로 사용)
+                    html_content = wp_content_html
+                    
+                    # 추출된 HTML을 그대로 사용할 수 있도록 div로 감싸기
+                    wrapper = soup.new_tag('div')
+                    # HTML 문자열을 파싱하여 추가
+                    try:
+                        wp_content_parsed = BeautifulSoup(wp_content_html, 'lxml')
+                        # 모든 최상위 요소를 wrapper에 추가
+                        for element in wp_content_parsed.children:
+                            if hasattr(element, 'name') and element.name:
+                                wrapper.append(element.extract() if hasattr(element, 'extract') else element)
+                        content_element = wrapper
+                        logger.info("WordPress 본문 주석 기반 추출 성공 (Selenium)")
+                    except Exception as e:
+                        logger.warning(f"WordPress 주석 기반 추출 실패 (Selenium), 다른 방법 시도: {e}")
+                        html_content = None
+            
+            # WordPress 주석 기반 추출 실패 시 선택자 사용
+            if not content_element:
+                # 성동구청: .ntt_cn_container 우선 확인
+                if '성동구청' in office or 'sd.go.kr' in url:
+                    ntt_container = soup.select_one('.ntt_cn_container')
+                    if ntt_container:
+                        content_element = ntt_container
+                        logger.info("성동구청 .ntt_cn_container 본문 추출 성공 (Selenium)")
+                
+                # 강남구청: .post-content 우선 확인
+                if not content_element and ('강남구청' in office or 'gangnam.go.kr' in url):
+                    post_content = soup.select_one('.post-content')
+                    if post_content:
+                        content_element = post_content
+                        logger.info("강남구청 .post-content 본문 추출 성공 (Selenium)")
+                
+                # 선택자 목록에서 찾기
+                if not content_element:
+                    for selector in CONTENT_SELECTORS:
+                        element = soup.select_one(selector)
+                        if element:
+                            content_element = element
+                            break
 
             if not content_element:
                 # Fallback: largest text block
@@ -932,6 +1178,7 @@ class ContentExtractor:
                     content_element = text_elements[0]
 
             text_content = None
+            html_content = None
             attachments = []
             processed_urls = set() # To avoid downloading the same file multiple times
 
@@ -1078,15 +1325,41 @@ class ContentExtractor:
                                     filename = os.path.basename(file_url) or "attachment"
                                 attachments.append({
                                     "filename": filename,
-                                    "original_url": file_url,
+                                    "file_url": file_url,
                                     "local_path": None,
                                     "s3_key": None  # S3 업로드 실패했으므로 None
                                 })
                             processed_urls.add(file_url)
                 # --- END: MODIFIED ATTACHMENT LOGIC ---
 
+                # Extract HTML content 먼저 (이미지 처리 전에)
+                # WordPress 주석 기반 추출이 성공했으면 html_content는 이미 설정됨
+                if 'html_content' not in locals() or html_content is None:
+                    html_content = None
+                    if 'wp본문시작' in original_html:
+                        # 주석 사이의 HTML을 원본에서 그대로 추출
+                        start_idx = original_html.find('<!-- wp본문시작 -->')
+                        end_idx = original_html.find('<!-- wp본문끝 -->')
+                        if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+                            html_content = original_html[start_idx + len('<!-- wp본문시작 -->'):end_idx].strip()
+                        else:
+                            # 원본 HTML에서 content_element 부분을 그대로 추출
+                            html_content = self._extract_html_from_original(original_html, content_element) if content_element else None
+                    else:
+                        # 원본 HTML에서 해당 요소를 찾아서 추출 (태그 완전 보존)
+                        html_content = self._extract_html_from_original(original_html, content_element) if content_element else None
+                
                 # Extract text content
                 text_content = content_element.get_text(separator='\n', strip=True)
+                
+                # 강남구청: 숨겨진 input 필드에서 텍스트 추출 시도 (더 정확할 수 있음)
+                if ('강남구청' in office or 'gangnam.go.kr' in url) and (not text_content or len(text_content.strip()) < 50):
+                    hidden_input = soup.select_one('#content_main_text')
+                    if hidden_input and hidden_input.get('value'):
+                        hidden_text = hidden_input.get('value').strip()
+                        if hidden_text and len(hidden_text) > len(text_content or ''):
+                            text_content = hidden_text
+                            logger.info("강남구청 숨겨진 input 필드에서 텍스트 추출 (Selenium)")
                 
                 # 이미지만 있는 경우 처리: 이미지 URL과 alt 텍스트 추출
                 if text_content and len(text_content.strip()) < 50:
@@ -1133,35 +1406,43 @@ class ContentExtractor:
                     for script in soup(["script", "style", "a"]):
                         script.extract()
                     text_content = soup.body.get_text(separator='\n', strip=True) if soup.body else soup.get_text(separator='\n', strip=True)
+                    
+                # HTML도 추출 시도
+                if not html_content and soup.body:
+                    html_content = str(soup.body.decode_contents())
 
-            return text_content if text_content and len(text_content.strip()) > 10 else None, attachments
+            return (text_content if text_content and len(text_content.strip()) > 10 else None,
+                    html_content,
+                    attachments,
+                    extracted_date)  # 날짜 반환 추가
 
         except (TimeoutException, WebDriverException) as e:
             logger.error(f"Selenium error for {url}: {e}")
-            return None, []
+            return None, None, [], None
         except Exception as e:
             logger.error(f"Unexpected error processing Selenium content from {url}: {e}")
-            return None, []
+            return None, None, [], None
 
-    def extract_content(self, url: str, office: str) -> (Optional[str], List[Dict]):
+    def extract_content(self, url: str, office: str) -> (Optional[str], Optional[str], List[Dict], Optional[str]):
         """
         Extract content from URL, trying static first, then Selenium if needed.
+        Returns: (text_content, html_content, attachments, extracted_date)
         """
         logger.info(f"Extracting content from {office}: {url}")
 
-        content, attachments = self.extract_static_content(url, office)
+        content, html_content, attachments, extracted_date = self.extract_static_content(url, office)
         if content or attachments:
-            logger.info(f"Static extraction successful. Content: {len(content) if content else 0} chars, Attachments: {len(attachments)}")
-            return content, attachments
+            logger.info(f"Static extraction successful. Content: {len(content) if content else 0} chars, HTML: {len(html_content) if html_content else 0} chars, Attachments: {len(attachments)}")
+            return content, html_content, attachments, extracted_date
 
         logger.info("Static extraction yielded no results, trying Selenium...")
-        content, attachments = self.extract_selenium_content(url, office)
+        content, html_content, attachments, extracted_date = self.extract_selenium_content(url, office)
         if content or attachments:
-            logger.info(f"Selenium extraction successful. Content: {len(content) if content else 0} chars, Attachments: {len(attachments)}")
-            return content, attachments
+            logger.info(f"Selenium extraction successful. Content: {len(content) if content else 0} chars, HTML: {len(html_content) if html_content else 0} chars, Attachments: {len(attachments)}")
+            return content, html_content, attachments, extracted_date
 
         logger.warning(f"Failed to extract anything from {url}")
-        return None, []
+        return None, None, [], None
 
 def clean_scraped_content(text: Optional[str]) -> Optional[str]:
     """
@@ -1277,12 +1558,12 @@ def process_notice(notice: Dict, extractor: ContentExtractor) -> Dict:
         url = extractor.normalize_url(notice.get('url'), notice.get('office'))
         if not url:
             logger.warning(f"Skipping '{notice['title']}' - invalid or unresolvable URL")
-            return {**notice, 'content': None, 'attachments': [], 'extraction_status': 'invalid_url'}
+            return {**notice, 'summary': None, 'content': None, 'attachments': [], 'extraction_status': 'invalid_url'}
 
         office_name = notice.get('office', 'Unknown')
 
         # 1. Get the raw content
-        raw_content, attachments = extractor.extract_content(url, office_name)
+        raw_content, html_content, attachments, extracted_date = extractor.extract_content(url, office_name)
 
         # 2. Clean the raw content
         cleaned_content = clean_scraped_content(raw_content)
@@ -1292,17 +1573,55 @@ def process_notice(notice: Dict, extractor: ContentExtractor) -> Dict:
         if cleaned_content:
              cleaned_content = clean_scraped_content(cleaned_content)
 
-        # 4. Return the result with the cleaned content
+        # 4. 날짜 업데이트 (강남구청의 경우 추출된 날짜로 교체)
+        final_date = notice.get('date')
+        if extracted_date:
+            final_date = extracted_date
+            logger.info(f"날짜 업데이트: {notice.get('date')} -> {extracted_date}")
+
+        # 5. thumbnail_url 추출 (content에서 첫 번째 img 태그의 src)
+        thumbnail_url = None
+        if html_content:
+            try:
+                html_soup = BeautifulSoup(html_content, 'lxml')
+                first_img = html_soup.find('img')
+                if first_img and first_img.get('src'):
+                    img_src = first_img.get('src')
+                    # 상대 경로인 경우 절대 경로로 변환
+                    if img_src and not img_src.startswith('http'):
+                        thumbnail_url = urljoin(url, img_src)
+                    else:
+                        thumbnail_url = img_src
+                    logger.debug(f"Thumbnail URL 추출: {thumbnail_url}")
+            except Exception as e:
+                logger.warning(f"Thumbnail URL 추출 실패: {e}")
+
+        # 6. summary 생성 (개행 문자를 공백으로 대체하고 200자 제한)
+        summary = None
+        if cleaned_content:
+            # 개행 문자를 모두 공백으로 대체 (\n, \r\n, \r 등)
+            summary = re.sub(r'[\r\n]+', ' ', cleaned_content)
+            # 연속된 공백을 하나로 정리
+            summary = re.sub(r'\s+', ' ', summary).strip()
+            # 200자 제한
+            if len(summary) > 200:
+                summary = summary[:200]
+                logger.debug(f"Summary 200자 제한 적용: {len(summary)}자")
+
+        # 7. Return the result with the cleaned content
         return {
             **notice,
+            'date': final_date,  # 날짜 업데이트
+            'thumbnail_url': thumbnail_url,  # 썸네일 URL
             'attachments': attachments,
-            'content': cleaned_content,  # <-- USE THE CLEANED CONTENT
+            'summary': summary,  # 요약 (개행 문자 제거, 200자 제한)
+            'content': html_content,  # HTML 태그 포함 본문
             # Update status logic based on cleaned content
             'extraction_status': 'success' if cleaned_content or attachments else 'failed'
         }
     except Exception as e:
         logger.error(f"Error processing '{notice['title']}': {e}")
-        return {**notice, 'content': None, 'attachments': [], 'extraction_status': 'error'}
+        return {**notice, 'summary': None, 'content': None, 'attachments': [], 'extraction_status': 'error'}
 
 def main():
     input_file = 'data/extracted_contents.json'
@@ -1330,7 +1649,7 @@ def main():
                 except Exception as exc:
                     logger.error(f"'{original_notice['title']}' generated an exception: {exc}")
                     idx = notice_map[id(original_notice)]
-                    results[idx] = {**original_notice, 'content': None, 'attachments': [], 'extraction_status': 'exception'}
+                    results[idx] = {**original_notice, 'summary': None, 'attachments': [], 'extraction_status': 'exception'}
 
         # Save results
         with open(output_file, 'w', encoding='utf-8') as f:

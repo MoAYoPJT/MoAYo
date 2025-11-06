@@ -28,6 +28,9 @@ import CrawlingPage from "../pages/Admin/Crawling";
 // Typography Page (임시)
 import TypographyPage from "../pages/Typography";
 
+// Test Page
+import TestPage from "../pages/Test";
+
 // NotFound Page
 import NotFoundPage from "../pages/NotFound";
 
@@ -65,6 +68,9 @@ const AppRouter = () => {
 
       {/* Typography Route (임시) */}
       <Route path="/typography" element={<TypographyPage />} />
+
+      {/* Test Route */}
+      <Route path="/test" element={<TestPage />} />
 
       {/* 404 Route */}
       <Route path="*" element={<NotFoundPage />} />
