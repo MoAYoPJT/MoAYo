@@ -1,6 +1,6 @@
-import React from "react";
-import { ButtonGroup, IconButton, Pagination } from "@chakra-ui/react";
-import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import React from 'react';
+import { ButtonGroup, IconButton, Pagination } from '@chakra-ui/react';
+import { LuChevronLeft, LuChevronRight } from 'react-icons/lu';
 
 export interface CommonPaginationProps {
   count: number; // total items
@@ -8,8 +8,7 @@ export interface CommonPaginationProps {
   page?: number; // 1-based current page (controlled)
   defaultPage?: number; // initial page (uncontrolled)
   onPageChange?: (page: number) => void;
-  size?: "sm" | "md" | "lg";
-  variant?: "ghost" | "outline";
+  size?: 'xs' | 'sm' | 'md' | 'lg';
 }
 
 const CommonPagination: React.FC<CommonPaginationProps> = ({
@@ -18,8 +17,7 @@ const CommonPagination: React.FC<CommonPaginationProps> = ({
   page,
   defaultPage,
   onPageChange,
-  size = "sm",
-  variant = "ghost",
+  size = 'xs',
 }) => {
   return (
     <Pagination.Root
@@ -29,9 +27,15 @@ const CommonPagination: React.FC<CommonPaginationProps> = ({
       defaultPage={defaultPage}
       onPageChange={(e) => onPageChange?.(e.page)}
     >
-      <ButtonGroup variant={variant} size={size} wrap="wrap">
+      <ButtonGroup variant="outline" size={size} wrap="wrap">
         <Pagination.PrevTrigger asChild>
-          <IconButton aria-label="Previous page">
+          <IconButton
+            aria-label="Previous page"
+            variant="outline"
+            colorPalette="gray"
+            borderColor="gray.300"
+            color="gray.600"
+          >
             <LuChevronLeft />
           </IconButton>
         </Pagination.PrevTrigger>
@@ -40,7 +44,11 @@ const CommonPagination: React.FC<CommonPaginationProps> = ({
           render={(item) => (
             <IconButton
               aria-label={`Go to page ${item.value}`}
-              variant={{ base: "ghost", _selected: "outline" }}
+              variant={{ base: 'outline', _selected: 'solid' }}
+              colorPalette="gray"
+              bg={{ base: 'transparent', _selected: 'gray.600' }}
+              color={{ base: 'gray.600', _selected: 'white' }}
+              borderColor={{ base: 'gray.300', _selected: 'gray.600' }}
             >
               {item.value}
             </IconButton>
@@ -48,7 +56,13 @@ const CommonPagination: React.FC<CommonPaginationProps> = ({
         />
 
         <Pagination.NextTrigger asChild>
-          <IconButton aria-label="Next page">
+          <IconButton
+            aria-label="Next page"
+            variant="outline"
+            colorPalette="gray"
+            borderColor="gray.300"
+            color="gray.600"
+          >
             <LuChevronRight />
           </IconButton>
         </Pagination.NextTrigger>

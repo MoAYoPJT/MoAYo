@@ -19,7 +19,7 @@ import {
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import Modal from '@/components/common/modal/Modal';
-import Pagination from '@/components/common/pagination/Pagination';
+import CommonPagination from '@/components/common/pagination/Pagination';
 import { toaster } from '@/components/ui/toaster';
 import { getSites, createSite, type SiteCreateRequest } from '@/api/crawling';
 import { useAuthStore } from '@/stores/authStore';
@@ -609,7 +609,7 @@ const CrawlingPage = () => {
             >
               <LuChevronsLeft />
             </IconButton>
-            <Pagination
+            <CommonPagination
               count={filteredSites.length}
               pageSize={pageSize}
               page={currentPage}

@@ -32,7 +32,6 @@ export const MediumOutline: Story = {
         count={120}
         pageSize={20}
         size="md"
-        variant="outline"
       />
     );
   },
