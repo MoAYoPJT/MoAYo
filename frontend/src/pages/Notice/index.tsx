@@ -1,4 +1,12 @@
-import { Box, Text, Heading, Stack, VStack, Separator, Flex } from '@chakra-ui/react';
+import {
+  Box,
+  Text,
+  Heading,
+  Stack,
+  VStack,
+  Separator,
+  Flex,
+} from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
@@ -6,7 +14,10 @@ import {
   getAllNotices as getAllNoticesMock,
   type NoticeListItem,
 } from '@/mocks/api';
-import { getAllNoticesAPI, type NoticeSearchResponse } from '@/api/announcements';
+import {
+  getAllNoticesAPI,
+  type NoticeSearchResponse,
+} from '@/api/announcements';
 import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
 
@@ -28,16 +39,19 @@ const NoticeListPage = () => {
         if (useMockAPI) {
           const allData = await getAllNoticesMock();
           setTotalCount(allData.length);
-          
+
           // 클라이언트 사이드 페이지네이션
           const startIndex = (currentPage - 1) * pageSize;
           const endIndex = startIndex + pageSize;
           const paginatedData = allData.slice(startIndex, endIndex);
           setNotices(paginatedData);
         } else {
-          const response: NoticeSearchResponse = await getAllNoticesAPI(currentPage, pageSize);
+          const response: NoticeSearchResponse = await getAllNoticesAPI(
+            currentPage,
+            pageSize
+          );
           setTotalCount(response.meta.total);
-          
+
           // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
           setNotices(
             response.items.map((item) => ({
@@ -139,8 +153,6 @@ const NoticeListPage = () => {
               pageSize={pageSize}
               page={currentPage}
               onPageChange={(page) => setCurrentPage(page)}
-              size="md"
-              variant="ghost"
             />
           </Flex>
         )}
