@@ -102,9 +102,11 @@ CREATE TABLE region_codes (
 );
 
 INSERT INTO region_codes (region_code, region_name) VALUES
+  ('1100000000', '서울특별시'),
   ('1111000000', '서울특별시 종로구'),
   ('1120000000', '서울특별시 성동구'),
-  ('1150000000', '서울특별시 강서구');
+  ('1150000000', '서울특별시 강서구'),
+  ('1168000000', '서울특별시 강남구');
 
 -- Create source_sites table
 CREATE TABLE IF NOT EXISTS source_sites (
@@ -122,6 +124,8 @@ CREATE INDEX idx_source_sites_region_code ON source_sites(region_code);
 
 -- Insert example data for source_sites
 INSERT INTO source_sites (name, base_url, region_code) VALUES
+  ('서울시청', 'https://www.seoul.go.kr/main/index.jsp', '1100000000'),
+  ('강남구청', 'https://www.gangnam.go.kr/office/index.do', '1168000000'),
   ('종로구청', 'https://www.jongno.go.kr', '1111000000'),
   ('성동구청', 'https://www.seongdong.go.kr', '1120000000'),
   ('강서구청', 'https://www.gangseo.seoul.kr',  '1150000000');
