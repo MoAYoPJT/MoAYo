@@ -4,6 +4,7 @@ import { Button, Container, HStack, VStack, Heading, Text, Box } from "@chakra-u
 import BackButton from "@/components/common/backbutton/BackButton";
 import DetailCard from "@/components/features/detail/DetailCard";
 import ImageCarousel from "@/components/features/detail/ImageCarousel";
+import AttachmentList from "@/components/features/detail/AttachmentList";
 import { getAnnouncementDetailMock, type MainItem } from "@/mocks/api";
 import { getAnnouncementDetail } from "@/api/announcements";
 import { getSourceNameFromUrl } from "@/utils/sourceUtils";
@@ -57,7 +58,7 @@ const NoticeDetailPage = () => {
         setIsLoading(true);
 
         if (useMockAPI) {
-          const data = await getAnnouncementDetailMock(Number(id));
+            const data = await getAnnouncementDetailMock(Number(id));
           setNoticeData(data);
         } else {
           const data = await getAnnouncementDetail(Number(id));
@@ -76,6 +77,7 @@ const NoticeDetailPage = () => {
               end_at: data.end_at,
               thumbnail_url: data.thumbnail_url || "",
               images: data.images,
+              attachments: data.attachments,
             });
           }
         }
@@ -90,22 +92,7 @@ const NoticeDetailPage = () => {
     fetchNoticeDetail();
   }, [id, useMockAPI]);
 
-  if (isLoading) {
-    return (
-      <Container maxW="4xl" py={8}>
-        <Box textAlign="center" py={12}>
-          <Heading textStyle="heading-xl" mb={3}>
-            공지사항을 불러오는 중이에요
-          </Heading>
-          <Text textStyle="body-md" color="gray.600">
-            잠시만 기다려 주세요.
-          </Text>
-        </Box>
-      </Container>
-    );
-  }
-
-  if (!noticeData) {
+  if (!noticeData && !isLoading) {
     return (
       <Container maxW="4xl" py={8}>
         <Box textAlign="center" py={12}>
@@ -128,6 +115,10 @@ const NoticeDetailPage = () => {
   const handleViewAllPosts = () => {
     navigate("/notice");
   };
+
+  if (!noticeData) {
+    return null;
+  }
 
   const detailProps: NoticeDetailPageProps = {
     id: noticeData.id,
@@ -165,6 +156,9 @@ const NoticeDetailPage = () => {
         >
           {detailProps.images && detailProps.images.length > 0 && (
             <ImageCarousel images={detailProps.images} alt={detailProps.title} />
+          )}
+          {noticeData.attachments && noticeData.attachments.length > 0 && (
+            <AttachmentList attachments={noticeData.attachments} />
           )}
         </DetailCard>
         {(detailProps.onViewAllPosts || sourceUrl) && (

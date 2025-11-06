@@ -1,14 +1,7 @@
 ﻿/* eslint-disable @typescript-eslint/no-unused-vars */
 // 주석 처리된 원래 배너 코드에서 Tag, Image, Autoplay를 사용 (되돌릴 때 필요)
 
-import {
-  Box,
-  Text,
-  Heading,
-  IconButton,
-  Flex,
-  Stack,
-} from '@chakra-ui/react';
+import { Box, Text, IconButton, Flex, Stack } from '@chakra-ui/react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay } from 'swiper/modules';
@@ -78,7 +71,6 @@ const MainPage = () => {
   const [festivalData, setFestivalData] = useState<
     (MainItem | AnnouncementItem)[]
   >([]);
-  const [isLoading, setIsLoading] = useState(true);
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
@@ -91,8 +83,6 @@ const MainPage = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        setIsLoading(true);
-
         if (useMockAPI) {
           const data = await getMainData();
           setNoticeData(data.notices);
@@ -106,8 +96,6 @@ const MainPage = () => {
         console.error('메인 데이터 로드 실패:', error);
         setNoticeData([]);
         setFestivalData([]);
-      } finally {
-        setIsLoading(false);
       }
     };
 
@@ -168,19 +156,6 @@ const MainPage = () => {
     }
   };
 
-  if (isLoading) {
-    return (
-      <Box px="pageX" py={12} textAlign="center">
-        <Heading textStyle="heading-xl" mb={3}>
-          메인 정보를 불러오는 중이에요
-        </Heading>
-        <Text textStyle="body-md" color="gray.600">
-          최신 공지와 축제 소식을 준비하고 있어요. 잠시만 기다려 주세요.
-        </Text>
-      </Box>
-    );
-  }
-
   return (
     <Box pt={0} pb={{ base: 10, md: 12 }}>
       {/* 배너 영역 - BannerFullBackground 컴포넌트를 Swiper로 감싼 캐러셀 */}
@@ -205,7 +180,7 @@ const MainPage = () => {
                     : slide.id === 'local-news'
                     ? '/city.mp4'
                     : slide.id === 'community'
-                    ? '/community.mp4'
+                    ? '/community2.mp4'
                     : undefined
                 }
                 imageSrc={

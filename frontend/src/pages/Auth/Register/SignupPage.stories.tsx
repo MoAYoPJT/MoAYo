@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { MemoryRouter } from "react-router-dom";
 import SignupPage from "./index";
 
 const meta: Meta<typeof SignupPage> = {
@@ -12,6 +13,13 @@ const meta: Meta<typeof SignupPage> = {
       },
     },
   },
+  decorators: [
+    (Story) => (
+      <MemoryRouter>
+        <Story />
+      </MemoryRouter>
+    ),
+  ],
 };
 
 export default meta;

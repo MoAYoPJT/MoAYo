@@ -1,11 +1,19 @@
-﻿import { useParams, useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
-import { Button, Container, HStack, VStack, Heading, Text, Box } from "@chakra-ui/react";
-import DetailCard from "@/components/features/detail/DetailCard";
-import ImageCarousel from "@/components/features/detail/ImageCarousel";
-import { getAnnouncementDetailMock, type MainItem } from "@/mocks/api";
-import { getAnnouncementDetail } from "@/api/announcements";
-import { getSourceNameFromUrl } from "@/utils/sourceUtils";
+﻿import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import {
+  Button,
+  Container,
+  HStack,
+  VStack,
+  Heading,
+  Text,
+  Box,
+} from '@chakra-ui/react';
+import DetailCard from '@/components/features/detail/DetailCard';
+import ImageCarousel from '@/components/features/detail/ImageCarousel';
+import { getAnnouncementDetailMock, type MainItem } from '@/mocks/api';
+import { getAnnouncementDetail } from '@/api/announcements';
+import { getSourceNameFromUrl } from '@/utils/sourceUtils';
 
 export interface FestivalDetailPageProps {
   // 기본 정보
@@ -46,7 +54,7 @@ const FestivalDetailPage = () => {
   const [festivalData, setFestivalData] = useState<MainItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
   useEffect(() => {
     const fetchFestivalDetail = async () => {
@@ -64,22 +72,24 @@ const FestivalDetailPage = () => {
           if (data) {
             setFestivalData({
               id: Number(id),
-              title: data.title || "",
-              content_text: data.content_text || "",
-              location: data.location || "",
+              title: data.title || '',
+              content_text: data.content_text || '',
+              location: data.location || '',
               origin_url: data.origin_url,
-              posted_at: data.posted_at || "",
-              announcement_type: data.announcement_type as "NOTICE" | "FESTIVAL",
+              posted_at: data.posted_at || '',
+              announcement_type: data.announcement_type as
+                | 'NOTICE'
+                | 'FESTIVAL',
               view_count: data.view_count || 0,
               start_at: data.start_at,
               end_at: data.end_at,
-              thumbnail_url: data.thumbnail_url || "",
+              thumbnail_url: data.thumbnail_url || '',
               images: data.images,
             });
           }
         }
       } catch (error) {
-        console.error("축제 상세 로드 실패:", error);
+        console.error('축제 상세 로드 실패:', error);
         setFestivalData(null);
       } finally {
         setIsLoading(false);
@@ -89,22 +99,7 @@ const FestivalDetailPage = () => {
     fetchFestivalDetail();
   }, [id, useMockAPI]);
 
-  if (isLoading) {
-    return (
-      <Container maxW="4xl" py={8}>
-        <Box textAlign="center" py={12}>
-          <Heading textStyle="heading-xl" mb={3}>
-            축제 정보를 불러오는 중이에요
-          </Heading>
-          <Text textStyle="body-md" color="gray.600">
-            잠시만 기다려 주세요.
-          </Text>
-        </Box>
-      </Container>
-    );
-  }
-
-  if (!festivalData) {
+  if (!festivalData && !isLoading) {
     return (
       <Container maxW="4xl" py={8}>
         <Box textAlign="center" py={12}>
@@ -114,7 +109,9 @@ const FestivalDetailPage = () => {
           <Text textStyle="body-md" color="gray.600" mb={4}>
             요청하신 축제가 존재하지 않습니다.
           </Text>
-          <Button onClick={() => navigate("/festival")}>목록으로 돌아가기</Button>
+          <Button onClick={() => navigate('/festival')}>
+            목록으로 돌아가기
+          </Button>
         </Box>
       </Container>
     );
@@ -125,14 +122,18 @@ const FestivalDetailPage = () => {
   };
 
   const handleViewAllPosts = () => {
-    navigate("/festival");
+    navigate('/festival');
   };
+
+  if (!festivalData) {
+    return null;
+  }
 
   const detailProps: FestivalDetailPageProps = {
     id: festivalData.id,
     title: festivalData.title,
     content: festivalData.content_text,
-    date: new Date(festivalData.posted_at).toLocaleDateString("ko-KR"),
+    date: new Date(festivalData.posted_at).toLocaleDateString('ko-KR'),
     views: festivalData.view_count,
     source: {
       name: getSourceNameFromUrl(festivalData.origin_url),
@@ -162,13 +163,20 @@ const FestivalDetailPage = () => {
           status={detailProps.status}
         >
           {detailProps.images && detailProps.images.length > 0 && (
-            <ImageCarousel images={detailProps.images} alt={detailProps.title} />
+            <ImageCarousel
+              images={detailProps.images}
+              alt={detailProps.title}
+            />
           )}
         </DetailCard>
         {(detailProps.onViewAllPosts || sourceUrl) && (
           <HStack gap={3} justify="center">
             {detailProps.onViewAllPosts && (
-              <Button variant="outline" size="sm" onClick={detailProps.onViewAllPosts}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={detailProps.onViewAllPosts}
+              >
                 전체 게시글 보기
               </Button>
             )}
@@ -176,7 +184,7 @@ const FestivalDetailPage = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => window.open(sourceUrl, "_blank")}
+                onClick={() => window.open(sourceUrl, '_blank')}
               >
                 원본 공지글 보러가기
               </Button>
