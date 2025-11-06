@@ -10,12 +10,20 @@ import {
   VStack,
   HStack,
   Separator,
+  IconButton,
+  Icon,
+  Spinner,
 } from '@chakra-ui/react';
+import { LuCamera, LuX } from 'react-icons/lu';
 import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import RegionSelector from '@/components/common/region/RegionSelector';
-import { getUserProfile } from '@/api/users';
-import { parseRegionFromAPI } from '@/utils/region';
+import {
+  getUserProfile,
+  uploadProfileImage,
+  updateUserProfile,
+} from '@/api/users';
+import { parseRegionFromAPI, formatRegionForAPI } from '@/utils/region';
 
 interface ProfileData {
   name: string;
@@ -42,6 +50,13 @@ const MyPageHome = () => {
     null
   );
   const [isLoading, setIsLoading] = useState(true);
+  // 프로필 이미지 미리보기용 (Base64 문자열)
+  const [profileImagePreview, setProfileImagePreview] = useState<string | null>(
+    null
+  );
+  // 서버 전송용 파일 객체
+  const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
 
   // 프로필 정보 조회
   useEffect(() => {
@@ -68,6 +83,8 @@ const MyPageHome = () => {
 
         setProfile(profileData);
         setOriginalProfile(profileData);
+        // 프로필 이미지가 있으면 미리보기 초기화
+        setProfileImagePreview(profileData.profileUrl);
       } catch (error) {
         console.error('프로필 정보 조회 실패:', error);
       } finally {
@@ -78,9 +95,70 @@ const MyPageHome = () => {
     fetchProfile();
   }, []);
 
+  // 이미지 업로드 핸들러
+  const handleImageUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // 파일 크기 검증 (5MB 제한)
+    if (file.size > 5 * 1024 * 1024) {
+      alert('파일 크기는 5MB 이하여야 합니다.');
+      return;
+    }
+
+    // 파일 타입 검증
+    if (!file.type.startsWith('image/')) {
+      alert('이미지 파일만 업로드 가능합니다.');
+      return;
+    }
+
+    // 파일 객체 저장
+    setProfileImageFile(file);
+
+    // 미리보기용 Base64 변환
+    setIsUploading(true);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const previewUrl = e.target?.result as string;
+      setProfileImagePreview(previewUrl);
+      // 프로필 상태 업데이트 (미리보기용)
+      setProfile({ ...profile, profileUrl: previewUrl });
+      setIsUploading(false);
+    };
+    reader.onerror = () => {
+      alert('이미지 미리보기 생성에 실패했습니다.');
+      setIsUploading(false);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // 이미지 삭제 핸들러
+  const handleRemoveImage = () => {
+    setProfileImagePreview(null);
+    setProfileImageFile(null);
+    setProfile({ ...profile, profileUrl: null });
+    // 파일 입력 초기화
+    const fileInput = document.getElementById(
+      'profile-image-upload'
+    ) as HTMLInputElement;
+    if (fileInput) {
+      fileInput.value = '';
+    }
+  };
+
   // 원본 프로필과 현재 입력값 비교하여 수정 여부 확인
   const hasChanges = (): boolean => {
     if (!originalProfile) return false;
+
+    // 프로필 이미지 변경 체크
+    const imageChanged =
+      profileImageFile !== null ||
+      (profile.profileUrl === null && originalProfile.profileUrl !== null) ||
+      (profile.profileUrl !== null &&
+        originalProfile.profileUrl !== null &&
+        profile.profileUrl !== originalProfile.profileUrl);
 
     return (
       profile.name !== originalProfile.name ||
@@ -91,7 +169,8 @@ const MyPageHome = () => {
       (profile.province.length > 0 &&
         profile.province[0] !== originalProfile.province[0]) ||
       (profile.district.length > 0 &&
-        profile.district[0] !== originalProfile.district[0])
+        profile.district[0] !== originalProfile.district[0]) ||
+      imageChanged
     );
   };
 
@@ -112,11 +191,78 @@ const MyPageHome = () => {
           <Separator mt={2} mb={8} borderColor="gray.400" borderWidth="1px" />
           {/* Profile Section */}
           <Flex gap={4} mb={8} align="start">
-            <Box flexShrink={0} minW="120px" w="10%">
+            <Box flexShrink={0} minW="120px" w="10%" position="relative">
               <Avatar.Root width="120px" height="120px">
-                <Avatar.Image src={profile.profileUrl || undefined} />
+                <Avatar.Image
+                  src={profileImagePreview || profile.profileUrl || undefined}
+                />
                 <Avatar.Fallback name={profile.name || 'User'} />
               </Avatar.Root>
+
+              {/* 카메라 버튼 - 프로필 이미지 위에 오버레이 */}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                style={{ display: 'none' }}
+                id="profile-image-upload"
+                disabled={isUploading}
+              />
+              <label htmlFor="profile-image-upload">
+                <IconButton
+                  as="span"
+                  position="absolute"
+                  bottom="0px"
+                  right="0px"
+                  size="md"
+                  colorPalette="brand"
+                  variant="solid"
+                  aria-label="프로필 이미지 업로드"
+                  cursor="pointer"
+                  disabled={isUploading}
+                  borderRadius="full"
+                  boxSize="30px"
+                  minW="30px"
+                  boxShadow="0 2px 4px rgba(0, 0, 0, 0.1)"
+                >
+                  <Icon as={LuCamera} boxSize={4} />
+                </IconButton>
+              </label>
+
+              {/* 이미지 삭제 버튼 - 프로필 이미지가 있을 때만 표시 */}
+              {(profileImagePreview || profile.profileUrl) && (
+                <IconButton
+                  position="absolute"
+                  top="-11px"
+                  right="-11px"
+                  size="sm"
+                  colorPalette="gray"
+                  variant="ghost"
+                  aria-label="이미지 삭제"
+                  onClick={handleRemoveImage}
+                  borderRadius="full"
+                  boxSize="28px"
+                  minW="28px"
+                  bg="white"
+                >
+                  <Icon as={LuX} boxSize={4} color="gray.600" />
+                </IconButton>
+              )}
+
+              {/* 업로드 중 스피너 */}
+              {isUploading && (
+                <Box
+                  position="absolute"
+                  top="50%"
+                  left="50%"
+                  transform="translate(-50%, -50%)"
+                  bg="blackAlpha.600"
+                  borderRadius="full"
+                  p={2}
+                >
+                  <Spinner size="sm" color="white" />
+                </Box>
+              )}
             </Box>
             <VStack align="stretch" gap={1} flex={1}>
               <Text fontSize="sm" color="gray.600" fontWeight="medium">
@@ -251,9 +397,68 @@ const MyPageHome = () => {
               size="lg"
               w="auto"
               disabled={!hasChanges() || isLoading}
-              onClick={() => {
-                // TODO: 프로필 수정 API 호출
-                console.log('프로필 수정:', profile);
+              onClick={async () => {
+                try {
+                  setIsLoading(true);
+
+                  // 프로필 이미지가 있으면 먼저 업로드
+                  let finalProfileUrl = profile.profileUrl;
+                  if (profileImageFile) {
+                    try {
+                      const result = await uploadProfileImage(profileImageFile);
+                      // 업로드 성공 후 프로필 상태 업데이트
+                      finalProfileUrl = result.profile_url;
+                      setProfile({
+                        ...profile,
+                        profileUrl: finalProfileUrl,
+                      });
+                      setProfileImagePreview(finalProfileUrl);
+                      setProfileImageFile(null);
+                    } catch (error) {
+                      console.error('프로필 이미지 업로드 실패:', error);
+                      alert('프로필 이미지 업로드에 실패했습니다.');
+                      setIsLoading(false);
+                      return;
+                    }
+                  } else if (
+                    profileImagePreview === null &&
+                    originalProfile?.profileUrl !== null
+                  ) {
+                    // 이미지가 삭제된 경우 (이미지 삭제 처리)
+                    finalProfileUrl = null;
+                    setProfile({ ...profile, profileUrl: null });
+                  }
+
+                  // 지역 정보를 문자열로 변환
+                  const locationString = formatRegionForAPI(
+                    profile.province,
+                    profile.district,
+                    ' '
+                  );
+
+                  // 프로필 수정 API 호출
+                  const updateData = {
+                    username: profile.name,
+                    bio: profile.introduction,
+                    email_opt_in: profile.emailNotification,
+                    location: locationString || null,
+                  };
+
+                  await updateUserProfile(updateData);
+
+                  // 업데이트 성공 후 원본 프로필 업데이트
+                  const updatedProfile = {
+                    ...profile,
+                    profileUrl: finalProfileUrl,
+                  };
+                  setOriginalProfile(updatedProfile);
+                  setProfile(updatedProfile);
+                } catch (error) {
+                  console.error('프로필 수정 실패:', error);
+                  alert('프로필 수정에 실패했습니다.');
+                } finally {
+                  setIsLoading(false);
+                }
               }}
             >
               확인

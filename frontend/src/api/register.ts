@@ -1,4 +1,4 @@
-import { postRequest, getRequest } from "./requests";
+import { postRequest, getRequest } from './requests';
 
 /**
  * 회원가입 요청 데이터 타입 (JSON 형식 - 레거시)
