@@ -11,6 +11,40 @@ from .exceptions import db_query_failed, announcement_not_found
 
 logger = logging.getLogger(__name__)
 
+# ---- 지역명을 region_code로 변환하는 유틸리티 ----
+async def get_region_code_by_name(
+    db: AsyncSession, region_name: str | None
+) -> str | None:
+    """
+    지역명(예: '서울특별시 성동구')을 region_code(예: '1120000000')로 변환합니다.
+    
+    Args:
+        db: 데이터베이스 세션
+        region_name: 지역명 (None이면 None 반환)
+        
+    Returns:
+        region_code 또는 None (지역명이 없거나 찾을 수 없으면 None)
+    """
+    if not region_name:
+        return None
+        
+    try:
+        stmt = select(RegionCode.region_code).where(
+            RegionCode.region_name == region_name
+        )
+        result = await db.execute(stmt)
+        region_code = result.scalar_one_or_none()
+        
+        if region_code:
+            logger.debug("지역명 변환 성공: %s -> %s", region_name, region_code)
+        else:
+            logger.warning("지역명을 찾을 수 없음: %s", region_name)
+            
+        return region_code
+    except SQLAlchemyError:
+        logger.exception("지역명 조회 중 오류: %s", region_name)
+        return None
+
 # ---- 공통 컬럼(목록용) ----
 def select_columns_for_list():
     RC = aliased(RegionCode)
@@ -26,22 +60,39 @@ def select_columns_for_list():
     )
 
 async def fetch_latest_by_type(
-    db: AsyncSession, a_type: AnnouncementType, limit: int
+    db: AsyncSession, a_type: AnnouncementType, limit: int, region_name: str | None = None
 ) -> list[AnnouncementItemResponse]:
     """
     공지사항/행사 타입별로 최신 데이터 N개를 조회하는 서비스 로직입니다.
+    
+    Args:
+        db: 데이터베이스 세션
+        a_type: 공지사항 타입 (NOTICE 또는 FESTIVAL)
+        limit: 조회할 개수
+        region_name: 지역명 (선택사항, 예: '서울특별시 성동구')
     """
-    logger.info("공지사항 조회 요청: type=%s, limit=%d", a_type.value, limit)
+    logger.info("공지사항 조회 요청: type=%s, limit=%d, region=%s", a_type.value, limit, region_name)
 
     RC, SELECT_COLUMNS = select_columns_for_list()
+
+    # 지역 필터링
+    region_code = None
+    if region_name:
+        region_code = await get_region_code_by_name(db, region_name)
+        if not region_code:
+            logger.warning("지역명을 찾을 수 없어 전체 조회로 진행: %s", region_name)
 
     stmt = (
         select(*SELECT_COLUMNS)
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == a_type.value)
-        .order_by(desc(Announcement.posted_at))
-        .limit(limit)
     )
+    
+    # 지역 필터 추가
+    if region_code:
+        stmt = stmt.where(Announcement.location == region_code)
+    
+    stmt = stmt.order_by(desc(Announcement.posted_at)).limit(limit)
 
     try:
         rows = (await db.execute(stmt)).mappings().all()
@@ -90,19 +141,35 @@ async def search_notice(
     db: AsyncSession,
     page: int,
     page_size: int,
+    region_name: str | None = None,
 ) -> NoticeSearchResponse:
     """
     공지사항(NOTICE)만 페이지네이션으로 조회합니다.
     정렬: posted_at DESC
+    
+    Args:
+        db: 데이터베이스 세션
+        page: 페이지 번호
+        page_size: 페이지 크기
+        region_name: 지역명 (선택사항, 예: '서울특별시 성동구')
     """
-    logger.info("공지 검색 요청: page=%d, page_size=%d", page, page_size)
+    logger.info("공지 검색 요청: page=%d, page_size=%d, region=%s", page, page_size, region_name)
 
     offset = (page - 1) * page_size
+
+    # 지역 필터링
+    region_code = None
+    if region_name:
+        region_code = await get_region_code_by_name(db, region_name)
+        if not region_code:
+            logger.warning("지역명을 찾을 수 없어 전체 조회로 진행: %s", region_name)
 
     # 총 개수 조회
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.NOTICE.value
     )
+    if region_code:
+        count_stmt = count_stmt.where(Announcement.location == region_code)
 
     # 목록 조회 (필요 컬럼만 선택)
     RC, NOTICE_SELECT_COLUMNS = select_columns_for_notice_search()
@@ -111,10 +178,13 @@ async def search_notice(
         select(*NOTICE_SELECT_COLUMNS)
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == AnnouncementType.NOTICE.value)
-        .order_by(desc(Announcement.posted_at))
-        .limit(page_size)
-        .offset(offset)
     )
+    
+    # 지역 필터 추가
+    if region_code:
+        list_stmt = list_stmt.where(Announcement.location == region_code)
+    
+    list_stmt = list_stmt.order_by(desc(Announcement.posted_at)).limit(page_size).offset(offset)
 
     try:
         total = (await db.execute(count_stmt)).scalar_one()
@@ -167,18 +237,34 @@ async def search_festival(
     db: AsyncSession,
     page: int,
     page_size: int,
+    region_name: str | None = None,
 ) -> NoticeSearchResponse:
     """
     행사(FESTIVAL)만 페이지네이션으로 조회합니다.
     정렬: posted_at DESC
+    
+    Args:
+        db: 데이터베이스 세션
+        page: 페이지 번호
+        page_size: 페이지 크기
+        region_name: 지역명 (선택사항, 예: '서울특별시 성동구')
     """
-    logger.info("행사 검색 요청: page=%d, page_size=%d", page, page_size)
+    logger.info("행사 검색 요청: page=%d, page_size=%d, region=%s", page, page_size, region_name)
 
     offset = (page - 1) * page_size
+
+    # 지역 필터링
+    region_code = None
+    if region_name:
+        region_code = await get_region_code_by_name(db, region_name)
+        if not region_code:
+            logger.warning("지역명을 찾을 수 없어 전체 조회로 진행: %s", region_name)
 
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.FESTIVAL.value
     )
+    if region_code:
+        count_stmt = count_stmt.where(Announcement.location == region_code)
 
     RC, FESTIVAL_SELECT_COLUMNS = select_columns_for_festival_search()
 
@@ -186,10 +272,13 @@ async def search_festival(
         select(*FESTIVAL_SELECT_COLUMNS)
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == AnnouncementType.FESTIVAL.value)
-        .order_by(desc(Announcement.posted_at))
-        .limit(page_size)
-        .offset(offset)
     )
+    
+    # 지역 필터 추가
+    if region_code:
+        list_stmt = list_stmt.where(Announcement.location == region_code)
+    
+    list_stmt = list_stmt.order_by(desc(Announcement.posted_at)).limit(page_size).offset(offset)
 
     try:
         total = (await db.execute(count_stmt)).scalar_one()
