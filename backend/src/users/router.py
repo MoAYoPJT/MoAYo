@@ -2,9 +2,10 @@
 사용자 관련 라우터
 """
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 from ..database import get_db
 from ..auth.schemas import User, UserLogin, Token
 from ..auth.dependencies import get_current_user, bearer_scheme
@@ -24,6 +25,8 @@ from .schemas import (
     UserUpdateRequest,
     ProfileImageUploadResponse,
 )
+from .models import Image
+from ..aws.s3_service import download_file
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -148,7 +151,7 @@ async def upload_profile_image(
     동작 흐름:
     1. 파일을 S3에 업로드 → S3 키 받기
     2. Image 테이블에 S3 키 저장
-    3. User.profile_url에 S3 키 저장
+    3. User.profile_url에 백엔드 프록시 URL 저장
     4. Presigned URL 생성하여 반환
 
     Args:
@@ -203,7 +206,6 @@ async def upload_profile_image(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="프로필 사진 업로드 중 오류가 발생했습니다."
         )
-
 
 @router.delete(
     "/me/profile-image",
