@@ -1040,13 +1040,79 @@ class ContentExtractor:
                 text_content = content_element.get_text(separator='\n', strip=True)
                 
                 # 강남구청: 숨겨진 input 필드에서 텍스트 추출 시도 (더 정확할 수 있음)
-                if ('강남구청' in office or 'gangnam.go.kr' in url) and (not text_content or len(text_content.strip()) < 50):
+                hidden_text = None
+                if ('강남구청' in office or 'gangnam.go.kr' in url):
                     hidden_input = soup.select_one('#content_main_text')
                     if hidden_input and hidden_input.get('value'):
                         hidden_text = hidden_input.get('value').strip()
-                        if hidden_text and len(hidden_text) > len(text_content or ''):
+                        # hidden input의 value가 있으면 우선 사용 (텍스트가 없거나 짧을 때)
+                        if hidden_text and (not text_content or len(text_content.strip()) < len(hidden_text)):
                             text_content = hidden_text
                             logger.info("강남구청 숨겨진 input 필드에서 텍스트 추출")
+                
+                # 이미지와 링크가 있는 경우 처리: 이미지 URL, alt 텍스트, 링크 정보 추출
+                # text_content가 없거나 짧을 때 이미지/링크 처리
+                if (not text_content or len(text_content.strip()) < 50):
+                    images = content_element.find_all('img')
+                    links = content_element.find_all('a', href=True)
+                    
+                    if images or links:
+                        image_urls = []
+                        image_alts = []
+                        link_texts = []
+                        
+                        # 이미지 정보 수집
+                        for img in images:
+                            src = img.get('src', '')
+                            if src:
+                                # 상대 URL을 절대 URL로 변환
+                                img_url = urljoin(url, src)
+                                image_urls.append(img_url)
+                            alt = img.get('alt', '').strip()
+                            if alt and alt not in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']:  # 단순 숫자 제외
+                                image_alts.append(alt)
+                        
+                        # 링크 정보 수집 (title 속성 또는 텍스트)
+                        for link in links:
+                            link_title = link.get('title', '').strip()
+                            link_text = link.get_text(strip=True)
+                            if link_title:
+                                link_texts.append(link_title)
+                            elif link_text and link_text not in link_texts and len(link_text) > 5:
+                                link_texts.append(link_text)
+                        
+                        # 이미지 또는 링크가 있으면 처리
+                        if image_urls or link_texts:
+                            # hidden input의 value가 있으면 그것을 우선 사용
+                            if hidden_text:
+                                text_content = hidden_text
+                                if image_alts:
+                                    text_content += f"\n\n이미지 설명: {', '.join(image_alts[:5])}"
+                                if link_texts:
+                                    text_content += f"\n\n관련 링크: {', '.join(link_texts[:3])}"
+                            else:
+                                # 텍스트 조합 생성
+                                text_parts = []
+                                if link_texts:
+                                    text_parts.append(f"링크: {link_texts[0]}")
+                                if image_alts:
+                                    text_parts.extend(image_alts[:3])  # 최대 3개 이미지 alt
+                                
+                                if text_parts:
+                                    text_content = '\n'.join(text_parts)
+                                    if image_urls:
+                                        text_content += f"\n\n이미지 {len(image_urls)}개 포함"
+                                else:
+                                    # og:description 메타 태그 확인
+                                    og_desc = soup.find('meta', property='og:description')
+                                    if og_desc:
+                                        desc = og_desc.get('content', '').strip()
+                                        if desc:
+                                            text_content = f"[이미지 콘텐츠]\n{desc}\n\n이미지 {len(image_urls)}개 포함"
+                                        else:
+                                            text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
+                                    elif image_urls:
+                                        text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
                 
                 # html_content는 이미 추출되었으므로 재추출하지 않음
 
@@ -1068,7 +1134,23 @@ class ContentExtractor:
                 if not html_content and soup.body:
                     html_content = str(soup.body.decode_contents())
 
-            return (text_content if text_content and len(text_content.strip()) > 10 else None, 
+            # html_content가 있으면 텍스트가 짧아도 반환 (이미지/링크만 있는 경우 처리)
+            if html_content and (not text_content or len(text_content.strip()) < 10):
+                # html_content가 있으면 최소한의 텍스트라도 생성
+                if not text_content:
+                    # html_content에서 최소한의 텍스트 추출
+                    try:
+                        html_soup = BeautifulSoup(html_content, 'lxml')
+                        minimal_text = html_soup.get_text(separator=' ', strip=True)[:100]
+                        if minimal_text and len(minimal_text.strip()) > 5:
+                            text_content = minimal_text
+                    except:
+                        pass
+                # 그래도 없으면 기본 메시지
+                if not text_content or len(text_content.strip()) < 5:
+                    text_content = "[콘텐츠]" if html_content else None
+            
+            return (text_content if text_content and len(text_content.strip()) > 5 else None, 
                     html_content, 
                     attachments,
                     extracted_date)  # 날짜 반환 추가
@@ -1353,20 +1435,28 @@ class ContentExtractor:
                 text_content = content_element.get_text(separator='\n', strip=True)
                 
                 # 강남구청: 숨겨진 input 필드에서 텍스트 추출 시도 (더 정확할 수 있음)
-                if ('강남구청' in office or 'gangnam.go.kr' in url) and (not text_content or len(text_content.strip()) < 50):
+                hidden_text = None
+                if ('강남구청' in office or 'gangnam.go.kr' in url):
                     hidden_input = soup.select_one('#content_main_text')
                     if hidden_input and hidden_input.get('value'):
                         hidden_text = hidden_input.get('value').strip()
-                        if hidden_text and len(hidden_text) > len(text_content or ''):
+                        # hidden input의 value가 있으면 우선 사용 (텍스트가 없거나 짧을 때)
+                        if hidden_text and (not text_content or len(text_content.strip()) < len(hidden_text)):
                             text_content = hidden_text
                             logger.info("강남구청 숨겨진 input 필드에서 텍스트 추출 (Selenium)")
                 
-                # 이미지만 있는 경우 처리: 이미지 URL과 alt 텍스트 추출
-                if text_content and len(text_content.strip()) < 50:
+                # 이미지와 링크가 있는 경우 처리: 이미지 URL, alt 텍스트, 링크 정보 추출
+                # text_content가 없거나 짧을 때 이미지/링크 처리
+                if (not text_content or len(text_content.strip()) < 50):
                     images = content_element.find_all('img')
-                    if images:
+                    links = content_element.find_all('a', href=True)
+                    
+                    if images or links:
                         image_urls = []
                         image_alts = []
+                        link_texts = []
+                        
+                        # 이미지 정보 수집
                         for img in images:
                             src = img.get('src', '')
                             if src:
@@ -1377,22 +1467,47 @@ class ContentExtractor:
                             if alt and alt not in ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']:  # 단순 숫자 제외
                                 image_alts.append(alt)
                         
-                        # 이미지 URL이 있으면 메타 태그에서 설명 가져오기
-                        if image_urls:
-                            # og:description 메타 태그 확인
-                            og_desc = soup.find('meta', property='og:description')
-                            if og_desc:
-                                desc = og_desc.get('content', '').strip()
-                                if desc:
-                                    text_content = f"[이미지 콘텐츠]\n{desc}\n\n이미지 {len(image_urls)}개 포함"
-                                else:
-                                    text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
+                        # 링크 정보 수집 (title 속성 또는 텍스트)
+                        for link in links:
+                            link_title = link.get('title', '').strip()
+                            link_text = link.get_text(strip=True)
+                            if link_title:
+                                link_texts.append(link_title)
+                            elif link_text and link_text not in link_texts and len(link_text) > 5:
+                                link_texts.append(link_text)
+                        
+                        # 이미지 또는 링크가 있으면 처리
+                        if image_urls or link_texts:
+                            # hidden input의 value가 있으면 그것을 우선 사용
+                            if hidden_text:
+                                text_content = hidden_text
+                                if image_alts:
+                                    text_content += f"\n\n이미지 설명: {', '.join(image_alts[:5])}"
+                                if link_texts:
+                                    text_content += f"\n\n관련 링크: {', '.join(link_texts[:3])}"
                             else:
-                                text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
-                            
-                            # 이미지 alt 텍스트가 있으면 추가
-                            if image_alts:
-                                text_content += f"\n\n이미지 설명: {', '.join(image_alts[:5])}"  # 최대 5개만
+                                # 텍스트 조합 생성
+                                text_parts = []
+                                if link_texts:
+                                    text_parts.append(f"링크: {link_texts[0]}")
+                                if image_alts:
+                                    text_parts.extend(image_alts[:3])  # 최대 3개 이미지 alt
+                                
+                                if text_parts:
+                                    text_content = '\n'.join(text_parts)
+                                    if image_urls:
+                                        text_content += f"\n\n이미지 {len(image_urls)}개 포함"
+                                else:
+                                    # og:description 메타 태그 확인
+                                    og_desc = soup.find('meta', property='og:description')
+                                    if og_desc:
+                                        desc = og_desc.get('content', '').strip()
+                                        if desc:
+                                            text_content = f"[이미지 콘텐츠]\n{desc}\n\n이미지 {len(image_urls)}개 포함"
+                                        else:
+                                            text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
+                                    elif image_urls:
+                                        text_content = f"[이미지 콘텐츠]\n이미지 {len(image_urls)}개 포함"
 
             if not text_content or len(text_content.strip()) < 10:
                 # 메타 태그에서 설명 추출 시도
@@ -1411,7 +1526,23 @@ class ContentExtractor:
                 if not html_content and soup.body:
                     html_content = str(soup.body.decode_contents())
 
-            return (text_content if text_content and len(text_content.strip()) > 10 else None,
+            # html_content가 있으면 텍스트가 짧아도 반환 (이미지/링크만 있는 경우 처리)
+            if html_content and (not text_content or len(text_content.strip()) < 10):
+                # html_content가 있으면 최소한의 텍스트라도 생성
+                if not text_content:
+                    # html_content에서 최소한의 텍스트 추출
+                    try:
+                        html_soup = BeautifulSoup(html_content, 'lxml')
+                        minimal_text = html_soup.get_text(separator=' ', strip=True)[:100]
+                        if minimal_text and len(minimal_text.strip()) > 5:
+                            text_content = minimal_text
+                    except:
+                        pass
+                # 그래도 없으면 기본 메시지
+                if not text_content or len(text_content.strip()) < 5:
+                    text_content = "[콘텐츠]" if html_content else None
+            
+            return (text_content if text_content and len(text_content.strip()) > 5 else None,
                     html_content,
                     attachments,
                     extracted_date)  # 날짜 반환 추가
@@ -1609,6 +1740,9 @@ def process_notice(notice: Dict, extractor: ContentExtractor) -> Dict:
                 logger.debug(f"Summary 200자 제한 적용: {len(summary)}자")
 
         # 7. Return the result with the cleaned content
+        # extraction_status 결정: cleaned_content, html_content, 또는 attachments가 있으면 success
+        extraction_status = 'success' if (cleaned_content or html_content or attachments) else 'failed'
+        
         return {
             **notice,
             'date': final_date,  # 날짜 업데이트
@@ -1616,8 +1750,7 @@ def process_notice(notice: Dict, extractor: ContentExtractor) -> Dict:
             'attachments': attachments,
             'summary': summary,  # 요약 (개행 문자 제거, 200자 제한)
             'content': html_content,  # HTML 태그 포함 본문
-            # Update status logic based on cleaned content
-            'extraction_status': 'success' if cleaned_content or attachments else 'failed'
+            'extraction_status': extraction_status
         }
     except Exception as e:
         logger.error(f"Error processing '{notice['title']}': {e}")
