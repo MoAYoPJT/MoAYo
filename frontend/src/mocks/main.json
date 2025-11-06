@@ -11,7 +11,21 @@
       "view_count": 1250,
       "start_at": null,
       "end_at": null,
-      "thumbnail_url": "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=400&h=300&fit=crop",
+      "attachments": [
+        {
+          "file_name": "강남구_교통정책_변경사항_상세안내.pdf",
+          "file_url": "https://www.sd.go.kr/main/downloadBbsFile.do?key=1472&atchmnflNo=303822&bbsNo=183&nttNo=353310"
+        },
+        {
+          "file_name": "버스노선_개편_지도.png",
+          "file_url": "https://www.sd.go.kr/main/downloadBbsFile.do?key=1472&atchmnflNo=303822&bbsNo=183&nttNo=353310"
+        },
+        {
+          "file_name": "주정차단속_구역_목록.xlsx",
+          "file_url": "https://www.sd.go.kr/main/downloadBbsFile.do?key=1472&atchmnflNo=303822&bbsNo=183&nttNo=353310"
+        }
+      ]
     },
     {
       "id": 2,
@@ -24,7 +38,13 @@
       "view_count": 890,
       "start_at": null,
       "end_at": null,
-      "thumbnail_url": "https://images.unsplash.com/photo-1556740749-887f6717d7e4?w=400&h=300&fit=crop"
+      "thumbnail_url": "https://images.unsplash.com/photo-1556740749-887f6717d7e4?w=400&h=300&fit=crop",
+      "attachments": [
+        {
+          "file_name": "코엑스몰_리노베이션_공사일정.pdf",
+          "file_url": "https://www.sd.go.kr/main/downloadBbsFile.do?key=1472&atchmnflNo=303822&bbsNo=183&nttNo=353310"
+        }
+      ]
     },
     {
       "id": 3,
