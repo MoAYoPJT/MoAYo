@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
 
 from .models import Announcement, RegionCode
-from .schemas import AnnouncementItemResponse, NoticeSearchItem, NoticeSearchResponse, PaginationMeta, AnnouncementDetailResponse
+from .schemas import AnnouncementItemResponse, NoticeSearchItem, NoticeSearchResponse, PaginationMeta, AnnouncementDetailResponse, AttachmentResponse
 from .constants import AnnouncementType
 from .exceptions import db_query_failed, announcement_not_found
 
@@ -231,11 +231,14 @@ async def get_announcement_detail(
     단일 게시물을 id로 조회.
     - location: region_name으로 반환
     - region_code: Announcement.location을 그대로 반환
+    - images: file_type이 image인 attachment의 file_url 목록
+    - attachments: file_type이 image가 아닌 attachment들의 정보 (file_url, file_name)
     """
     logger.info("상세 조회 요청: announcement_id=%d", announcement_id)
 
     RC = aliased(RegionCode)
 
+    # 1. 기본 정보 조회
     stmt = (
         select(
             Announcement.title,
@@ -246,8 +249,9 @@ async def get_announcement_detail(
             Announcement.posted_at,
             Announcement.announcement_type,
             Announcement.view_count,
-            Announcement.start_at,   # FESTIVAL일 때만 포함
-            Announcement.end_at,     # FESTIVAL일 때만 포함
+            Announcement.start_at,
+            Announcement.end_at,
+            Announcement.id,
         )
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.id == announcement_id)
@@ -286,11 +290,28 @@ async def get_announcement_detail(
     start_at = row.get("start_at") if a_type == AnnouncementType.FESTIVAL.value else None
     end_at = row.get("end_at") if a_type == AnnouncementType.FESTIVAL.value else None
 
-    # 프론트 화면 구성을 위해 이미지 URL 목록을 반환합니다.
-    # 현재 사용 중인 필드에서 단순히 텍스트 URL들을 리스트로 생성합니다.
+        # 2. 첨부파일 정보 조회
+    from .models import Attachment
+    attachment_stmt = (
+        select(Attachment)
+        .where(Attachment.announcement_id == announcement_id)
+        .order_by(Attachment.created_at)
+    )
 
-    #임시 추가 필드
-    images: list[str] = []
+    try:
+        attachment_result = await db.execute(attachment_stmt)
+        attachments = attachment_result.scalars().all()
+    except SQLAlchemyError as e:
+        logger.exception("첨부파일 조회 실패: announcement_id=%d, error=%s", announcement_id, str(e))
+        attachments = []
+
+    # 이미지와 일반 첨부파일 분리
+    images = [att.file_url for att in attachments if att.file_type == 'image']
+    other_attachments = [
+        {"file_url": att.file_url, "file_name": att.file_name}
+        for att in attachments
+        if att.file_type != 'image'
+    ]
 
     resp = AnnouncementDetailResponse(
         title=row.get("title"),
@@ -304,7 +325,7 @@ async def get_announcement_detail(
         start_at=start_at,
         end_at=end_at,
 
-        # 임시 추가 필드
+        attachments=[AttachmentResponse(**att) for att in other_attachments],
         images=images,
     )
 

@@ -45,6 +45,11 @@ class NoticeSearchResponse(BaseModel):
     meta: PaginationMeta
 
 
+# Attachment 응답 스키마
+class AttachmentResponse(BaseModel):
+    file_url: str
+    file_name: str | None = None
+
 # 공지사항 상세 조회 응답 스키마
 class AnnouncementDetailResponse(BaseModel):
     title: str | None = None
@@ -56,9 +61,11 @@ class AnnouncementDetailResponse(BaseModel):
     announcement_type: str
     view_count: int | None = None
 
-    # 임시 추가 로직
-    # 이미지 URL 목록 (프론트에서 여러 이미지를 노출할 수 있도록 텍스트 URL 리스트 형태로 반환)
+    # 이미지 URL 목록 (file_type이 image인 경우의 file_url만 포함)
     images: list[str] = []
+    
+    # 이미지를 제외한 첨부파일들 (file_type이 image가 아닌 경우의 file_url, file_name)
+    attachments: list[AttachmentResponse] = []
 
     # FESTIVAL일 때만 값이 존재, 그 외에는 None
     start_at: datetime | None = None

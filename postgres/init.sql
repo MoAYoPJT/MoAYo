@@ -291,6 +291,32 @@ CREATE INDEX IF NOT EXISTS idx_images_user_id ON images(user_id);
 CREATE TRIGGER update_images_updated_at BEFORE UPDATE ON images
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+
+-- Attachment 테이블
+CREATE TABLE IF NOT EXISTS attachments (
+    attachment_id BIGSERIAL PRIMARY KEY,
+    announcement_id BIGINT NOT NULL,
+    file_url TEXT NOT NULL,
+    file_type VARCHAR(30) NULL,
+    file_name TEXT NULL,
+    local_path TEXT NULL, 
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    -- 공지와의 관계
+    CONSTRAINT fk_attachments_announcement
+        FOREIGN KEY (announcement_id)
+        REFERENCES announcements (id)
+        ON DELETE CASCADE,
+
+    -- 같은 공지에 동일 URL을 중복 저장하지 않도록
+    CONSTRAINT uq_attachments_announcement_url
+        UNIQUE (announcement_id, file_url)
+);
+
+-- 조회 성능 보강 인덱스
+CREATE INDEX IF NOT EXISTS idx_attachments_announcement_id
+    ON attachments (announcement_id);
+
 -- 공지용 더미 데이터 (NOTICE 타입만) - 각 지역별 3개씩
 -- 종로구청 공지 3개
 INSERT INTO announcements (
@@ -610,3 +636,41 @@ FROM crawling_sites cs
 JOIN source_sites ss ON ss.id = cs.site_id
 WHERE ss.name = '강서구청'
 LIMIT 1;
+
+-- 1) 모든 공지의 썸네일을 첨부로 등록 (썸네일 있는 행만)
+INSERT INTO attachments (announcement_id, file_url, file_type, file_name, local_path)
+SELECT a.id,
+       a.thumbnail_url,
+       'image' AS file_type,
+       'thumbnail.jpg' AS file_name,
+       NULL AS local_path
+FROM announcements a
+WHERE a.thumbnail_url IS NOT NULL
+ON CONFLICT DO NOTHING;
+
+-- 2) 모든 공지에 안내문 PDF 1건 추가
+INSERT INTO attachments (announcement_id, file_url, file_type, file_name, local_path)
+SELECT a.id,
+       'https://files.example.com/ann/' || a.id || '/guide.pdf' AS file_url,
+       'pdf' AS file_type,
+       CASE WHEN a.announcement_type = 'FESTIVAL'
+            THEN '행사안내.pdf'
+            ELSE '공지안내.pdf'
+       END AS file_name,
+       NULL AS local_path
+FROM announcements a
+ON CONFLICT DO NOTHING;
+
+-- 3) FESTIVAL 공지 전용 포스터 이미지 1건 추가
+INSERT INTO attachments (announcement_id, file_url, file_type, file_name, local_path)
+SELECT a.id,
+       'https://picsum.photos/seed/poster_' || a.id || '/800/1200' AS file_url,
+       'image' AS file_type,
+       'poster.jpg' AS file_name,
+       NULL AS local_path
+FROM announcements a
+WHERE a.announcement_type = 'FESTIVAL'
+ON CONFLICT DO NOTHING;
+
+-- (선택) 조회 성능 인덱스가 없다면 보강
+CREATE INDEX IF NOT EXISTS idx_attachments_created_at ON attachments (created_at);

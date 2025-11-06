@@ -11,6 +11,20 @@ class RegionCode(Base):
     region_code: Mapped[str] = mapped_column(CHAR(10), primary_key=True)
     region_name: Mapped[str] = mapped_column(String(100), nullable=False)
 
+class Attachment(Base):
+    __tablename__ = "attachments"
+
+    attachment_id: Mapped[int] = mapped_column("attachment_id", BigInteger, primary_key=True)
+    announcement_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("announcements.id", ondelete="CASCADE"), nullable=False)
+    file_url: Mapped[str] = mapped_column(Text, nullable=False)
+    file_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    file_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    local_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP"))
+
+    announcement: Mapped["Announcement"] = relationship("Announcement", back_populates="attachments")
+
+
 class Announcement(Base):
     __tablename__ = "announcements"
 
@@ -60,6 +74,9 @@ class Announcement(Base):
 
     # Bookmark relationships
     bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="announcement", cascade="all, delete-orphan")
+
+    # Attachment relationships
+    attachments: Mapped[list["Attachment"]] = relationship("Attachment", back_populates="announcement", cascade="all, delete-orphan")
 
     region = relationship("RegionCode", lazy="joined", viewonly=True)
 
