@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { MemoryRouter } from "react-router-dom";
 import LoginPage from "./index";
 
 const meta: Meta<typeof LoginPage> = {
@@ -14,6 +15,13 @@ const meta: Meta<typeof LoginPage> = {
       },
     },
   },
+  decorators: [
+    (Story) => (
+      <MemoryRouter>
+        <Story />
+      </MemoryRouter>
+    ),
+  ],
 };
 
 export default meta;
