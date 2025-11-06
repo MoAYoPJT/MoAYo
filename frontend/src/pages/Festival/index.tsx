@@ -1,4 +1,12 @@
-import { Box, Text, Heading, Stack, VStack, Separator, Flex } from '@chakra-ui/react';
+import {
+  Box,
+  Text,
+  Heading,
+  Stack,
+  VStack,
+  Separator,
+  Flex,
+} from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
@@ -6,7 +14,11 @@ import {
   getAllFestivals as getAllFestivalsMock,
   type NoticeListItem,
 } from '@/mocks/api';
-import { getAllFestivalsAPI, type NoticeSearchResponse } from '@/api/announcements';
+import {
+  getAllFestivalsAPI,
+  type NoticeSearchResponse,
+} from '@/api/announcements';
+import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
 
 const FestivalListPage = () => {
@@ -27,16 +39,19 @@ const FestivalListPage = () => {
         if (useMockAPI) {
           const allData = await getAllFestivalsMock();
           setTotalCount(allData.length);
-          
+
           // 클라이언트 사이드 페이지네이션
           const startIndex = (currentPage - 1) * pageSize;
           const endIndex = startIndex + pageSize;
           const paginatedData = allData.slice(startIndex, endIndex);
           setFestivals(paginatedData);
         } else {
-          const response: NoticeSearchResponse = await getAllFestivalsAPI(currentPage, pageSize);
+          const response: NoticeSearchResponse = await getAllFestivalsAPI(
+            currentPage,
+            pageSize
+          );
           setTotalCount(response.meta.total);
-          
+
           // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
           setFestivals(
             response.items.map((item) => ({
@@ -84,17 +99,25 @@ const FestivalListPage = () => {
   }
 
   return (
-    <Box px="pageX" py={{ base: 10, md: 12 }}>
+    <Box px="pageX">
       <VStack align="stretch" gap={{ base: 8, md: 10 }}>
-        <Box>
-          <Heading textStyle="heading-xl" mb={2}>
-            축제 소식
-          </Heading>
-          <Text textStyle="body-md" color="gray.600">
-            다양한 축제 정보를 사진과 함께 만나보세요.
-          </Text>
+        {/* 배너 - 페이지 패딩 제거하여 전체 너비 */}
+        <Box mx="-pageX">
+          <BannerSection
+            title="다양한 축제 정보를"
+            highlight={
+              <>
+                <Box as="span" fontWeight="800">
+                  여기서 한번에
+                </Box>{' '}
+                만나보세요
+              </>
+            }
+            description="지역 축제와 문화 행사의 소식을 한눈에 확인하고 즐겨보세요."
+          />
         </Box>
 
+        {/* 축제 목록 */}
         <Stack gap={4}>
           {festivals.map((f, index) => (
             <Box key={f.id}>
