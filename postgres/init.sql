@@ -326,3 +326,13 @@ CREATE INDEX IF NOT EXISTS idx_images_user_id ON images(user_id);
 CREATE TRIGGER update_images_updated_at BEFORE UPDATE ON images
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+CREATE TABLE attachments (
+    attachment_id BIGINT PRIMARY KEY,
+    announcement_id BIGINT NOT NULL,
+    file_url TEXT,
+    file_type VARCHAR(30),
+    file_name TEXT,
+    local_path TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_announcement FOREIGN KEY (announcement_id) REFERENCES announcements ON DELETE CASCADE
+);
