@@ -30,13 +30,14 @@ from selenium.webdriver.chrome.options import Options
 from requests.adapters import HTTPAdapter, Retry
 from dotenv import load_dotenv
 import boto3
+from botocore.config import Config
 
 # .env 파일 로드
 load_dotenv()
 
 # S3 설정
-# S3 업로드 활성화 여부 (코드에서 직접 설정)
-S3_ENABLED = True  # S3 업로드를 사용하려면 True, 사용하지 않으려면 False
+# S3 업로드 활성화 여부 (하드코딩: False로 설정)
+S3_ENABLED = False  # S3 업로드를 사용하려면 True로 변경
 
 # 환경변수에서 읽기
 S3_BUCKET_NAME = os.getenv("S3_BUCKET_NAME", "")
@@ -56,13 +57,46 @@ def get_s3_client():
         if not S3_BUCKET_NAME or not AWS_ACCESS_KEY_ID or not AWS_SECRET_ACCESS_KEY:
             logger.warning("S3 설정이 완료되지 않았습니다.")
             return None
+        # S3 클라이언트에 타임아웃 설정 추가
+        config = Config(
+            connect_timeout=10,
+            read_timeout=60,
+            retries={'max_attempts': 2}
+        )
         _s3_client = boto3.client(
             's3',
             region_name=S3_REGION,
             aws_access_key_id=AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=AWS_SECRET_ACCESS_KEY
+            aws_secret_access_key=AWS_SECRET_ACCESS_KEY,
+            config=config
         )
     return _s3_client
+
+def get_s3_folder_by_file_type(filename: str) -> str:
+    """
+    파일 확장자에 따라 적절한 S3 폴더를 반환합니다.
+    
+    Args:
+        filename: 파일명
+    
+    Returns:
+        폴더 경로 (예: 'images', 'attachments')
+    """
+    ext = os.path.splitext(filename)[1].lower()
+    
+    # 이미지 파일
+    image_extensions = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp', '.ico'}
+    if ext in image_extensions:
+        return 'images'
+    
+    # 문서 파일 (PDF, HWP, DOC 등)
+    document_extensions = {'.pdf', '.hwp', '.hwpx', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.csv'}
+    if ext in document_extensions:
+        return 'attachments'
+    
+    # 기타 파일 (ZIP, 기타)
+    return 'attachments'  # 기본값은 attachments로 통일
+
 
 def upload_to_s3(local_file_path: str, filename: str, office: str) -> Optional[str]:
     """
@@ -79,39 +113,68 @@ def upload_to_s3(local_file_path: str, filename: str, office: str) -> Optional[s
         if client is None:
             return None
         
+        # 파일 타입에 따라 적절한 폴더 선택
+        folder_type = get_s3_folder_by_file_type(filename)
+        
         # S3 키 생성: 임시로 크롤링 폴더에 저장 (나중에 announcement_id를 알게 되면 이동)
         # 백엔드 구조: images/announcements/{announcement_id}/attachments/{filename}
-        # 크롤링 중: images/crawling/{office}/{filename} (임시)
+        # 또는 attachments/announcements/{announcement_id}/attachments/{filename}
+        # 크롤링 중: {folder_type}/crawling/{office}/{filename} (임시)
         sanitized_office = sanitize_filename(office)
         sanitized_filename = sanitize_filename(filename)
-        s3_key = f"images/crawling/{sanitized_office}/{sanitized_filename}"
+        s3_key = f"{folder_type}/crawling/{sanitized_office}/{sanitized_filename}"
         
         # 파일명 충돌 방지 (같은 이름이 있으면 카운터 추가)
         base, ext = os.path.splitext(s3_key)
         counter = 1
         while True:
             try:
-                # S3에 파일이 이미 존재하는지 확인
+                # S3에 파일이 이미 존재하는지 확인 (타임아웃 포함)
                 client.head_object(Bucket=S3_BUCKET_NAME, Key=s3_key)
                 # 파일이 존재하면 카운터를 증가시켜 새로운 키 생성
                 s3_key = f"{base}_{counter}{ext}"
                 counter += 1
-            except Exception:
-                # 파일이 없으면 (Exception 발생) 이 키를 사용
+            except client.exceptions.NoSuchKey:
+                # 파일이 없으면 이 키를 사용
+                break
+            except Exception as e:
+                # 다른 에러는 무시하고 계속 진행 (타임아웃 등)
+                logger.warning(f"S3 head_object 에러 (무시하고 계속): {e}")
                 break
         
-        # S3에 업로드
-        client.upload_file(local_file_path, S3_BUCKET_NAME, s3_key)
-        logger.info(f"Uploaded to S3: {s3_key}")
-        return s3_key
+        # S3에 업로드 (타임아웃 포함)
+        try:
+            client.upload_file(local_file_path, S3_BUCKET_NAME, s3_key)
+            logger.info(f"Uploaded to S3: {s3_key}")
+            return s3_key
+        except Exception as upload_error:
+            # 업로드 실패해도 계속 진행
+            logger.error(f"S3 upload_file 실패 (계속 진행): {upload_error}")
+            return None
     except Exception as e:
         logger.error(f"S3 업로드 실패 ({local_file_path}): {e}")
         return None
 
 logger = logging.getLogger(__name__)
+
+# Windows에서 한글 로그 출력을 위한 인코딩 설정
+import sys
+if sys.platform == 'win32':
+    # Windows 콘솔 인코딩을 UTF-8로 설정 시도
+    try:
+        if sys.stdout.encoding != 'utf-8':
+            import codecs
+            sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'strict')
+            sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'strict')
+    except Exception:
+        pass  # 실패해도 계속 진행
+
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(sys.stdout)
+    ]
 )
 
 USER_AGENT = (
@@ -240,6 +303,112 @@ class ContentExtractor:
             logger.info("New Selenium WebDriver initialized for thread.")
         return driver
 
+    def _decode_filename_safe(self, encoded_name: str) -> str:
+        """안전한 파일명 디코딩 헬퍼 함수 (다운로드 외부에서도 사용 가능)"""
+        if not encoded_name:
+            return encoded_name
+        
+        # 바이트 문자열인 경우 먼저 디코딩
+        if isinstance(encoded_name, bytes):
+            for enc in ['utf-8', 'euc-kr', 'cp949']:
+                try:
+                    encoded_name = encoded_name.decode(enc)
+                    break
+                except UnicodeDecodeError:
+                    continue
+            else:
+                encoded_name = encoded_name.decode('utf-8', errors='replace')
+        
+        # 문자열이 아닌 경우 변환
+        if not isinstance(encoded_name, str):
+            encoded_name = str(encoded_name)
+        
+        # 바이트 표현(\xXX)이 문자열에 포함된 경우 복구 시도
+        if '\\x' in encoded_name and len(encoded_name.encode('utf-8', errors='ignore')) > len(encoded_name):
+            # 바이트 표현을 실제 바이트로 변환 시도
+            try:
+                # repr() 형태로 된 바이트 문자열인 경우
+                if encoded_name.startswith('b"') or encoded_name.startswith("b'"):
+                    import ast
+                    encoded_name = ast.literal_eval(encoded_name).decode('utf-8')
+                else:
+                    # \xXX 패턴이 있는 경우, 바이트로 변환 후 디코딩 시도
+                    import re
+                    # \xXX 패턴을 찾아서 바이트로 변환
+                    byte_pattern = re.compile(r'\\x([0-9a-fA-F]{2})')
+                    matches = byte_pattern.findall(encoded_name)
+                    if matches:
+                        # 바이트 시퀀스로 재구성
+                        byte_seq = bytes(int(m, 16) for m in matches)
+                        # UTF-8로 디코딩 시도
+                        for enc in ['utf-8', 'euc-kr', 'cp949']:
+                            try:
+                                decoded = byte_seq.decode(enc)
+                                if any('\uac00' <= char <= '\ud7a3' for char in decoded):
+                                    return decoded
+                            except UnicodeDecodeError:
+                                continue
+            except Exception:
+                pass
+        
+        # 1단계: 먼저 URL 디코딩 시도 (여러 인코딩으로)
+        encodings = ['utf-8', 'euc-kr', 'cp949']
+        decoded_candidates = []
+        
+        for enc in encodings:
+            try:
+                decoded = unquote(encoded_name, encoding=enc)
+                decoded_candidates.append((decoded, enc))
+                # 이미 올바른 한글이 포함되어 있으면 바로 반환
+                if any('\uac00' <= char <= '\ud7a3' for char in decoded):
+                    # mojibake 패턴이 없으면 정상
+                    if not any(ord(c) > 127 and 0x80 <= ord(c) <= 0xFF and ord(c) < 0xAC00 for c in decoded):
+                        return decoded
+            except (UnicodeDecodeError, UnicodeEncodeError):
+                continue
+        
+        # 2단계: 이미 잘못 디코딩된 경우 복구 시도 (이중 인코딩 문제)
+        if decoded_candidates:
+            for decoded, orig_enc in decoded_candidates:
+                try:
+                    # Latin-1로 잘못 디코딩된 것으로 가정하고 다시 인코딩 후 UTF-8로 디코딩
+                    if orig_enc == 'utf-8':
+                        recovered = decoded.encode('latin-1').decode('utf-8')
+                        if any('\uac00' <= char <= '\ud7a3' for char in recovered):
+                            return recovered
+                except (UnicodeEncodeError, UnicodeDecodeError):
+                    continue
+                
+                # CP949/EUC-KR로 잘못 디코딩된 경우 복구
+                try:
+                    recovered = decoded.encode('cp949').decode('utf-8')
+                    if any('\uac00' <= char <= '\ud7a3' for char in recovered):
+                        return recovered
+                except (UnicodeEncodeError, UnicodeDecodeError):
+                    pass
+        
+        # 3단계: 원본 문자열이 이미 올바른 경우
+        if not any(c in encoded_name for c in ['%', '+']):
+            for enc in ['utf-8', 'euc-kr', 'cp949']:
+                try:
+                    test_bytes = encoded_name.encode('latin-1', errors='ignore')
+                    test_decoded = test_bytes.decode(enc, errors='ignore')
+                    if any('\uac00' <= char <= '\ud7a3' for char in test_decoded):
+                        garbled_count = sum(1 for c in test_decoded if 0x80 <= ord(c) <= 0xFF and ord(c) < 0xAC00)
+                        korean_count = sum(1 for c in test_decoded if '\uac00' <= c <= '\ud7a3')
+                        if korean_count > garbled_count:
+                            return test_decoded
+                except (UnicodeEncodeError, UnicodeDecodeError):
+                    continue
+        
+        # 4단계: 최선의 후보 반환
+        if decoded_candidates:
+            best = max(decoded_candidates, 
+                      key=lambda x: sum(1 for c in x[0] if '\uac00' <= c <= '\ud7a3'))
+            return best[0]
+        
+        return encoded_name
+
     def normalize_url(self, url: str, office: str) -> Optional[str]:
         """
         Convert relative URLs or JavaScript URLs to full URLs.
@@ -324,11 +493,15 @@ class ContentExtractor:
             headers = {'User-Agent': USER_AGENT}
             
             # Use stream=True to get headers first without downloading the whole file
-            response = self.session.get(file_url, headers=headers, timeout=30, stream=True, verify=certifi.where())
+            # 타임아웃을 더 짧게 설정하여 멈춤 방지
+            response = self.session.get(file_url, headers=headers, timeout=(10, 30), stream=True, verify=certifi.where())
             response.raise_for_status()
 
             # --- START NEW FILENAME LOGIC ---
             filename = None
+            
+            # decode_filename은 _decode_filename_safe 메서드 사용
+            decode_filename = self._decode_filename_safe
             
             # 1. Try Content-Disposition (Most reliable)
             if 'Content-Disposition' in response.headers:
@@ -336,17 +509,20 @@ class ContentExtractor:
                 # Handles 'filename="...".' and 'filename*=UTF-8''...'
                 fn_matches = re.findall(r'filename\*?=(?:UTF-8\'\')?([^;]+)', disposition, re.IGNORECASE)
                 if fn_matches:
-                    filename = unquote(fn_matches[0].strip('"'))
+                    raw_filename = fn_matches[0].strip('"\'')
+                    filename = decode_filename(raw_filename)
                     logger.debug(f"Filename from Content-Disposition: {filename}")
 
             # 2. Try URL Query Parameters (Second most reliable)
             parsed_url = urlparse(file_url)
             if not filename:
+                # parse_qs는 encoding 파라미터를 지원하지 않으므로 직접 처리
                 query_params = parse_qs(parsed_url.query)
                 # Check for 'streFileNm' (as in user example) first
                 for key in ['streFileNm', 'filename', 'fileName', 'file']:
                     if key in query_params:
-                        filename = query_params[key][0]
+                        raw_filename = query_params[key][0]
+                        filename = decode_filename(raw_filename)
                         logger.debug(f"Filename from query param '{key}': {filename}")
                         break
             
@@ -379,7 +555,56 @@ class ContentExtractor:
 
             # Sanitize and create a unique local path
             original_filename = filename 
-            sanitized_filename_base = sanitize_filename(f"{office}_{original_filename}")
+            
+            # 파일명이 문자열인지 확인하고 바이트 문자열인 경우 디코딩
+            if isinstance(original_filename, bytes):
+                try:
+                    # 여러 인코딩 시도
+                    for enc in ['utf-8', 'euc-kr', 'cp949']:
+                        try:
+                            original_filename = original_filename.decode(enc)
+                            break
+                        except UnicodeDecodeError:
+                            continue
+                    else:
+                        # 모든 시도 실패 시 UTF-8로 강제 디코딩 (에러 무시)
+                        original_filename = original_filename.decode('utf-8', errors='replace')
+                except Exception as e:
+                    logger.warning(f"Failed to decode bytes filename: {e}")
+                    original_filename = original_filename.decode('utf-8', errors='replace')
+            
+            # Windows에서 파일명 인코딩 보장 (UTF-8 사용)
+            # 파일명이 올바른 문자열인지 확인하고 정규화
+            try:
+                # 문자열이 아닌 경우 변환 시도
+                if not isinstance(original_filename, str):
+                    original_filename = str(original_filename)
+                
+                # UTF-8로 인코딩/디코딩하여 정규화 (이미 문자열이어야 함)
+                # 바이트 표현이 문자열에 포함된 경우 제거
+                if '\\x' in repr(original_filename) and len(repr(original_filename)) > len(original_filename) + 2:
+                    # 바이트 문자열이 문자열로 잘못 변환된 경우 복구 시도
+                    try:
+                        # repr()로 바이트 표현을 찾아서 실제 바이트로 변환 후 디코딩
+                        import ast
+                        if original_filename.startswith('b"') or original_filename.startswith("b'"):
+                            # 바이트 리터럴인 경우
+                            original_filename = ast.literal_eval(original_filename).decode('utf-8')
+                        elif '\\x' in original_filename:
+                            # 바이트 표현이 문자열에 포함된 경우, 직접 복구 시도
+                            # _decode_filename_safe를 사용하여 복구
+                            original_filename = self._decode_filename_safe(original_filename)
+                    except Exception:
+                        pass
+                
+                # 정규화: UTF-8로 인코딩/디코딩하여 정리
+                normalized_filename = original_filename.encode('utf-8', errors='ignore').decode('utf-8', errors='ignore')
+                # 파일명에 사용할 수 없는 문자 제거
+                sanitized_filename_base = sanitize_filename(f"{office}_{normalized_filename}")
+            except Exception as e:
+                logger.warning(f"Filename normalization failed: {e}, using original")
+                sanitized_filename_base = sanitize_filename(f"{office}_{str(original_filename)}")
+            
             local_path = os.path.join(DOWNLOAD_DIR, sanitized_filename_base)
 
             # Handle potential filename collisions (e.g., two "Download.do")
@@ -617,18 +842,22 @@ class ContentExtractor:
                                 if not filename and ('강남구청' in office or 'gangnam.go.kr' in url):
                                     link_text_full = link.get_text(strip=True)
                                     # 파일 크기 패턴 제거: [숫자 KB] 또는 [숫자 MB] 등
-                                    filename = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
+                                    filename_raw = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
+                                    # 인코딩 복구 시도
+                                    filename = self._decode_filename_safe(filename_raw) if filename_raw else None
                                     # 이미지 alt 속성에도 파일명이 있을 수 있음
                                     if not filename:
                                         img = link.find('img')
                                         if img:
-                                            filename = img.get('alt', '').strip()
+                                            alt_text = img.get('alt', '').strip()
+                                            filename = self._decode_filename_safe(alt_text) if alt_text else None
                                 
                                 # 파일명을 찾지 못한 경우 링크 텍스트에서 추출
                                 if not filename:
-                                    filename = link.get_text(strip=True)
+                                    link_text = link.get_text(strip=True)
+                                    filename = self._decode_filename_safe(link_text) if link_text else None
                                     # 불필요한 텍스트 제거
-                                    if filename.lower() in ['미리보기', '다운로드', 'download'] or not filename:
+                                    if filename and filename.lower() in ['미리보기', '다운로드', 'download']:
                                         filename = None
                                 # 여전히 파일명을 찾지 못한 경우 URL에서 추출
                                 if not filename:
@@ -827,18 +1056,22 @@ class ContentExtractor:
                                 if not filename and ('강남구청' in office or 'gangnam.go.kr' in url):
                                     link_text_full = link.get_text(strip=True)
                                     # 파일 크기 패턴 제거: [숫자 KB] 또는 [숫자 MB] 등
-                                    filename = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
+                                    filename_raw = re.sub(r'\s*\[[\d.]+\s*(KB|MB|GB|bytes?)\]\s*$', '', link_text_full, flags=re.IGNORECASE)
+                                    # 인코딩 복구 시도
+                                    filename = self._decode_filename_safe(filename_raw) if filename_raw else None
                                     # 이미지 alt 속성에도 파일명이 있을 수 있음
                                     if not filename:
                                         img = link.find('img')
                                         if img:
-                                            filename = img.get('alt', '').strip()
+                                            alt_text = img.get('alt', '').strip()
+                                            filename = self._decode_filename_safe(alt_text) if alt_text else None
                                 
                                 # 파일명을 찾지 못한 경우 링크 텍스트에서 추출
                                 if not filename:
-                                    filename = link.get_text(strip=True)
+                                    link_text = link.get_text(strip=True)
+                                    filename = self._decode_filename_safe(link_text) if link_text else None
                                     # 불필요한 텍스트 제거
-                                    if filename.lower() in ['미리보기', '다운로드', 'download'] or not filename:
+                                    if filename and filename.lower() in ['미리보기', '다운로드', 'download']:
                                         filename = None
                                 # 여전히 파일명을 찾지 못한 경우 URL에서 추출
                                 if not filename:

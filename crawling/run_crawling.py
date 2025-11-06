@@ -92,6 +92,7 @@ def main():
     os.environ['MAX_ITEMS_PER_OFFICE'] = str(max_items)
     logger.info(f"각 지자체당 최대 추출 개수: {max_items}개")
     logger.info("(환경변수 MAX_ITEMS_PER_OFFICE로 변경 가능)")
+    logger.info("S3 업로드: 비활성화 (main_content_extractor_revised.py에서 하드코딩됨)")
     
     # 필수 파일 확인
     required_files = [
