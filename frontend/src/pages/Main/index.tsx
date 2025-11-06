@@ -1,4 +1,7 @@
-﻿import { Box, Text, IconButton, Flex, Stack } from '@chakra-ui/react';
+﻿/* eslint-disable @typescript-eslint/no-unused-vars */
+// 주석 처리된 원래 배너 코드에서 Tag, Image, Autoplay를 사용 (되돌릴 때 필요)
+
+import { Box, Text, Heading, IconButton, Flex, Stack } from '@chakra-ui/react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay } from 'swiper/modules';
@@ -177,7 +180,7 @@ const MainPage = () => {
                     : slide.id === 'local-news'
                     ? '/city.mp4'
                     : slide.id === 'community'
-                    ? '/community.mp4'
+                    ? '/community2.mp4'
                     : undefined
                 }
                 imageSrc={

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { MemoryRouter } from "react-router-dom";
 import SignupStep1 from "./SignupStep1";
 
 const meta: Meta<typeof SignupStep1> = {
@@ -12,6 +13,13 @@ const meta: Meta<typeof SignupStep1> = {
       },
     },
   },
+  decorators: [
+    (Story) => (
+      <MemoryRouter>
+        <Story />
+      </MemoryRouter>
+    ),
+  ],
   argTypes: {
     onNext: { action: "next clicked" },
     onPrevious: { action: "previous clicked" },
