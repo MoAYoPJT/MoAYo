@@ -59,7 +59,7 @@ async def authenticate_user(user: UserLogin, db: AsyncSession) -> LoginResponse:
 async def get_current_user_info(current_user: User, db: AsyncSession) -> UserProfileResponse:
     """
     현재 로그인된 사용자의 정보를 반환합니다.
-    profile_url에 저장된 S3 키를 Presigned URL로 변환하여 반환합니다.
+    profile_url에 S3 Presigned URL을 생성하여 반환합니다.
 
     Returns:
         UserProfileResponse: 사용자 정보
@@ -72,10 +72,20 @@ async def get_current_user_info(current_user: User, db: AsyncSession) -> UserPro
         - role: 사용자 역할 ('user' | 'admin')
     """
     try:
-        # S3 키를 Presigned URL로 변환
-        s3_key = getattr(current_user, "profile_url", None)
-        profile_url = await get_profile_image_url_with_presigned_async(s3_key)
-        
+        # profile_url 필드로부터 S3 키 확인
+        proxy_url = getattr(current_user, "profile_url", None)
+        profile_url = None
+
+        if proxy_url:
+            # Image 테이블에서 S3 키 조회
+            result = await db.execute(
+                select(Image).where(Image.user_id == current_user.id)
+            )
+            image = result.scalars().first()
+            if image and image.image_url:
+                # S3 키로부터 Presigned URL 생성
+                profile_url = await generate_presigned_url(image.image_url, expiration=3600)
+
         return UserProfileResponse(
             email=current_user.email,
             username=current_user.username,
@@ -161,8 +171,6 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
         # 허용된 필드만 업데이트
         if payload.username is not None:
             db_user.username = payload.username
-        if payload.profile_url is not None:
-            db_user.profile_url = payload.profile_url
         if payload.bio is not None:
             db_user.bio = payload.bio
         if payload.email_opt_in is not None:
@@ -173,10 +181,20 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
         await db.commit()
         await db.refresh(db_user)
 
-        # S3 키를 Presigned URL로 변환
-        s3_key = getattr(db_user, "profile_url", None)
-        profile_url = await get_profile_image_url_with_presigned_async(s3_key)
-        
+        # profile_url 필드로부터 S3 키 확인하고 Presigned URL 생성
+        proxy_url = getattr(db_user, "profile_url", None)
+        profile_url = None
+
+        if proxy_url:
+            # Image 테이블에서 S3 키 조회
+            result = await db.execute(
+                select(Image).where(Image.user_id == db_user.id)
+            )
+            image = result.scalars().first()
+            if image and image.image_url:
+                # S3 키로부터 Presigned URL 생성
+                profile_url = await generate_presigned_url(image.image_url, expiration=3600)
+
         return UserProfileResponse(
             email=db_user.email,
             username=db_user.username,
@@ -199,19 +217,19 @@ async def upload_profile_image_service(
 ) -> ProfileImageUploadResponse:
     """
     프로필 사진을 업로드합니다.
-    
+
     동작 흐름:
     1. S3에 파일 업로드 → S3 키 받기
     2. Image 테이블에 S3 키 저장
-    3. User.profile_url에 S3 키 저장
+    3. User.profile_url에 백엔드 프록시 URL 저장
     4. Presigned URL 생성하여 반환
-    
+
     Args:
         db: 데이터베이스 세션
         user_id: 사용자 ID
         file_obj: 업로드할 파일 객체
         filename: 파일명 (선택사항)
-    
+
     Returns:
         ProfileImageUploadResponse: 업로드 결과 (presigned URL 포함)
     """
@@ -221,57 +239,58 @@ async def upload_profile_image_service(
         db_user = result.scalars().first()
         if not db_user:
             raise ValueError("user not found")
-        
+
         # 기존 프로필 사진이 있으면 삭제
         if db_user.profile_url:
-            old_s3_key = db_user.profile_url  # S3 키가 저장되어 있음
-            try:
-                # S3에서 기존 이미지 삭제
-                await delete_file(old_s3_key)
-                logger.info(f"기존 프로필 사진 S3 삭제: {old_s3_key}")
-                
-                # Image 테이블에서도 삭제
-                image_result = await db.execute(
-                    select(Image).where(Image.image_path == old_s3_key, Image.user_id == user_id)
-                )
-                old_image = image_result.scalars().first()
-                if old_image:
+            # Image 테이블에서 기존 S3 키 조회
+            image_result = await db.execute(
+                select(Image).where(Image.user_id == user_id)
+            )
+            old_image = image_result.scalars().first()
+            if old_image:
+                old_s3_key = old_image.image_url
+                try:
+                    # S3에서 기존 이미지 삭제
+                    await delete_file(old_s3_key)
+                    logger.info(f"기존 프로필 사진 S3 삭제: {old_s3_key}")
+
+                    # Image 테이블에서도 삭제
                     await db.delete(old_image)
-            except Exception as e:
-                logger.warning(f"기존 프로필 사진 삭제 실패 (계속 진행): {str(e)}")
-        
+                except Exception as e:
+                    logger.warning(f"기존 프로필 사진 삭제 실패 (계속 진행): {str(e)}")
+
         # 1. S3에 파일 업로드 → S3 키 받기
         s3_url = await upload_profile_image(file_obj, user_id, filename)
-        
+
         # URL에서 S3 키 추출
         s3_key = extract_s3_key_from_url(s3_url) or s3_url.split('/')[-1]  # fallback
-        
+
         # 2. Image 테이블에 S3 키 저장
         new_image = Image(
             user_id=user_id,
-            image_path=s3_key,  # S3 키만 저장
-            image_url=None,  # presigned URL은 저장하지 않음
+            image_path=None,  # 경로 정보는 저장하지 않음
+            image_url=s3_key,  # S3 키를 image_url에 저장 (백엔드가 프록시할 링크)
         )
         db.add(new_image)
         await db.flush()  # image_id를 얻기 위해 flush
-        
-        # 3. User.profile_url에 S3 키 저장
-        db_user.profile_url = s3_key
+
+        # 3. User.profile_url에 백엔드 프록시 URL 저장
+        db_user.profile_url = "/api/users/me/profile-image"
         await db.commit()
         await db.refresh(new_image)
         await db.refresh(db_user)
-        
+
         # 4. Presigned URL 생성하여 반환
         presigned_url = await generate_presigned_url(s3_key, expiration=3600)
-        
+
         logger.info(f"프로필 사진 업로드 성공: user_id={user_id}, s3_key={s3_key}")
-        
+
         return ProfileImageUploadResponse(
             message="프로필 사진이 업로드되었습니다.",
             image_url=presigned_url,  # presigned URL 반환
             s3_key=s3_key,
         )
-    
+
     except Exception as e:
         await db.rollback()
         logger.exception(f"프로필 사진 업로드 실패: user_id={user_id} - {str(e)}")
@@ -284,11 +303,11 @@ async def delete_profile_image_service(
 ) -> bool:
     """
     프로필 사진을 삭제합니다.
-    
+
     Args:
         db: 데이터베이스 세션
         user_id: 사용자 ID
-    
+
     Returns:
         bool: 삭제 성공 여부
     """
@@ -297,35 +316,35 @@ async def delete_profile_image_service(
         db_user = result.scalars().first()
         if not db_user:
             raise ValueError("user not found")
-        
-        if not db_user.profile_url:
+
+        # Image 테이블에서 S3 키 조회
+        image_result = await db.execute(
+            select(Image).where(Image.user_id == user_id)
+        )
+        image = image_result.scalars().first()
+        if not image:
             logger.warning(f"프로필 사진이 없음: user_id={user_id}")
             return False
-        
-        s3_key = db_user.profile_url
-        
+
+        s3_key = image.image_url
+
         # S3에서 삭제
         try:
             await delete_file(s3_key)
             logger.info(f"프로필 사진 S3 삭제 성공: {s3_key}")
         except Exception as e:
             logger.warning(f"S3 삭제 실패 (DB는 업데이트): {str(e)}")
-        
+
         # Image 테이블에서 삭제
-        image_result = await db.execute(
-            select(Image).where(Image.image_path == s3_key, Image.user_id == user_id)
-        )
-        image = image_result.scalars().first()
-        if image:
-            await db.delete(image)
-        
+        await db.delete(image)
+
         # User.profile_url 초기화
         db_user.profile_url = None
         await db.commit()
-        
+
         logger.info(f"프로필 사진 삭제 성공: user_id={user_id}")
         return True
-    
+
     except Exception as e:
         await db.rollback()
         logger.exception(f"프로필 사진 삭제 실패: user_id={user_id} - {str(e)}")
@@ -335,16 +354,16 @@ async def delete_profile_image_service(
 async def get_profile_image_url_with_presigned_async(s3_key: Optional[str]) -> Optional[str]:
     """
     S3 키에서 Presigned URL을 생성합니다. (비동기 버전)
-    
+
     Args:
         s3_key: S3 키 (경로)
-    
+
     Returns:
         str: Presigned URL, s3_key가 None이면 None
     """
     if not s3_key:
         return None
-    
+
     try:
         presigned_url = await generate_presigned_url(s3_key, expiration=3600)
         return presigned_url

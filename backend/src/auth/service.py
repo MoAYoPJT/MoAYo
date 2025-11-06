@@ -17,6 +17,8 @@ from .models import User as DBUser, RefreshToken
 from .schemas import UserCreate
 from .utils import get_password_hash, verify_password, now_utc, token_fingerprint
 from .exceptions import DuplicateUsernameException, DuplicateEmailException, PasswordNotMatchException
+from ..aws.s3_service import upload_profile_image, extract_s3_key_from_url
+from ..users.models import Image
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -195,6 +197,33 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
     db.add(db_user)
     await db.commit()
     await db.refresh(db_user)
+
+    # 6. 프로필 이미지 업로드
+    if user.profile_image:
+        try:
+            uploaded_url = await upload_profile_image(
+                file_obj=user.profile_image.file,
+                user_id=db_user.id,
+                filename=user.profile_image.filename
+            )
+            s3_key = extract_s3_key_from_url(uploaded_url)
+
+            # Image 테이블에 S3 키 저장
+            new_image = Image(
+                user_id=db_user.id,
+                image_path=None,  # 경로 정보는 저장하지 않음
+                image_url=s3_key,  # S3 키를 image_url에 저장 (백엔드가 프록시할 링크)
+            )
+            db.add(new_image)
+
+            # User.profile_url에 백엔드 프록시 URL 저장
+            db_user.profile_url = "/api/users/me/profile-image"
+            await db.commit()
+            await db.refresh(db_user)
+
+        except Exception as e:
+            logger.error("프로필 이미지 업로드 실패: user_id=%d, error=%s", db_user.id, str(e))
+
     logger.info("사용자 생성 완료: user_id=%d, username=%s", db_user.id, db_user.username)
     return db_user
 

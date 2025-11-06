@@ -10,9 +10,10 @@ import {
   Separator,
   Text,
   VStack,
-} from "@chakra-ui/react";
-import { ExternalLink } from "lucide-react";
-import { FiBookmark } from "react-icons/fi";
+} from '@chakra-ui/react';
+import { ExternalLink } from 'lucide-react';
+import { FiBookmark } from 'react-icons/fi';
+import { processHtmlString, isHtmlContent } from '@/utils/htmlUtils';
 
 export interface DetailCardProps {
   // 기본 정보
@@ -63,15 +64,15 @@ const DetailCard = ({
             size="lg"
             color="gray.600"
             bg="transparent"
-            _hover={{ color: "brand.500", bg: "transparent" }}
-            _active={{ color: "brand.600" }}
+            _hover={{ color: 'brand.500', bg: 'transparent' }}
+            _active={{ color: 'brand.600' }}
             padding={0}
           >
             <FiBookmark size={24} />
           </IconButton>
           <Heading
             as="h1"
-            fontSize={{ base: "xl", md: "2xl" }}
+            fontSize={{ base: 'xl', md: '2xl' }}
             fontWeight="bold"
             color="gray.900"
             lineHeight="1.4"
@@ -114,7 +115,7 @@ const DetailCard = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     color="blue.500"
-                    _hover={{ textDecoration: "underline" }}
+                    _hover={{ textDecoration: 'underline' }}
                   >
                     <HStack gap={1}>
                       <Text>{source.name}</Text>
@@ -141,14 +142,46 @@ const DetailCard = ({
 
           {/* 본문 내용 */}
           <Box py={4}>
-            <Text
-              whiteSpace="pre-line"
-              lineHeight="1.8"
-              color="gray.700"
-              fontSize="md"
-            >
-              {content}
-            </Text>
+            {isHtmlContent(content) ? (
+              <Box
+                dangerouslySetInnerHTML={{
+                  __html: processHtmlString(content),
+                }}
+                lineHeight="1.8"
+                color="gray.700"
+                fontSize="md"
+                css={{
+                  '& img': {
+                    maxWidth: '100%',
+                    height: 'auto',
+                    margin: '10px 0',
+                  },
+                  '& table': {
+                    width: '100%',
+                    borderCollapse: 'collapse',
+                    margin: '15px 0',
+                  },
+                  '& table td, & table th': {
+                    border: '1px solid',
+                    borderColor: 'gray.300',
+                    padding: '8px',
+                  },
+                  '& table th': {
+                    backgroundColor: 'gray.100',
+                    fontWeight: 'bold',
+                  },
+                }}
+              />
+            ) : (
+              <Text
+                whiteSpace="pre-line"
+                lineHeight="1.8"
+                color="gray.700"
+                fontSize="md"
+              >
+                {content}
+              </Text>
+            )}
           </Box>
 
           {/* 커스텀 children (예: ImageCarousel) 또는 기본 이미지 */}

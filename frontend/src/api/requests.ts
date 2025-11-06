@@ -17,7 +17,7 @@ const api = axios.create({
   // withCredentials: true, // CORS 이슈로 임시 비활성화 (인증 필요 시 백엔드 CORS 설정 수정 필요)
 });
 
-// 요청 인터셉터: 모든 요청에 액세스 토큰 자동 추가
+// 요청 인터셉터: 모든 요청에 액세스 토큰 자동 추가 및 개발 모드 로깅
 api.interceptors.request.use(
   (config) => {
     // 스토어에서 먼저 확인하고, 없으면 localStorage에서 직접 읽기
@@ -38,13 +38,103 @@ api.interceptors.request.use(
         }
       }
     }
-    
+
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
+
+    // 개발 모드에서만 요청 body 로깅
+    if (import.meta.env.DEV) {
+      console.group(
+        `🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`
+      );
+      console.log('URL:', config.url);
+      console.log('Method:', config.method?.toUpperCase());
+      console.log('Headers:', config.headers);
+
+      // Body 처리
+      if (config.data) {
+        if (config.data instanceof FormData) {
+          // FormData인 경우 객체로 변환하여 출력
+          const formDataObj: Record<
+            string,
+            | string
+            | { type: string; name: string; size: string; mimeType: string }
+          > = {};
+          for (const [key, value] of config.data.entries()) {
+            if (value instanceof File) {
+              formDataObj[key] = {
+                type: 'File',
+                name: value.name,
+                size: `${(value.size / 1024).toFixed(2)} KB`,
+                mimeType: value.type,
+              };
+            } else {
+              formDataObj[key] = value;
+            }
+          }
+          console.log('Body (FormData):', formDataObj);
+        } else {
+          // 일반 객체인 경우
+          console.log('Body:', config.data);
+        }
+      } else {
+        console.log('Body: (없음)');
+      }
+      console.groupEnd();
+    }
+
     return config;
   },
   (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// 응답 인터셉터: 개발 모드에서 응답 로깅
+api.interceptors.response.use(
+  (response) => {
+    // 개발 모드에서만 응답 로깅
+    if (import.meta.env.DEV) {
+      console.group(
+        `✅ API Response: ${response.config.method?.toUpperCase()} ${
+          response.config.url
+        }`
+      );
+      console.log('Status:', response.status, response.statusText);
+      console.log('Headers:', response.headers);
+      console.log('Data:', response.data);
+      console.groupEnd();
+    }
+    return response;
+  },
+  (error) => {
+    // 개발 모드에서만 에러 로깅
+    if (import.meta.env.DEV) {
+      console.group(
+        `❌ API Error: ${error.config?.method?.toUpperCase()} ${
+          error.config?.url
+        }`
+      );
+      if (error.response) {
+        // 서버가 응답을 반환했지만 에러 상태 코드
+        console.log(
+          'Status:',
+          error.response.status,
+          error.response.statusText
+        );
+        console.log('Headers:', error.response.headers);
+        console.log('Data:', error.response.data);
+      } else if (error.request) {
+        // 요청은 보냈지만 응답을 받지 못함
+        console.log('Request:', error.request);
+        console.log('No response received');
+      } else {
+        // 요청 설정 중 에러 발생
+        console.log('Error:', error.message);
+      }
+      console.groupEnd();
+    }
     return Promise.reject(error);
   }
 );

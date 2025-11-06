@@ -1,7 +1,7 @@
-import { postRequest, getRequest } from "./requests";
+import { postRequest, getRequest } from './requests';
 
 /**
- * 회원가입 요청 데이터 타입
+ * 회원가입 요청 데이터 타입 (JSON 형식 - 레거시)
  */
 export interface RegisterData {
   username: string;
@@ -35,14 +35,23 @@ export interface UsernameCheckResponse {
 
 /**
  * 회원가입 API 호출
- * @param data 회원가입 데이터
+ * @param data 회원가입 데이터 (FormData 또는 RegisterData)
  * @returns 회원가입 응답 데이터
  */
 export const registerUser = async (
-  data: RegisterData
+  data: FormData | RegisterData
 ): Promise<RegisterResponse> => {
-  // ✅ JSON 형식으로 직접 전송
-  return await postRequest<RegisterResponse, RegisterData>("/auth/register", {
+  // FormData인 경우 multipart/form-data로 전송
+  // Content-Type은 명시하지 않음 (axios가 자동으로 boundary 포함하여 설정)
+  if (data instanceof FormData) {
+    return await postRequest<RegisterResponse, FormData>(
+      '/auth/register',
+      data
+    );
+  }
+
+  // JSON 형식인 경우 (레거시 지원)
+  return await postRequest<RegisterResponse, RegisterData>('/auth/register', {
     username: data.username,
     email: data.email,
     password: data.password,

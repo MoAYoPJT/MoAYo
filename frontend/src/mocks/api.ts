@@ -1,5 +1,11 @@
 // Mock API 함수들
-import mainData from "./main.json";
+import mainData from './main.json';
+
+// 첨부파일 타입 정의
+export type Attachment = {
+  file_name: string;
+  file_url: string;
+};
 
 // 메인 페이지 데이터 타입 정의
 export type MainItem = {
@@ -9,12 +15,13 @@ export type MainItem = {
   location: string;
   origin_url: string;
   posted_at: string;
-  announcement_type: "NOTICE" | "FESTIVAL";
+  announcement_type: 'NOTICE' | 'FESTIVAL';
   view_count: number;
   start_at: string | null;
   end_at: string | null;
   thumbnail_url: string;
   images?: string[]; // 축제용 이미지 배열 (선택적)
+  attachments?: Attachment[]; // 첨부파일 배열 (선택적)
 };
 
 export type MainResponse = {
@@ -39,17 +46,17 @@ const extractSummary = (
   contentText: string,
   maxLength: number = 150
 ): string => {
-  if (!contentText) return "";
+  if (!contentText) return '';
   // 한글, 영문, 숫자, 공백만 유지하고 줄바꿈 제거
-  const cleaned = contentText.replace(/\n/g, " ").trim();
+  const cleaned = contentText.replace(/\n/g, ' ').trim();
   // 최대 길이까지 자르기
   if (cleaned.length <= maxLength) return cleaned;
   // 마지막 공백 전까지만 자르기
   const truncated = cleaned.substring(0, maxLength);
-  const lastSpace = truncated.lastIndexOf(" ");
+  const lastSpace = truncated.lastIndexOf(' ');
   return lastSpace > 0
-    ? truncated.substring(0, lastSpace) + "..."
-    : truncated + "...";
+    ? truncated.substring(0, lastSpace) + '...'
+    : truncated + '...';
 };
 
 // MainItem을 NoticeListItem으로 변환

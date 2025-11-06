@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState } from 'react';
 import {
   Box,
   VStack,
@@ -11,27 +11,34 @@ import {
   Spinner,
   Avatar,
   Checkbox,
-} from "@chakra-ui/react";
+} from '@chakra-ui/react';
 import {
   LuUserPlus,
   LuCamera,
   LuArrowLeft,
   LuArrowRight,
   LuX,
-} from "react-icons/lu";
-import BaseButton from "@/components/common/basebutton/BaseButton";
-import SignupHeader from "@/components/features/signup/SignupHeader";
-import SignupLayout from "@/components/features/signup/SignupLayout";
+} from 'react-icons/lu';
+import BaseButton from '@/components/common/basebutton/BaseButton';
+import SignupHeader from '@/components/features/signup/SignupHeader';
+import SignupLayout from '@/components/features/signup/SignupLayout';
 
 interface SignupStep2Props {
-  onNext: (data: { bio: string; emailAlarm: boolean }) => void;
+  onNext: (data: {
+    bio: string;
+    emailAlarm: boolean;
+    profileImageFile: File | null;
+  }) => void;
   onPrevious: () => void;
   onSkip: () => void;
 }
 
 const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
+  // 프로필 이미지 미리보기용 (Base64 문자열)
   const [profileImage, setProfileImage] = useState<string | null>(null);
-  const [introduction, setIntroduction] = useState("dasdfad");
+  // 서버 전송용 파일 객체
+  const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
+  const [introduction, setIntroduction] = useState('');
   const [emailNotification, setEmailNotification] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
 
@@ -40,16 +47,20 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
     if (file) {
       // 파일 크기 검증 (5MB 제한)
       if (file.size > 5 * 1024 * 1024) {
-        alert("파일 크기는 5MB 이하여야 합니다.");
+        alert('파일 크기는 5MB 이하여야 합니다.');
         return;
       }
 
       // 파일 타입 검증
-      if (!file.type.startsWith("image/")) {
-        alert("이미지 파일만 업로드 가능합니다.");
+      if (!file.type.startsWith('image/')) {
+        alert('이미지 파일만 업로드 가능합니다.');
         return;
       }
 
+      // 파일 객체 저장
+      setProfileImageFile(file);
+
+      // 미리보기용 Base64 변환
       setIsUploading(true);
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -57,7 +68,7 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
         setIsUploading(false);
       };
       reader.onerror = () => {
-        alert("이미지 업로드에 실패했습니다.");
+        alert('이미지 미리보기 생성에 실패했습니다.');
         setIsUploading(false);
       };
       reader.readAsDataURL(file);
@@ -66,12 +77,13 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
 
   const handleRemoveImage = () => {
     setProfileImage(null);
+    setProfileImageFile(null);
     // 파일 입력 초기화
     const fileInput = document.getElementById(
-      "profile-image-upload"
+      'profile-image-upload'
     ) as HTMLInputElement;
     if (fileInput) {
-      fileInput.value = "";
+      fileInput.value = '';
     }
   };
 
@@ -85,15 +97,16 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
   };
 
   const handleNext = () => {
-    console.log("Step2 데이터 전달:", {
-      profileimg: null, // 현재 상태에서는 파일 객체를 전달하지 않음
+    console.log('Step2 데이터 전달:', {
       bio: introduction,
       emailAlarm: emailNotification,
+      profileImageFile: profileImageFile,
     });
     // ✅ 데이터를 부모에 전달
     onNext({
       bio: introduction,
       emailAlarm: emailNotification,
+      profileImageFile: profileImageFile,
     });
   };
 
@@ -124,7 +137,7 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
                 type="file"
                 accept="image/*"
                 onChange={handleImageUpload}
-                style={{ display: "none" }}
+                style={{ display: 'none' }}
                 id="profile-image-upload"
                 disabled={isUploading}
               />
@@ -211,8 +224,8 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
               textStyle="body-sm"
               borderColor="gray.300"
               _focus={{
-                borderColor: "blue.300",
-                boxShadow: "0 0 0 1px #A4B8FB",
+                borderColor: 'blue.300',
+                boxShadow: '0 0 0 1px #A4B8FB',
               }}
             />
             <Text
@@ -267,7 +280,7 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
             onClick={onSkip}
             color="gray.500"
             fontSize="sm"
-            _hover={{ textDecoration: "underline" }}
+            _hover={{ textDecoration: 'underline' }}
             cursor="pointer"
           >
             건너뛰기 &gt;
