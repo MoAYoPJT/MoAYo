@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>크롤링 콘텐츠 뷰어</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Noto Sans KR", sans-serif;
+        background: #f5f5f5;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      h1 {
+        color: #333;
+        margin-bottom: 30px;
+        text-align: center;
+      }
+
+      .search-box {
+        margin-bottom: 20px;
+        padding: 15px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+
+      .search-box input {
+        width: 100%;
+        padding: 10px;
+        font-size: 16px;
+        border: 2px solid #ddd;
+        border-radius: 4px;
+      }
+
+      .search-box input:focus {
+        outline: none;
+        border-color: #4caf50;
+      }
+
+      .content-list {
+        display: grid;
+        gap: 20px;
+      }
+
+      .content-item {
+        background: white;
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+
+      .content-item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+      }
+
+      .content-item-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        margin-bottom: 15px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid #eee;
+      }
+
+      .content-item-title {
+        font-size: 18px;
+        font-weight: bold;
+        color: #333;
+        flex: 1;
+      }
+
+      .content-item-meta {
+        display: flex;
+        gap: 15px;
+        font-size: 14px;
+        color: #666;
+      }
+
+      .content-item-office {
+        background: #4caf50;
+        color: white;
+        padding: 4px 12px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: bold;
+      }
+
+      .content-item-date {
+        color: #999;
+      }
+
+      .content-preview {
+        color: #666;
+        font-size: 14px;
+        line-height: 1.6;
+        margin-top: 10px;
+        max-height: 100px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .content-preview img {
+        max-width: 100%;
+        height: auto;
+      }
+
+      .attachments {
+        margin-top: 15px;
+        padding-top: 15px;
+        border-top: 1px solid #eee;
+      }
+
+      .attachments-title {
+        font-size: 12px;
+        color: #999;
+        margin-bottom: 8px;
+      }
+
+      .attachment-item {
+        display: inline-block;
+        background: #f0f0f0;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        margin-right: 8px;
+        margin-bottom: 4px;
+      }
+
+      .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.7);
+        overflow: auto;
+      }
+
+      .modal-content {
+        background: white;
+        margin: 30px auto;
+        padding: 30px;
+        border-radius: 8px;
+        max-width: 900px;
+        max-height: 90vh;
+        overflow: auto;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+      }
+
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        margin-bottom: 20px;
+        padding-bottom: 20px;
+        border-bottom: 2px solid #eee;
+      }
+
+      .modal-title {
+        font-size: 24px;
+        font-weight: bold;
+        color: #333;
+        flex: 1;
+      }
+
+      .close-btn {
+        font-size: 28px;
+        font-weight: bold;
+        color: #999;
+        cursor: pointer;
+        background: none;
+        border: none;
+        padding: 0;
+        width: 30px;
+        height: 30px;
+        line-height: 30px;
+      }
+
+      .close-btn:hover {
+        color: #333;
+      }
+
+      .modal-meta {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        color: #666;
+      }
+
+      .modal-body {
+        line-height: 1.8;
+        color: #333;
+      }
+
+      .modal-body img {
+        max-width: 100%;
+        height: auto;
+        margin: 10px 0;
+        border-radius: 4px;
+      }
+
+      .modal-body table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 15px 0;
+      }
+
+      .modal-body table td,
+      .modal-body table th {
+        border: 1px solid #ddd;
+        padding: 8px;
+      }
+
+      .modal-body table th {
+        background: #f5f5f5;
+        font-weight: bold;
+      }
+
+      .loading {
+        text-align: center;
+        padding: 40px;
+        color: #666;
+      }
+
+      .error {
+        text-align: center;
+        padding: 40px;
+        color: #d32f2f;
+      }
+
+      .stats {
+        background: white;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        text-align: center;
+        color: #666;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>📰 크롤링 콘텐츠 뷰어</h1>
+
+      <div class="stats" id="stats">로딩 중...</div>
+
+      <div class="search-box">
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="제목, 내용, 기관으로 검색..."
+        />
+      </div>
+
+      <div class="content-list" id="contentList">
+        <div class="loading">로딩 중...</div>
+      </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="modal-title" id="modalTitle"></div>
+          <button class="close-btn" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="modal-meta" id="modalMeta"></div>
+        <div class="modal-body" id="modalBody"></div>
+      </div>
+    </div>
+
+    <script>
+      let allContents = [];
+      let filteredContents = [];
+
+      // JSON 파일 로드
+      async function loadContent() {
+        try {
+          const response = await fetch(
+            "data/extracted_contents_with_content.json"
+          );
+          allContents = await response.json();
+          filteredContents = allContents;
+
+          updateStats();
+          renderContent();
+        } catch (error) {
+          document.getElementById("contentList").innerHTML =
+            '<div class="error">데이터를 불러오는데 실패했습니다.<br>' +
+            error.message +
+            "</div>";
+        }
+      }
+
+      // 통계 업데이트
+      function updateStats() {
+        const statsEl = document.getElementById("stats");
+        const total = allContents.length;
+        const withHtml = allContents.filter((c) => c.content_html).length;
+        const withAttachments = allContents.filter(
+          (c) => c.attachments && c.attachments.length > 0
+        ).length;
+
+        statsEl.innerHTML = `총 ${total}개 | HTML 포함: ${withHtml}개 | 첨부파일 포함: ${withAttachments}개`;
+      }
+
+      // 검색 기능
+      document.getElementById("searchInput").addEventListener("input", (e) => {
+        const query = e.target.value.toLowerCase().trim();
+
+        if (!query) {
+          filteredContents = allContents;
+        } else {
+          filteredContents = allContents.filter((item) => {
+            const title = (item.title || "").toLowerCase();
+            const content = (item.content || "").toLowerCase();
+            const office = (item.office || "").toLowerCase();
+            return (
+              title.includes(query) ||
+              content.includes(query) ||
+              office.includes(query)
+            );
+          });
+        }
+
+        renderContent();
+      });
+
+      // 콘텐츠 렌더링
+      function renderContent() {
+        const listEl = document.getElementById("contentList");
+
+        if (filteredContents.length === 0) {
+          listEl.innerHTML = '<div class="error">검색 결과가 없습니다.</div>';
+          return;
+        }
+
+        listEl.innerHTML = filteredContents
+          .map((item, index) => {
+            const preview = item.content
+              ? item.content.substring(0, 150) +
+                (item.content.length > 150 ? "..." : "")
+              : "내용 없음";
+
+            const attachments =
+              item.attachments && item.attachments.length > 0
+                ? `<div class="attachments">
+                        <div class="attachments-title">첨부파일 ${
+                          item.attachments.length
+                        }개</div>
+                        ${item.attachments
+                          .map(
+                            (att) =>
+                              `<span class="attachment-item">📎 ${att.filename}</span>`
+                          )
+                          .join("")}
+                    </div>`
+                : "";
+
+            return `
+                    <div class="content-item" onclick="openModal(${index})">
+                        <div class="content-item-header">
+                            <div class="content-item-title">${escapeHtml(
+                              item.title || "제목 없음"
+                            )}</div>
+                            <div class="content-item-meta">
+                                <span class="content-item-office">${escapeHtml(
+                                  item.office || ""
+                                )}</span>
+                                <span class="content-item-date">${escapeHtml(
+                                  item.date || ""
+                                )}</span>
+                            </div>
+                        </div>
+                        <div class="content-preview">${escapeHtml(
+                          preview
+                        )}</div>
+                        ${attachments}
+                    </div>
+                `;
+          })
+          .join("");
+      }
+
+      // 모달 열기
+      function openModal(index) {
+        const item = filteredContents[index];
+        const modal = document.getElementById("modal");
+        const modalTitle = document.getElementById("modalTitle");
+        const modalMeta = document.getElementById("modalMeta");
+        const modalBody = document.getElementById("modalBody");
+
+        modalTitle.textContent = item.title || "제목 없음";
+
+        modalMeta.innerHTML = `
+                <span class="content-item-office">${escapeHtml(
+                  item.office || ""
+                )}</span>
+                <span class="content-item-date">📅 ${escapeHtml(
+                  item.date || ""
+                )}</span>
+                ${
+                  item.url
+                    ? `<a href="${item.url}" target="_blank" style="color: #4CAF50; text-decoration: none;">🔗 원문 보기</a>`
+                    : ""
+                }
+            `;
+
+        // content_html이 있으면 렌더링, 없으면 content 사용
+        if (item.content_html) {
+          modalBody.innerHTML = item.content_html;
+        } else if (item.content) {
+          modalBody.innerHTML =
+            '<pre style="white-space: pre-wrap;">' +
+            escapeHtml(item.content) +
+            "</pre>";
+        } else {
+          modalBody.innerHTML = '<p style="color: #999;">내용이 없습니다.</p>';
+        }
+
+        // 이미지 URL 처리 (상대 경로를 절대 경로로 변환)
+        modalBody.querySelectorAll("img").forEach((img) => {
+          if (img.src && !img.src.startsWith("http")) {
+            // 원문 URL에서 base URL 추출
+            if (item.url) {
+              const urlObj = new URL(item.url);
+              img.src = urlObj.origin + img.src;
+            }
+          }
+        });
+
+        modal.style.display = "block";
+      }
+
+      // 모달 닫기
+      function closeModal() {
+        document.getElementById("modal").style.display = "none";
+      }
+
+      // 모달 외부 클릭시 닫기
+      window.onclick = function (event) {
+        const modal = document.getElementById("modal");
+        if (event.target === modal) {
+          closeModal();
+        }
+      };
+
+      // ESC 키로 모달 닫기
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          closeModal();
+        }
+      });
+
+      // HTML 이스케이프
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      // 페이지 로드시 데이터 불러오기
+      loadContent();
+    </script>
+  </body>
+</html>
