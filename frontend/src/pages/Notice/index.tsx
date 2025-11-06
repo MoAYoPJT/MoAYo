@@ -1,4 +1,4 @@
-import { Box, Text, Heading, Stack, VStack, Separator } from '@chakra-ui/react';
+import { Box, Text, Heading, Stack, VStack, Separator, Flex } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
@@ -6,13 +6,17 @@ import {
   getAllNotices as getAllNoticesMock,
   type NoticeListItem,
 } from '@/mocks/api';
-import { getAllNoticesAPI } from '@/api/announcements';
+import { getAllNoticesAPI, type NoticeSearchResponse } from '@/api/announcements';
 import BannerSection from '@/components/common/section/BannerSection';
+import CommonPagination from '@/components/common/pagination/Pagination';
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
   const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 10;
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
@@ -22,10 +26,18 @@ const NoticeListPage = () => {
         setIsLoading(true);
 
         if (useMockAPI) {
-          const data = await getAllNoticesMock();
-          setNotices(data);
+          const allData = await getAllNoticesMock();
+          setTotalCount(allData.length);
+          
+          // 클라이언트 사이드 페이지네이션
+          const startIndex = (currentPage - 1) * pageSize;
+          const endIndex = startIndex + pageSize;
+          const paginatedData = allData.slice(startIndex, endIndex);
+          setNotices(paginatedData);
         } else {
-          const response = await getAllNoticesAPI(1, 50);
+          const response: NoticeSearchResponse = await getAllNoticesAPI(currentPage, pageSize);
+          setTotalCount(response.meta.total);
+          
           // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
           setNotices(
             response.items.map((item) => ({
@@ -43,13 +55,14 @@ const NoticeListPage = () => {
       } catch (error) {
         console.error('공지사항 로드 실패:', error);
         setNotices([]);
+        setTotalCount(0);
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchNotices();
-  }, [useMockAPI]);
+  }, [useMockAPI, currentPage]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
@@ -110,12 +123,26 @@ const NoticeListPage = () => {
           ))}
         </Stack>
 
-        {notices.length === 0 && (
+        {notices.length === 0 && !isLoading && (
           <Box textAlign="center" py={12}>
             <Text textStyle="body-md" color="gray.500">
               등록된 공지사항이 없습니다.
             </Text>
           </Box>
+        )}
+
+        {/* Pagination */}
+        {totalCount > 0 && (
+          <Flex justify="center" py={6}>
+            <CommonPagination
+              count={totalCount}
+              pageSize={pageSize}
+              page={currentPage}
+              onPageChange={(page) => setCurrentPage(page)}
+              size="md"
+              variant="ghost"
+            />
+          </Flex>
         )}
       </VStack>
     </Box>
