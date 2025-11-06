@@ -1,7 +1,12 @@
 /**
  * 사용자 프로필 API 서비스
  */
-import { getRequest, postRequest, patchRequest } from './requests';
+import {
+  getRequest,
+  postRequest,
+  patchRequest,
+  deleteRequest,
+} from './requests';
 
 /**
  * 사용자 프로필 응답 타입 (백엔드 /users/me 스펙 기준)
@@ -69,4 +74,13 @@ export const updateUserProfile = async (
     '/users/me',
     data
   );
+};
+
+/**
+ * 프로필 이미지 삭제
+ * 백엔드 API: DELETE /users/me/profile-image
+ * @returns 삭제 성공 메시지
+ */
+export const deleteProfileImage = async (): Promise<{ message: string }> => {
+  return await deleteRequest<{ message: string }>('/users/me/profile-image');
 };

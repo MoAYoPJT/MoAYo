@@ -22,6 +22,7 @@ import {
   getUserProfile,
   uploadProfileImage,
   updateUserProfile,
+  deleteProfileImage,
 } from '@/api/users';
 import { parseRegionFromAPI, formatRegionForAPI } from '@/utils/region';
 
@@ -135,16 +136,28 @@ const MyPageHome = () => {
   };
 
   // 이미지 삭제 핸들러
-  const handleRemoveImage = () => {
-    setProfileImagePreview(null);
-    setProfileImageFile(null);
-    setProfile({ ...profile, profileUrl: null });
-    // 파일 입력 초기화
-    const fileInput = document.getElementById(
-      'profile-image-upload'
-    ) as HTMLInputElement;
-    if (fileInput) {
-      fileInput.value = '';
+  const handleRemoveImage = async () => {
+    try {
+      // 서버에 이미지가 있는 경우에만 삭제 API 호출
+      if (originalProfile?.profileUrl) {
+        await deleteProfileImage();
+      }
+
+      // 로컬 상태 업데이트
+      setProfileImagePreview(null);
+      setProfileImageFile(null);
+      setProfile({ ...profile, profileUrl: null });
+
+      // 파일 입력 초기화
+      const fileInput = document.getElementById(
+        'profile-image-upload'
+      ) as HTMLInputElement;
+      if (fileInput) {
+        fileInput.value = '';
+      }
+    } catch (error) {
+      console.error('프로필 이미지 삭제 실패:', error);
+      alert('프로필 이미지 삭제에 실패했습니다.');
     }
   };
 
