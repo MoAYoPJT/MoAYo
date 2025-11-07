@@ -189,13 +189,13 @@ const MyPageHome = () => {
   };
 
   return (
-    <Flex minH="100vh" bg="gray.50">
+    <Flex minH="100vh" bg="white">
       {/* Sidebar */}
       <MyPageSidebar />
 
       {/* Main Content */}
-      <Box flex={1} p={8}>
-        <Box maxW="800px" mx="auto">
+      <Box flex={1} py={8} px={12} bg="white">
+        <Box maxW="960px" mx="auto">
           <Text fontSize="2xl" fontWeight="bold" mb={0} whiteSpace="nowrap">
             {isLoading ? '로딩 중...' : profile.name || '사용자'}
             <Text fontSize="2xl" fontWeight="medium" mb={0} as="span">

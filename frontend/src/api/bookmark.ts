@@ -33,12 +33,19 @@ export type BookmarkItem = {
   announcement_type: string | null;
 };
 
+export type BookmarkPaginationMeta = {
+  page: number;
+  page_size: number;
+  total: number;
+};
+
 // 북마크 목록 응답 타입
 export type BookmarkListResponse = {
   bookmarks: BookmarkItem[];
-  total: number;
-  page: number;
-  size: number;
+  meta?: BookmarkPaginationMeta;
+  total?: number;
+  page?: number;
+  size?: number;
 };
 
 /**
@@ -70,16 +77,16 @@ export const deleteBookmark = async (
 
 /**
  * 북마크 목록 조회
- * @param skip - 건너뛸 개수 (기본값: 0)
- * @param limit - 조회할 개수 (기본값: 10)
+ * @param page - 조회할 페이지 번호 (1부터)
+ * @param pageSize - 페이지 크기 (기본값: 10)
  * @returns Promise<BookmarkListResponse>
  */
 export const getBookmarks = async (
-  skip: number = 0,
-  limit: number = 10
+  page: number = 1,
+  pageSize: number = 10
 ): Promise<BookmarkListResponse> => {
   return getRequest<BookmarkListResponse>(
-    `/notifications/bookmark?skip=${skip}&limit=${limit}`
+    `/notifications/bookmark?page=${page}&page_size=${pageSize}`
   );
 };
 
@@ -92,19 +99,23 @@ export const checkBookmarkStatus = async (
   announcementId: number
 ): Promise<boolean> => {
   try {
-    const response = await getBookmarks(0, 10);
+    const response = await getBookmarks(1, 10);
     return response.bookmarks.some(
       (bookmark) => bookmark.announcement_id === announcementId
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     // 네트워크 에러, CORS 에러, 인증 에러는 조용히 false 반환
     // (로그인 안된 상태에서 호출될 수 있는 정상적인 에러)
+    const err = error as {
+      code?: string;
+      response?: { status?: number };
+    };
     if (
-      error?.code === 'ERR_NETWORK' ||
-      error?.code === 'ERR_CORS' ||
-      error?.response?.status === 401 ||
-      error?.response?.status === 403 ||
-      error?.response?.status === 500
+      err?.code === 'ERR_NETWORK' ||
+      err?.code === 'ERR_CORS' ||
+      err?.response?.status === 401 ||
+      err?.response?.status === 403 ||
+      err?.response?.status === 500
     ) {
       return false;
     }
@@ -113,4 +124,3 @@ export const checkBookmarkStatus = async (
     return false;
   }
 };
-
