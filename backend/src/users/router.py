@@ -45,7 +45,17 @@ async def login(user: UserLogin, db: AsyncSession = Depends(get_db)):
         raise
 
 
-
+@router.get("/logout")
+async def logout(
+    current_user: User = Depends(get_current_user), # User 스키마 사용
+    token: str = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    사용자 로그아웃을 처리하고 토큰을 무효화합니다.
+    """
+    await logout_user(db, current_user.id, token)
+    return {"message": "로그아웃 되었습니다."}
 
 
 @router.get("/me", status_code=status.HTTP_200_OK, response_model=UserProfileResponse)
@@ -75,20 +85,6 @@ async def read_users_me(
             detail="사용자 정보를 조회하는 중 오류가 발생했습니다."
         )
 
-@router.get("/logout")
-async def logout(
-    current_user: User = Depends(get_current_user), # User 스키마 사용
-    token: str = Depends(bearer_scheme),
-    db: AsyncSession = Depends(get_db)
-):
-    """
-    사용자 로그아웃을 처리하고 토큰을 무효화합니다.
-    """
-    await logout_user(db, current_user.id, token)
-    return {"message": "로그아웃 되었습니다."}
-
-
-# 미구현 API들
 
 @router.patch("/me", status_code=status.HTTP_200_OK, response_model=UserProfileResponse)
 async def update_me(
