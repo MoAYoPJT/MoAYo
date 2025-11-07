@@ -1,0 +1,78 @@
+from datetime import datetime
+from pydantic import BaseModel, Field
+
+#메인 페이지 공지사항/행사 응답 스키마
+class AnnouncementItemResponse(BaseModel):
+    id: int | None = None
+    title: str | None = None
+    summary: str | None = None
+    location: str | None = None
+    region_code: str | None = None
+    posted_at: datetime | None = Field(default=None)
+    announcement_type: str
+    thumbnail_url: str | None = None
+
+    class Config:
+        from_attributes = True  # ORM → Pydantic 변환 허용
+
+class MainAnnouncementsResponse(BaseModel):
+    notices: list[AnnouncementItemResponse]
+    festivals: list[AnnouncementItemResponse]
+
+
+# 공지사항 조회 검색 응답 스키마
+class NoticeSearchItem(BaseModel):
+    id: int | None = None
+    title: str | None = None
+    summary: str | None = None
+    location: str | None = None
+    region_code: str | None = None
+    posted_at: datetime | None = Field(default=None)
+    announcement_type: str
+    thumbnail_url: str | None = None
+    view_count: int | None = None
+
+    class Config:
+        from_attributes = True
+
+class PaginationMeta(BaseModel):
+    page: int
+    page_size: int
+    total: int
+
+class NoticeSearchResponse(BaseModel):
+    items: list[NoticeSearchItem]
+    meta: PaginationMeta
+
+
+# Attachment 응답 스키마
+class AttachmentResponse(BaseModel):
+    file_url: str
+    file_name: str | None = None
+
+# 공지사항 상세 조회 응답 스키마
+class AnnouncementDetailResponse(BaseModel):
+    title: str | None = None
+    content_text: str | None = None
+    location: str | None = None
+    region_code: str | None = None
+    origin_url: str
+    posted_at: datetime | None = Field(default=None)
+    announcement_type: str
+    view_count: int | None = None
+
+    # 이미지 URL 목록 (file_type이 image인 경우의 file_url만 포함)
+    images: list[str] = []
+    
+    # 이미지를 제외한 첨부파일들 (file_type이 image가 아닌 경우의 file_url, file_name)
+    attachments: list[AttachmentResponse] = []
+
+    # FESTIVAL일 때만 값이 존재, 그 외에는 None
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+    
+    # 북마크 여부 (로그인 안된 경우: False, 로그인된 경우: 실제 북마크 상태)
+    is_bookmarked: bool = Field(False, description="북마크 여부")
+
+    class Config:
+        from_attributes = True

@@ -1,0 +1,146 @@
+import logging
+from typing import Optional
+from fastapi import APIRouter, Depends, status, Query, Path
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.database import get_db
+from src.auth.dependencies import get_optional_user
+from src.auth.models import User
+from .schemas import MainAnnouncementsResponse, NoticeSearchResponse, AnnouncementDetailResponse
+from .service import fetch_latest_by_type, search_notice, search_festival, get_announcement_detail
+from .constants import AnnouncementType, MAIN_LIMIT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+@router.get(
+    "/main",
+    response_model=MainAnnouncementsResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "최신 공지사항 3개와 행사 3개를 성공적으로 반환합니다."},
+        500: {"description": "데이터베이스 조회 중 내부 서버 오류가 발생했습니다."},
+    },
+)
+async def get_main_announcements(
+    db: AsyncSession = Depends(get_db),
+    region: str | None = Query(None, description="지역명 (예: '서울특별시 성동구')")
+):
+    """
+    메인 페이지용으로 최신 공지(NOTICE) 3건과 행사(FESTIVAL) 3건을 조회하여 반환합니다.
+    내부적으로 서비스 레이어를 호출해 타입별 최신 N개(=MAIN_LIMIT)를 가져오며,
+    성공 시 공지/행사 각각의 개수를 로그로 남깁니다.
+
+    Args:
+        db (AsyncSession, optional): 비동기 데이터베이스 세션 의존성. Defaults to Depends(get_db).
+        region (str, optional): 지역명 필터 (예: '서울특별시 성동구'). Defaults to None.
+
+    Returns:
+        MainAnnouncementsResponse: notices(공지 3건)와 festivals(행사 3건)를 포함한 응답 객체.
+    """
+    notices = await fetch_latest_by_type(db, AnnouncementType.NOTICE, MAIN_LIMIT, region)
+    festivals = await fetch_latest_by_type(db, AnnouncementType.FESTIVAL, MAIN_LIMIT, region)
+
+    logger.info(
+        "[API 성공] /announcements/main - 공지 %d개, 행사 %d개 반환",
+        len(notices),
+        len(festivals),
+    )
+
+    return MainAnnouncementsResponse(notices=notices, festivals=festivals)
+
+
+@router.get(
+    "/search/notice",
+    response_model=NoticeSearchResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "공지사항(NOTICE) 목록을 페이지네이션으로 반환합니다."},
+        500: {"description": "데이터베이스 조회 중 내부 서버 오류가 발생했습니다."},
+    },
+)
+async def search_notice_endpoint(
+    page: int = Query(1, ge=1, description="조회할 페이지(1부터)"),
+    page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="페이지 크기"),
+    region: str | None = Query(None, description="지역명 (예: '서울특별시 성동구')"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    공지사항(NOTICE) 목록을 페이지네이션으로 조회합니다.
+
+    Args:
+        page (int, optional): 조회할 페이지(1부터). Defaults to 1.
+        page_size (int, optional): 페이지 크기. Defaults to DEFAULT_PAGE_SIZE.
+        region (str, optional): 지역명 필터 (예: '서울특별시 성동구'). Defaults to None.
+        db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
+
+    Returns:
+        NoticeSearchResponse: items(목록) + meta(페이지/전체 개수) 응답.
+    """
+    logger.info("[API 호출] /search/notice page=%d, size=%d, region=%s", page, page_size, region)
+    return await search_notice(db=db, page=page, page_size=page_size, region_name=region)
+
+
+@router.get(
+    "/search/festival",
+    response_model=NoticeSearchResponse,  # 스키마 재사용
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "행사(FESTIVAL) 목록을 페이지네이션으로 반환합니다."},
+        500: {"description": "데이터베이스 조회 중 내부 서버 오류가 발생했습니다."},
+    },
+)
+async def search_festival_endpoint(
+    page: int = Query(1, ge=1, description="조회할 페이지(1부터)"),
+    page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE, description="페이지 크기"),
+    region: str | None = Query(None, description="지역명 (예: '서울특별시 성동구')"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    메인 목록과 별도로, 행사(FESTIVAL) 공지만 페이지네이션하여 반환합니다.
+
+    Args:
+        page (int, optional): 조회할 페이지(1부터). Defaults to 1.
+        page_size (int, optional): 페이지 크기. Defaults to DEFAULT_PAGE_SIZE.
+        region (str, optional): 지역명 필터 (예: '서울특별시 성동구'). Defaults to None.
+        db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
+
+    Returns:
+        NoticeSearchResponse: items(목록) + meta(페이지/전체 개수) 응답.
+    """
+    logger.info("[API 호출] /search/festival page=%d, size=%d, region=%s", page, page_size, region)
+    return await search_festival(db=db, page=page, page_size=page_size, region_name=region)
+
+
+@router.get(
+    "/{announcement_id}",
+    response_model=AnnouncementDetailResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "단일 게시물 상세 정보를 반환합니다."},
+        404: {"description": "요청한 게시물을 찾을 수 없습니다."},
+        500: {"description": "데이터베이스 조회 중 내부 서버 오류가 발생했습니다."},
+    },
+)
+async def get_announcement_detail_endpoint(
+    announcement_id: int = Path(..., ge=1, description="조회할 게시물 ID"),
+    current_user: Optional[User] = Depends(get_optional_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    공지사항 상세 조회
+    
+    Args:
+        announcement_id (int): 조회할 게시물 ID.
+        current_user (Optional[User]): 로그인한 사용자 (선택적)
+        db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
+
+    Returns:
+        AnnouncementDetailResponse: 요청한 게시물 상세 정보.
+            - `announcement_type`이 `FESTIVAL`일 경우에만 `start_at`, `end_at`이 포함됩니다.
+            - 로그인한 사용자인 경우 `is_bookmarked` 필드가 포함됩니다.
+    """
+    user_id = current_user.id if current_user else None
+    logger.info("[API 호출] GET /announcements/%s, user_id=%s", announcement_id, user_id)
+    return await get_announcement_detail(db=db, announcement_id=announcement_id, user_id=user_id)
