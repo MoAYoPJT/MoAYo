@@ -306,7 +306,7 @@ const MainPage = () => {
             >
               <Box>
                 <SectionHeader
-                  title="관내 주요 공지사항"
+                  title="주요 공지사항"
                   sub="지역 최신 공지사항을 한눈에 확인해 보세요."
                 />
               </Box>
