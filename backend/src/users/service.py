@@ -15,6 +15,7 @@ from ..auth.schemas import RefreshTokenRequest
 from .schemas import UserUpdateRequest, ProfileImageUploadResponse
 from .models import Image
 from ..aws import upload_profile_image, delete_file, generate_presigned_url, extract_s3_key_from_url
+from fastapi import UploadFile
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -370,3 +371,157 @@ async def get_profile_image_url_with_presigned_async(s3_key: Optional[str]) -> O
     except Exception as e:
         logger.warning(f"Presigned URL 생성 실패: {s3_key} - {str(e)}")
         return None
+
+
+# 추가 로직
+
+async def _get_user(db: AsyncSession, user_id: int) -> DBUser:
+    result = await db.execute(select(DBUser).where(DBUser.id == user_id))
+    user = result.scalars().first()
+    if not user:
+        raise ValueError("user not found")
+    return user
+
+
+async def _get_user_image(db: AsyncSession, user_id: int) -> Optional[Image]:
+    result = await db.execute(select(Image).where(Image.user_id == user_id))
+    return result.scalars().first()
+
+
+async def _apply_user_fields_inplace(db_user: DBUser, payload: UserUpdateRequest) -> None:
+    if payload.username is not None:
+        db_user.username = payload.username
+    if payload.bio is not None:
+        db_user.bio = payload.bio
+    if payload.email_opt_in is not None:
+        db_user.email_opt_in = payload.email_opt_in
+    if payload.location is not None:
+        db_user.location = payload.location
+
+
+async def _delete_profile_image_no_commit(db: AsyncSession, db_user: DBUser) -> None:
+    img = await _get_user_image(db, db_user.id)
+    if not img:
+        db_user.profile_url = None
+        return
+
+    s3_key = img.image_url
+    try:
+        await delete_file(s3_key)
+        logger.info("S3 이미지 삭제: %s", s3_key)
+    except Exception as e:
+        logger.warning("S3 이미지 삭제 실패(무시): %s", str(e))
+
+    await db.delete(img)
+    db_user.profile_url = None
+
+
+async def _upsert_profile_image_no_commit(
+    db: AsyncSession,
+    db_user: DBUser,
+    file: UploadFile,
+) -> str:
+    """
+    파일 우선 규칙: 새 업로드 성공 → 기존 이미지 삭제 → image row 생성 → profile_url 갱신
+    (단, 여기서는 커밋하지 않음)
+    """
+    # 1) 새 이미지 업로드
+    s3_url = await upload_profile_image(file, user_id=db_user.id, filename=file.filename)
+    s3_key = extract_s3_key_from_url(s3_url) or s3_url.split("/")[-1]
+
+    # 2) 기존 이미지 정리
+    old = await _get_user_image(db, db_user.id)
+    if old:
+        try:
+            await delete_file(old.image_url)
+            logger.info("기존 S3 이미지 삭제: %s", old.image_url)
+        except Exception as e:
+            logger.warning("기존 이미지 S3 삭제 실패(무시): %s", str(e))
+        await db.delete(old)
+
+    # 3) 신규 이미지 row 생성
+    new_image = Image(
+        user_id=db_user.id,
+        image_path=None,
+        image_url=s3_key,  # S3 key만 저장
+    )
+    db.add(new_image)
+
+    # 4) 유저 프록시 경로 갱신(고정)
+    db_user.profile_url = "/api/users/me/profile-image"
+
+    return s3_key
+
+
+async def _build_profile_response(db: AsyncSession, db_user: DBUser) -> UserProfileResponse:
+    presigned_url = None
+    if db_user.profile_url:
+        img = await _get_user_image(db, db_user.id)
+        if img and img.image_url:
+            try:
+                presigned_url = await generate_presigned_url(img.image_url, expiration=3600)
+            except Exception as e:
+                logger.warning("Presigned URL 생성 실패: %s", str(e))
+
+    return UserProfileResponse(
+        email=db_user.email,
+        username=db_user.username,
+        profile_url=presigned_url,
+        bio=db_user.bio,
+        email_opt_in=db_user.email_opt_in,
+        location=db_user.location,
+        role=db_user.role,
+    )
+
+
+async def update_user_profile_and_image(
+    db: AsyncSession,
+    user_id: int,
+    payload: UserUpdateRequest,
+    image_file: Optional[UploadFile] = None,
+    *,
+    max_bytes: int = 5 * 1024 * 1024,  # 5MB
+) -> UserProfileResponse:
+    """
+    멀티파트 단일 엔드포인트용 오케스트레이션.
+    규칙(파일 우선):
+      - image_file이 있으면 항상 교체
+      - image_file이 없고 delete_profile_image=True면 삭제
+      - 그 외 유지
+    텍스트 필드는 부분 업데이트.
+    """
+    try:
+        db_user = await _get_user(db, user_id)
+
+        # 0) 파일 검증(옵션)
+        if image_file is not None:
+            if image_file.content_type and not image_file.content_type.startswith("image/"):
+                raise ValueError("이미지 파일만 업로드 가능합니다.")
+            # 메모리 사용을 줄이려면 별도 스트리밍 처리 로직을 작성하세요.
+            raw = await image_file.read()
+            if len(raw) > max_bytes:
+                raise ValueError("파일 크기는 5MB를 초과할 수 없습니다.")
+            # UploadFile은 한번 읽으면 포인터가 끝으로 갑니다. s3 업로드 함수가 file.read()를 한다면 reset 필요
+            await image_file.seek(0)
+
+        # 1) 필드 반영
+        await _apply_user_fields_inplace(db_user, payload)
+
+        # 2) 이미지 분기(파일 우선)
+        if image_file is not None:
+            await _upsert_profile_image_no_commit(db, db_user, image_file)
+        elif payload.delete_profile_image:
+            await _delete_profile_image_no_commit(db, db_user)
+        # else: 유지
+
+        # 3) 단일 커밋
+        await db.commit()
+        await db.refresh(db_user)
+
+        # 4) 응답 구축(presigned 포함)
+        return await _build_profile_response(db, db_user)
+
+    except Exception:
+        await db.rollback()
+        logger.exception("프로필/이미지 단일 업데이트 실패: user_id=%s", user_id)
+        raise
