@@ -40,6 +40,8 @@ class UserUpdateRequest(BaseModel):
     bio: Optional[str] = None
     email_opt_in: Optional[bool] = None
     location: Optional[str] = None
+    # 멀티파트 패턴에서 이미지 파일이 없을 때, 삭제 의사를 표현
+    delete_profile_image: Optional[bool] = None
 
 
 class ProfileImageUploadResponse(BaseModel):
