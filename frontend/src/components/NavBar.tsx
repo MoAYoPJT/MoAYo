@@ -13,10 +13,12 @@ import BaseButton from './common/basebutton/BaseButton';
 import { FiMapPin, FiMenu } from 'react-icons/fi';
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores/authStore';
+import { useRegionStore } from '@/stores/regionStore';
 import ProfileMenu from '@/components/features/profile/ProfileMenu';
 import { logout as logoutAPI } from '@/api/logout';
 import RegionModal from '@/components/common/region/RegionModal';
 import { parseRegionFromAPI } from '@/utils/region';
+import { getMainAnnouncements } from '@/api/announcements';
 
 const NavBar = () => {
   const isMobile = useBreakpointValue({ base: true, md: false });
@@ -31,17 +33,28 @@ const NavBar = () => {
   const doLogout = useAuthStore((s) => s.logout);
   const username = user?.username || null;
 
+  // 지역 전역 상태
+  const regionProvince = useRegionStore((s) => s.province);
+  const regionDistrict = useRegionStore((s) => s.district);
+  const setRegion = useRegionStore((s) => s.setRegion);
+
   // 관리자 페이지에서는 NavBar를 숨김
   const isAdminPage = location.pathname.startsWith('/admin');
 
-  // 사용자 정보에서 지역 정보 초기화
+  // 지역 전역 상태를 로컬 상태와 동기화
+  useEffect(() => {
+    setSelectedProvince(regionProvince);
+    setSelectedDistrict(regionDistrict);
+  }, [regionProvince, regionDistrict]);
+
+  // 사용자 정보에서 지역 정보 초기화 (로그인 시)
   useEffect(() => {
     if (user?.location) {
       const { province, district } = parseRegionFromAPI(user.location, ' ');
-      setSelectedProvince(province);
-      setSelectedDistrict(district);
+      // 전역 상태에 저장
+      setRegion(province, district);
     }
-  }, [user?.location]);
+  }, [user?.location, setRegion]);
 
   const handleLogout = async () => {
     try {
@@ -351,6 +364,23 @@ const NavBar = () => {
           district={selectedDistrict}
           onProvinceChange={setSelectedProvince}
           onDistrictChange={setSelectedDistrict}
+          onConfirm={async () => {
+            // 전역 상태 업데이트 (region은 "서울특별시 강남구" 형식으로 자동 생성됨)
+            setRegion(selectedProvince, selectedDistrict);
+            
+            // 메인 API 호출 (지역 필터 적용)
+            // region은 store에서 자동으로 "서울특별시 강남구" 형식으로 생성됨
+            const regionString =
+              selectedProvince.length > 0 && selectedDistrict.length > 0
+                ? `${selectedProvince[0]} ${selectedDistrict[0]}`
+                : null;
+            
+            try {
+              await getMainAnnouncements(regionString);
+            } catch (error) {
+              console.error('메인 데이터 갱신 실패:', error);
+            }
+          }}
         />
       </Flex>
     </Box>

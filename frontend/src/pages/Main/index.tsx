@@ -20,6 +20,7 @@ import {
   type AnnouncementItem,
 } from '@/api/announcements';
 import { getMainData, type MainItem } from '@/mocks/api';
+import { useRegionStore } from '@/stores/regionStore';
 
 const heroSlides = [
   {
@@ -74,6 +75,9 @@ const MainPage = () => {
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
+  // 지역 전역 상태 구독
+  const region = useRegionStore((s) => s.region);
+
   const hasContentText = (
     item: MainItem | AnnouncementItem
   ): item is MainItem => {
@@ -88,7 +92,8 @@ const MainPage = () => {
           setNoticeData(data.notices);
           setFestivalData(data.festivals);
         } else {
-          const data = await getMainAnnouncements();
+          // region 파라미터 전달
+          const data = await getMainAnnouncements(region);
           setNoticeData(data.notices);
           setFestivalData(data.festivals);
         }
@@ -100,7 +105,7 @@ const MainPage = () => {
     };
 
     fetchData();
-  }, [useMockAPI]);
+  }, [useMockAPI, region]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
