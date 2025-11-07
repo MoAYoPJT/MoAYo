@@ -1,7 +1,7 @@
 """
 북마크 관련 라우터
 """
-from fastapi import APIRouter, Depends, status, Query, Body
+from fastapi import APIRouter, Depends, status, Query, Body, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 import logging
@@ -10,7 +10,7 @@ from ..database import get_db
 from ..auth.models import User
 from ..auth.dependencies import get_current_user
 from . import schemas, service
-from .schemas import BookmarkListResponse
+from .schemas import BookmarkListResponse, BookmarkStatusResponse
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -158,6 +158,7 @@ async def get_bookmarks(
                 announcement_id=bookmark.announcement_id,
                 created_at=bookmark.created_at,
                 title=bookmark.announcement.title,
+                summary=bookmark.announcement.summary,
                 thumbnail_url=bookmark.announcement.thumbnail_url,
                 origin_url=bookmark.announcement.origin_url,
                 posted_at=bookmark.announcement.posted_at,
@@ -169,6 +170,7 @@ async def get_bookmarks(
                 announcement_id=bookmark.announcement_id,
                 created_at=bookmark.created_at,
                 title=None,
+                summary=None,
                 thumbnail_url=None,
                 origin_url=None,
                 posted_at=None,

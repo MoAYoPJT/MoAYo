@@ -14,6 +14,7 @@ class BookmarkResponse(BaseModel):
     
     # 공지사항 정보
     title: Optional[str] = Field(None, description="공지사항 제목")
+    summary: Optional[str] = Field(None, description="공지사항 요약")
     thumbnail_url: Optional[str] = Field(None, description="썸네일 URL")
     origin_url: Optional[str] = Field(None, description="원본 URL")
     posted_at: Optional[datetime] = Field(None, description="게시일시")
