@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { VStack } from "@chakra-ui/react";
-import BaseButton from "@/components/common/basebutton/BaseButton";
-import TextInput from "@/components/common/input/TextInput";
-import SignupHeader from "@/components/features/signup/SignupHeader";
-import SignupLayout from "@/components/features/signup/SignupLayout";
+import { useState } from 'react';
+import { VStack } from '@chakra-ui/react';
+import BaseButton from '@/components/common/basebutton/BaseButton';
+import TextInput from '@/components/common/input/TextInput';
+import SignupHeader from '@/components/features/signup/SignupHeader';
+import SignupLayout from '@/components/features/signup/SignupLayout';
+import { checkUsername } from '@/api/register';
 
 interface SignupStep1Props {
   onNext: (data: { email: string; password: string; username: string }) => void;
@@ -12,15 +13,16 @@ interface SignupStep1Props {
 }
 
 const SignupStep1 = ({ onNext }: SignupStep1Props) => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [nickname, setNickname] = useState("");
-  const [emailError, setEmailError] = useState("");
-  const [passwordError, setPasswordError] = useState("");
-  const [confirmPasswordError, setConfirmPasswordError] = useState("");
-  const [nicknameError, setNicknameError] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [confirmPasswordError, setConfirmPasswordError] = useState('');
+  const [nicknameError, setNicknameError] = useState('');
   const [isNicknameChecked, setIsNicknameChecked] = useState(false);
+  const [isCheckingNickname, setIsCheckingNickname] = useState(false);
 
   const validateEmail = (email: string) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,9 +44,9 @@ const SignupStep1 = ({ onNext }: SignupStep1Props) => {
     setEmail(value);
 
     if (value && !validateEmail(value)) {
-      setEmailError("올바른 이메일 형식이 아닙니다");
+      setEmailError('올바른 이메일 형식이 아닙니다');
     } else {
-      setEmailError("");
+      setEmailError('');
     }
   };
 
@@ -54,17 +56,17 @@ const SignupStep1 = ({ onNext }: SignupStep1Props) => {
 
     if (value && !validatePassword(value)) {
       setPasswordError(
-        "비밀번호는 8자 이상, 숫자, 문자, 특수문자를 포함해야 합니다"
+        '비밀번호는 8자 이상, 숫자, 문자, 특수문자를 포함해야 합니다'
       );
     } else {
-      setPasswordError("");
+      setPasswordError('');
     }
 
     // 비밀번호 확인도 다시 검증
     if (confirmPassword && value !== confirmPassword) {
-      setConfirmPasswordError("비밀번호가 일치하지 않습니다");
+      setConfirmPasswordError('비밀번호가 일치하지 않습니다');
     } else {
-      setConfirmPasswordError("");
+      setConfirmPasswordError('');
     }
   };
 
@@ -75,28 +77,46 @@ const SignupStep1 = ({ onNext }: SignupStep1Props) => {
     setConfirmPassword(value);
 
     if (value && password && value !== password) {
-      setConfirmPasswordError("비밀번호가 일치하지 않습니다");
+      setConfirmPasswordError('비밀번호가 일치하지 않습니다');
     } else {
-      setConfirmPasswordError("");
+      setConfirmPasswordError('');
     }
   };
 
   const handleNicknameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setNickname(value);
-    setNicknameError("");
+    setNicknameError('');
     setIsNicknameChecked(false); // 닉네임 변경 시 중복확인 초기화
   };
 
-  const handleNicknameCheck = () => {
+  const handleNicknameCheck = async () => {
     if (!nickname.trim()) {
-      setNicknameError("닉네임을 입력해주세요");
+      setNicknameError('닉네임을 입력해주세요');
       return;
     }
 
-    // TODO: 실제 중복 확인 API 호출
-    console.log("닉네임 중복 확인:", nickname);
-    setIsNicknameChecked(true);
+    try {
+      setNicknameError('');
+      setIsCheckingNickname(true);
+
+      const { available } = await checkUsername(nickname.trim());
+
+      if (available) {
+        setIsNicknameChecked(true);
+      } else {
+        setNicknameError('이미 사용 중인 닉네임입니다');
+        setIsNicknameChecked(false);
+      }
+    } catch (error) {
+      console.error('닉네임 중복 확인 실패', error);
+      setNicknameError(
+        '닉네임 확인 중 오류가 발생했습니다. 다시 시도해주세요.'
+      );
+      setIsNicknameChecked(false);
+    } finally {
+      setIsCheckingNickname(false);
+    }
   };
 
   const isFormValid = () => {
@@ -110,7 +130,7 @@ const SignupStep1 = ({ onNext }: SignupStep1Props) => {
   };
 
   const handleNext = () => {
-    console.log("Step1 데이터 전달:", { email, password, username: nickname });
+    console.log('Step1 데이터 전달:', { email, password, username: nickname });
     // ✅ 데이터를 부모에 전달
     onNext({
       email,
@@ -166,12 +186,12 @@ const SignupStep1 = ({ onNext }: SignupStep1Props) => {
           placeholder="닉네임을 입력하세요"
           errorText={nicknameError}
           successText={
-            isNicknameChecked ? "사용 가능한 닉네임입니다" : undefined
+            isNicknameChecked ? '사용 가능한 닉네임입니다' : undefined
           }
           required
           showDuplicateCheck={true}
           onDuplicateCheck={handleNicknameCheck}
-          duplicateCheckDisabled={!nickname.trim()}
+          duplicateCheckDisabled={!nickname.trim() || isCheckingNickname}
         />
       </VStack>
 

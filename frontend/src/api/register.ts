@@ -70,7 +70,13 @@ export const registerUser = async (
 export const checkUsername = async (
   username: string
 ): Promise<UsernameCheckResponse> => {
-  return await getRequest<UsernameCheckResponse>(
-    `/username/check?username=${encodeURIComponent(username)}`
+  const response = await getRequest<UsernameCheckResponse>(
+    '/auth/username/check',
+    {
+      params: {
+        username,
+      },
+    }
   );
+  return response;
 };
