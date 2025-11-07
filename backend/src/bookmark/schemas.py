@@ -49,3 +49,16 @@ class BulkDeleteBookmarkResponse(BaseModel):
     failed_announcement_ids: list[int] = Field(default_factory=list, description="삭제 실패한 공지사항 ID 목록")
     message: str = Field(..., description="결과 메시지")
 
+
+class BookmarkPaginationMeta(BaseModel):
+    """북마크 페이지네이션 메타 정보"""
+    page: int = Field(..., description="현재 페이지")
+    page_size: int = Field(..., description="페이지 크기")
+    total: int = Field(..., description="전체 북마크 개수")
+
+
+class BookmarkListResponse(BaseModel):
+    """북마크 목록 응답 스키마"""
+    bookmarks: list[BookmarkResponse] = Field(..., description="북마크 목록")
+    meta: BookmarkPaginationMeta = Field(..., description="페이지네이션 메타 정보")
+
