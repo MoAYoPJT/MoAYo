@@ -185,8 +185,8 @@ async def delete_bookmarks(
 async def get_user_bookmarks(
     db: AsyncSession,
     user_id: int,
-    skip: int = 0,
-    limit: int = 10
+    page: int = 1,
+    page_size: int = 10
 ) -> List[Bookmark]:
     """
     사용자의 북마크 목록 조회 (공지사항 정보 포함)
@@ -194,24 +194,48 @@ async def get_user_bookmarks(
     Args:
         db: 데이터베이스 세션
         user_id: 사용자 ID
-        skip: 건너뛸 개수
-        limit: 조회할 개수
+        page: 페이지 번호
+        page_size: 페이지 크기
         
     Returns:
         List[Bookmark]: 공지사항 정보가 포함된 북마크 목록
     """
     from sqlalchemy.orm import joinedload
     
+    # offset 계산 (announcements와 동일한 방식)
+    offset = (page - 1) * page_size
+    
+    # 목록 조회
     query = (
         select(Bookmark)
         .where(Bookmark.user_id == user_id)
         .options(joinedload(Bookmark.announcement))  # 공지사항 정보 로드
         .order_by(Bookmark.created_at.desc())
-        .offset(skip)
-        .limit(limit)
+        .limit(page_size)
+        .offset(offset)
     )
     
     result = await db.execute(query)
     # unique()를 사용하여 중복 제거
     return list(result.unique().scalars().all())
+
+
+async def get_user_bookmarks_count(
+    db: AsyncSession,
+    user_id: int
+) -> int:
+    """
+    사용자의 북마크 전체 개수 조회
+    
+    Args:
+        db: 데이터베이스 세션
+        user_id: 사용자 ID
+        
+    Returns:
+        int: 전체 북마크 개수
+    """
+    from sqlalchemy import func
+    
+    count_query = select(func.count()).where(Bookmark.user_id == user_id)
+    return (await db.execute(count_query)).scalar_one()
 
