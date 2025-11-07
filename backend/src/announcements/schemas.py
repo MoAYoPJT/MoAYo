@@ -70,6 +70,9 @@ class AnnouncementDetailResponse(BaseModel):
     # FESTIVAL일 때만 값이 존재, 그 외에는 None
     start_at: datetime | None = None
     end_at: datetime | None = None
+    
+    # 북마크 여부 (로그인 안된 경우: False, 로그인된 경우: 실제 북마크 상태)
+    is_bookmarked: bool = Field(False, description="북마크 여부")
 
     class Config:
         from_attributes = True
