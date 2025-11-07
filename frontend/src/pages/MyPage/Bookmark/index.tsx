@@ -185,7 +185,11 @@ const BookmarkPage = () => {
                       source={bookmark.locationText ?? undefined}
                       thumbnailUrl={bookmark.thumbnail_url ?? undefined}
                       onClick={() =>
-                        navigate(`/announcements/${bookmark.announcement_id}`)
+                        navigate(
+                          `/${bookmark.announcement_type?.toLowerCase()}/${
+                            bookmark.announcement_id
+                          }`
+                        )
                       }
                     />
                     {index !== bookmarks.length - 1 && (
