@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, type RefObject } from 'react';
-import { VStack } from '@chakra-ui/react';
+import { VStack, Text } from '@chakra-ui/react';
 import Dropdown, {
   type DropdownOption,
 } from '@/components/common/dropdown/Dropdown';
@@ -97,6 +97,9 @@ const RegionSelector = ({
         disabled={disabled || availableDistricts.length === 0}
         portalContainer={portalContainer}
       />
+      <Text fontSize="xs" color="gray.500">
+        현재 MVP 지역만 포함하고 있습니다
+      </Text>
     </VStack>
   );
 };
