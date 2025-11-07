@@ -12,6 +12,7 @@ import {
 } from '@/api/announcements';
 import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
+import { useRegionStore } from '@/stores/regionStore';
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
@@ -22,6 +23,9 @@ const NoticeListPage = () => {
   const pageSize = 10;
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
+
+  // 지역 전역 상태 구독
+  const region = useRegionStore((s) => s.region);
 
   useEffect(() => {
     const fetchNotices = async () => {
@@ -38,9 +42,11 @@ const NoticeListPage = () => {
           const paginatedData = allData.slice(startIndex, endIndex);
           setNotices(paginatedData);
         } else {
+          // region 파라미터 전달
           const response: NoticeSearchResponse = await getAllNoticesAPI(
             currentPage,
-            pageSize
+            pageSize,
+            region
           );
           setTotalCount(response.meta.total);
 
@@ -68,7 +74,7 @@ const NoticeListPage = () => {
     };
 
     fetchNotices();
-  }, [useMockAPI, currentPage]);
+  }, [useMockAPI, currentPage, region]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
