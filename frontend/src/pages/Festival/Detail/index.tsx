@@ -161,6 +161,7 @@ const FestivalDetailPage = () => {
           thumbnailUrl={detailProps.thumbnailUrl}
           category={detailProps.category}
           status={detailProps.status}
+          announcementId={festivalData.id}
         >
           {detailProps.images && detailProps.images.length > 0 && (
             <ImageCarousel
