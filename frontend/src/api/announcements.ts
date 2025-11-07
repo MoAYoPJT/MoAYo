@@ -60,6 +60,7 @@ export type AnnouncementDetailResponse = {
   thumbnail_url?: string | null;
   images?: string[];
   attachments?: Attachment[];
+  is_bookmarked?: boolean;
 };
 
 /**

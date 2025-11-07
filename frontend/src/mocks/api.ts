@@ -22,6 +22,7 @@ export type MainItem = {
   thumbnail_url: string;
   images?: string[]; // 축제용 이미지 배열 (선택적)
   attachments?: Attachment[]; // 첨부파일 배열 (선택적)
+  is_bookmarked?: boolean; // 북마크 상태 (상세조회 API에서 받아온 값)
 };
 
 export type MainResponse = {
