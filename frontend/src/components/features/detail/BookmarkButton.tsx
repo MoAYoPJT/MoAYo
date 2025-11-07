@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
-import { IconButton, Dialog, Portal, Button, Text } from '@chakra-ui/react';
+import { IconButton } from '@chakra-ui/react';
 import { FiBookmark } from 'react-icons/fi';
 import { createBookmark, deleteBookmark, checkBookmarkStatus } from '@/api/bookmark';
 import { useAuthStore } from '@/stores/authStore';
-import { useNavigate } from 'react-router-dom';
 import { toaster } from '@/components/ui/toaster';
+import LoginRequiredModal from '@/components/common/modal/LoginRequiredModal';
 
 export interface BookmarkButtonProps {
   announcementId: number;
@@ -15,7 +15,6 @@ const BookmarkButton = ({ announcementId }: BookmarkButtonProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingStatus, setIsCheckingStatus] = useState(true);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const navigate = useNavigate();
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn());
   const accessToken = useAuthStore((state) => state.accessToken);
 
@@ -104,42 +103,13 @@ const BookmarkButton = ({ announcementId }: BookmarkButtonProps) => {
     }
   };
 
-  // 로그인 모달 확인 버튼 핸들러
-  const handleLoginConfirm = () => {
-    setIsLoginModalOpen(false);
-    navigate('/login');
-  };
-
   return (
     <>
-      {/* 로그인 필요 모달 */}
-      <Dialog.Root
-        open={isLoginModalOpen}
-        onOpenChange={(e) => setIsLoginModalOpen(e.open)}
-      >
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content>
-              <Dialog.Header>
-                <Dialog.Title>로그인이 필요합니다</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body>
-                <Text>북마크 기능을 사용하려면 로그인해주세요.</Text>
-              </Dialog.Body>
-              <Dialog.Footer>
-                <Button
-                  variant="outline"
-                  onClick={() => setIsLoginModalOpen(false)}
-                >
-                  취소
-                </Button>
-                <Button onClick={handleLoginConfirm}>확인</Button>
-              </Dialog.Footer>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+      <LoginRequiredModal
+        isOpen={isLoginModalOpen}
+        onClose={() => setIsLoginModalOpen(false)}
+        message="북마크 기능을 사용하려면 로그인해주세요."
+      />
 
       {/* 북마크 버튼 */}
       <IconButton
