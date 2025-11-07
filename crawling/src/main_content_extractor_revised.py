@@ -581,47 +581,46 @@ class ContentExtractor:
                 if hasattr(element, 'get'):
                     element_id = element.get('id')
                     element_class = element.get('class')
-                    
-                    if element_id:
-                        # ID로 찾기
-                        import re
-                        pattern = f'<[^>]+id=["\']{re.escape(element_id)}["\'][^>]*>.*?</[^>]+>'
-                        match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
-                        if match:
-                            extracted_html = match.group(0)
-                        else:
-                            extracted_html = str(element)
-                    elif element_class:
-                        # 클래스로 찾기 (첫 번째 클래스만)
-                        class_name = element_class[0] if isinstance(element_class, list) else element_class
-                        pattern = f'<[^>]+class=["\'][^"\']*{re.escape(class_name)}[^"\']*["\'][^>]*>.*?</[^>]+>'
-                        match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
-                        if match:
-                            # 닫는 태그까지 찾기
-                            start_tag = match.group(0)
-                            tag_name = element.name
-                            # 해당 태그의 닫는 태그까지 찾기
-                            start_pos = match.start()
-                            depth = 0
-                            for i in range(start_pos, len(original_html)):
-                                if original_html[i] == '<':
-                                    if i + 1 < len(original_html) and original_html[i+1] == '/':
-                                        # 닫는 태그
-                                        tag_end = original_html.find('>', i)
-                                        if tag_end != -1:
-                                            tag = original_html[i:tag_end+1]
-                                            if tag_name in tag:
-                                                depth -= 1
-                                                if depth == 0:
+                
+                if element_id:
+                    # ID로 찾기
+                    pattern = f'<[^>]+id=["\']{re.escape(element_id)}["\'][^>]*>.*?</[^>]+>'
+                    match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
+                    if match:
+                        extracted_html = match.group(0)
+                    else:
+                        extracted_html = str(element)
+                elif element_class:
+                    # 클래스로 찾기 (첫 번째 클래스만)
+                    class_name = element_class[0] if isinstance(element_class, list) else element_class
+                    pattern = f'<[^>]+class=["\'][^"\']*{re.escape(class_name)}[^"\']*["\'][^>]*>.*?</[^>]+>'
+                    match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
+                    if match:
+                        # 닫는 태그까지 찾기
+                        start_tag = match.group(0)
+                        tag_name = element.name
+                        # 해당 태그의 닫는 태그까지 찾기
+                        start_pos = match.start()
+                        depth = 0
+                        for i in range(start_pos, len(original_html)):
+                            if original_html[i] == '<':
+                                if i + 1 < len(original_html) and original_html[i+1] == '/':
+                                    # 닫는 태그
+                                    tag_end = original_html.find('>', i)
+                                    if tag_end != -1:
+                                        tag = original_html[i:tag_end+1]
+                                        if tag_name in tag:
+                                            depth -= 1
+                                            if depth == 0:
                                                     extracted_html = original_html[start_pos:tag_end+1]
                                                     break
-                                    else:
-                                        # 여는 태그
-                                        tag_end = original_html.find('>', i)
-                                        if tag_end != -1:
-                                            tag = original_html[i:tag_end+1]
-                                            if tag_name in tag and '/' not in tag:
-                                                depth += 1
+                                else:
+                                    # 여는 태그
+                                    tag_end = original_html.find('>', i)
+                                    if tag_end != -1:
+                                        tag = original_html[i:tag_end+1]
+                                        if tag_name in tag and '/' not in tag:
+                                            depth += 1
                             else:
                                 extracted_html = str(element)
                         else:
@@ -980,12 +979,19 @@ class ContentExtractor:
             
             # WordPress 주석 기반 추출 실패 시 선택자 사용
             if not content_element:
-                # 성동구청: .ntt_cn_container 우선 확인
+                # 성동구청: .p-table__content (이미지 포함) 우선 확인, 없으면 .ntt_cn_container
                 if '성동구청' in office or 'sd.go.kr' in url:
-                    ntt_container = soup.select_one('.ntt_cn_container')
-                    if ntt_container:
-                        content_element = ntt_container
-                        logger.info("성동구청 .ntt_cn_container 본문 추출 성공")
+                    # 이미지와 텍스트를 모두 포함하는 td.p-table__content 찾기
+                    table_content = soup.select_one('td.p-table__content')
+                    if table_content:
+                        content_element = table_content
+                        logger.info("성동구청 .p-table__content 본문 추출 성공 (이미지 포함)")
+                    else:
+                        # fallback: .ntt_cn_container만
+                        ntt_container = soup.select_one('.ntt_cn_container')
+                        if ntt_container:
+                            content_element = ntt_container
+                            logger.info("성동구청 .ntt_cn_container 본문 추출 성공")
                 
                 # 강남구청: .post-content 우선 확인
                 if not content_element and ('강남구청' in office or 'gangnam.go.kr' in url):
@@ -1028,25 +1034,18 @@ class ContentExtractor:
                     else:
                         attachment_search_element = soup
                     
-                    # .ntt_cn_container가 선택되었는지 확인
-                    ntt_container = content_element.select_one('.ntt_cn_container')
-                    if ntt_container:
-                        # 본문 컨테이너만 사용 (텍스트 추출용)
-                        content_element = ntt_container
-                    else:
-                        # 테이블이 선택된 경우, 본문 컨테이너를 찾아서 사용
-                        ntt_container = soup.select_one('.ntt_cn_container')
-                        if ntt_container:
-                            content_element = ntt_container
+                    # .p-table__content가 이미 선택되었으면 그대로 사용 (이미지 포함)
+                    # 그렇지 않으면 .p-table__content를 찾아서 사용
+                    if not content_element or content_element.name != 'td' or 'p-table__content' not in str(content_element.get('class', [])):
+                        table_content = soup.select_one('td.p-table__content')
+                        if table_content:
+                            content_element = table_content
+                            logger.info("성동구청 .p-table__content 본문 추출 성공 (이미지 포함)")
                         else:
-                            # 테이블 메타데이터 제거 (담당부서, 문의처 등)
-                            for tr in content_element.find_all('tr'):
-                                th = tr.find('th')
-                                if th and th.get_text(strip=True) in ['담당부서', '문의처', '첨부파일']:
-                                    tr.decompose()
-                                # 제목 행 제거
-                                if tr.get('class') and 'p-table__subject' in tr.get('class'):
-                                    tr.decompose()
+                            # fallback: .ntt_cn_container만
+                            ntt_container = soup.select_one('.ntt_cn_container')
+                            if ntt_container:
+                                content_element = ntt_container
                 
                 # 강남구청: 첨부파일은 soup 전체에서 찾아야 함
                 if '강남구청' in office or 'gangnam.go.kr' in url:
@@ -1127,7 +1126,7 @@ class ContentExtractor:
                         # 원본 HTML에서 해당 요소를 찾아서 추출 (태그 완전 보존, 스타일 포함)
                         html_content = self._extract_html_from_original(original_html, content_element, include_styles=include_styles, base_url=url) if content_element else None
                 
-                # HTML 콘텐츠에서 "내 손안에 서울" 관련 요소 제거 (추출 후 필터링)
+                # HTML 콘텐츠에서 "내 손안에 서울" 관련 요소 제거 및 iframe 처리 (추출 후 필터링)
                 if html_content:
                     try:
                         html_soup = BeautifulSoup(html_content, 'lxml')
@@ -1138,6 +1137,41 @@ class ContentExtractor:
                         for img in html_soup.find_all('img'):
                             if should_skip_image(img):
                                 img.decompose()
+                        
+                        # 성동구청: iframe의 src를 절대 URL로 변환
+                        if '성동구청' in office or 'sd.go.kr' in url:
+                            for iframe in html_soup.find_all('iframe'):
+                                iframe_src = iframe.get('src', '')
+                                if iframe_src and not iframe_src.startswith('http'):
+                                    # 상대 URL을 절대 URL로 변환
+                                    absolute_url = urljoin(url, iframe_src)
+                                    iframe['src'] = absolute_url
+                                    logger.info(f"성동구청 iframe src를 절대 URL로 변환: {iframe_src} -> {absolute_url}")
+                        
+                        # 모든 이미지의 src를 절대 URL로 변환
+                        for img in html_soup.find_all('img'):
+                            img_src = img.get('src', '')
+                            if img_src and not img_src.startswith('http'):
+                                # 상대 URL을 절대 URL로 변환
+                                absolute_url = urljoin(url, img_src)
+                                img['src'] = absolute_url
+                                logger.debug(f"이미지 src를 절대 URL로 변환: {img_src} -> {absolute_url}")
+                        
+                        # 모든 링크의 href를 절대 URL로 변환
+                        for link in html_soup.find_all('a', href=True):
+                            link_href = link.get('href', '')
+                            if link_href:
+                                # javascript:, #, mailto:, tel: 등은 제외
+                                if not (link_href.startswith('http') or 
+                                        link_href.startswith('javascript:') or 
+                                        link_href.startswith('#') or 
+                                        link_href.startswith('mailto:') or 
+                                        link_href.startswith('tel:')):
+                                    # 상대 URL을 절대 URL로 변환
+                                    absolute_url = urljoin(url, link_href)
+                                    link['href'] = absolute_url
+                                    logger.debug(f"링크 href를 절대 URL로 변환: {link_href} -> {absolute_url}")
+                        
                         html_content = str(html_soup)
                     except Exception as e:
                         logger.warning(f"HTML 필터링 실패: {e}")
@@ -1549,12 +1583,19 @@ class ContentExtractor:
             
             # WordPress 주석 기반 추출 실패 시 선택자 사용
             if not content_element:
-                # 성동구청: .ntt_cn_container 우선 확인
+                # 성동구청: .p-table__content (이미지 포함) 우선 확인, 없으면 .ntt_cn_container
                 if '성동구청' in office or 'sd.go.kr' in url:
-                    ntt_container = soup.select_one('.ntt_cn_container')
-                    if ntt_container:
-                        content_element = ntt_container
-                        logger.info("성동구청 .ntt_cn_container 본문 추출 성공 (Selenium)")
+                    # 이미지와 텍스트를 모두 포함하는 td.p-table__content 찾기
+                    table_content = soup.select_one('td.p-table__content')
+                    if table_content:
+                        content_element = table_content
+                        logger.info("성동구청 .p-table__content 본문 추출 성공 (이미지 포함, Selenium)")
+                    else:
+                        # fallback: .ntt_cn_container만
+                        ntt_container = soup.select_one('.ntt_cn_container')
+                        if ntt_container:
+                            content_element = ntt_container
+                            logger.info("성동구청 .ntt_cn_container 본문 추출 성공 (Selenium)")
                 
                 # 강남구청: .post-content 우선 확인
                 if not content_element and ('강남구청' in office or 'gangnam.go.kr' in url):
@@ -1597,25 +1638,18 @@ class ContentExtractor:
                     else:
                         attachment_search_element = soup
                     
-                    # .ntt_cn_container가 선택되었는지 확인
-                    ntt_container = content_element.select_one('.ntt_cn_container')
-                    if ntt_container:
-                        # 본문 컨테이너만 사용 (텍스트 추출용)
-                        content_element = ntt_container
-                    else:
-                        # 테이블이 선택된 경우, 본문 컨테이너를 찾아서 사용
-                        ntt_container = soup.select_one('.ntt_cn_container')
-                        if ntt_container:
-                            content_element = ntt_container
+                    # .p-table__content가 이미 선택되었으면 그대로 사용 (이미지 포함)
+                    # 그렇지 않으면 .p-table__content를 찾아서 사용
+                    if not content_element or content_element.name != 'td' or 'p-table__content' not in str(content_element.get('class', [])):
+                        table_content = soup.select_one('td.p-table__content')
+                        if table_content:
+                            content_element = table_content
+                            logger.info("성동구청 .p-table__content 본문 추출 성공 (이미지 포함, Selenium)")
                         else:
-                            # 테이블 메타데이터 제거 (담당부서, 문의처 등)
-                            for tr in content_element.find_all('tr'):
-                                th = tr.find('th')
-                                if th and th.get_text(strip=True) in ['담당부서', '문의처', '첨부파일']:
-                                    tr.decompose()
-                                # 제목 행 제거
-                                if tr.get('class') and 'p-table__subject' in tr.get('class'):
-                                    tr.decompose()
+                            # fallback: .ntt_cn_container만
+                            ntt_container = soup.select_one('.ntt_cn_container')
+                            if ntt_container:
+                                content_element = ntt_container
                 
                 # 강남구청: 첨부파일은 soup 전체에서 찾아야 함
                 if '강남구청' in office or 'gangnam.go.kr' in url:
@@ -1774,7 +1808,7 @@ class ContentExtractor:
                         # 원본 HTML에서 해당 요소를 찾아서 추출 (태그 완전 보존, 스타일 포함)
                         html_content = self._extract_html_from_original(original_html, content_element, include_styles=include_styles, base_url=url) if content_element else None
                 
-                # HTML 콘텐츠에서 "내 손안에 서울" 관련 요소 제거 (추출 후 필터링)
+                # HTML 콘텐츠에서 "내 손안에 서울" 관련 요소 제거 및 iframe 처리 (추출 후 필터링)
                 if html_content:
                     try:
                         html_soup = BeautifulSoup(html_content, 'lxml')
@@ -1785,6 +1819,41 @@ class ContentExtractor:
                         for img in html_soup.find_all('img'):
                             if should_skip_image(img):
                                 img.decompose()
+                        
+                        # 성동구청: iframe의 src를 절대 URL로 변환
+                        if '성동구청' in office or 'sd.go.kr' in url:
+                            for iframe in html_soup.find_all('iframe'):
+                                iframe_src = iframe.get('src', '')
+                                if iframe_src and not iframe_src.startswith('http'):
+                                    # 상대 URL을 절대 URL로 변환
+                                    absolute_url = urljoin(url, iframe_src)
+                                    iframe['src'] = absolute_url
+                                    logger.info(f"성동구청 iframe src를 절대 URL로 변환 (Selenium): {iframe_src} -> {absolute_url}")
+                        
+                        # 모든 이미지의 src를 절대 URL로 변환
+                        for img in html_soup.find_all('img'):
+                            img_src = img.get('src', '')
+                            if img_src and not img_src.startswith('http'):
+                                # 상대 URL을 절대 URL로 변환
+                                absolute_url = urljoin(url, img_src)
+                                img['src'] = absolute_url
+                                logger.debug(f"이미지 src를 절대 URL로 변환 (Selenium): {img_src} -> {absolute_url}")
+                        
+                        # 모든 링크의 href를 절대 URL로 변환
+                        for link in html_soup.find_all('a', href=True):
+                            link_href = link.get('href', '')
+                            if link_href:
+                                # javascript:, #, mailto:, tel: 등은 제외
+                                if not (link_href.startswith('http') or 
+                                        link_href.startswith('javascript:') or 
+                                        link_href.startswith('#') or 
+                                        link_href.startswith('mailto:') or 
+                                        link_href.startswith('tel:')):
+                                    # 상대 URL을 절대 URL로 변환
+                                    absolute_url = urljoin(url, link_href)
+                                    link['href'] = absolute_url
+                                    logger.debug(f"링크 href를 절대 URL로 변환 (Selenium): {link_href} -> {absolute_url}")
+                        
                         html_content = str(html_soup)
                     except Exception as e:
                         logger.warning(f"HTML 필터링 실패: {e}")

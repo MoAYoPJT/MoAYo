@@ -87,11 +87,11 @@ def main():
     logger.info("크롤링 프로세스 시작")
     logger.info("="*60)
     
-    # 환경변수로 개수 제한 설정 (기본값: 10개)
-    max_items = os.environ.get('MAX_ITEMS_PER_OFFICE', '10')
-    os.environ['MAX_ITEMS_PER_OFFICE'] = str(max_items)
-    logger.info(f"각 지자체당 최대 추출 개수: {max_items}개")
-    logger.info("(환경변수 MAX_ITEMS_PER_OFFICE로 변경 가능)")
+    # config.py에서 설정값 가져오기
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
+    from config import MAX_ITEMS_PER_OFFICE
+    
+    logger.info(f"각 지자체당 최대 추출 개수: {MAX_ITEMS_PER_OFFICE}개 (config.py에서 설정)")
     logger.info("S3 업로드: 비활성화 (main_content_extractor_revised.py에서 하드코딩됨)")
     
     # 필수 파일 확인

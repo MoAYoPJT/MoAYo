@@ -151,17 +151,40 @@ def find_next_page_url(soup: BeautifulSoup, current_url: str, office: str) -> Op
     # 현재 페이지 번호 찾기 (여러 방법 시도)
     current_page = 1
     
-    # 방법 1: active 클래스가 있는 페이지 번호 찾기
+    # 방법 1: active 클래스가 있는 페이지 번호 찾기 (강남구청: paginate_button active)
     active_page = soup.find('li', class_='active')
+    if not active_page:
+        # 강남구청: paginate_button active 클래스 찾기
+        active_page = soup.find('li', class_=lambda x: x and 'active' in str(x))
+    
     if active_page:
         active_link = active_page.find('a')
         if active_link:
+            # data-page 속성 확인
             data_page = active_link.get('data-page')
             if data_page:
                 try:
                     current_page = int(data_page)
                 except (ValueError, TypeError):
                     pass
+            else:
+                # onclick에서 페이지 번호 추출 (강남구청: selectPage_func(1))
+                onclick = active_link.get('onclick', '')
+                if onclick:
+                    match = re.search(r'selectPage_func\((\d+)\)', onclick)
+                    if match:
+                        try:
+                            current_page = int(match.group(1))
+                        except (ValueError, TypeError):
+                            pass
+                # 텍스트에서 페이지 번호 추출
+                if current_page == 1:
+                    text = active_link.get_text(strip=True)
+                    if text.isdigit():
+                        try:
+                            current_page = int(text)
+                        except (ValueError, TypeError):
+                            pass
     
     # 방법 2: fetchStart hidden input 찾기 (서울시청 등)
     fetch_start_input = soup.find('input', {'name': 'fetchStart'})
@@ -190,6 +213,29 @@ def find_next_page_url(soup: BeautifulSoup, current_url: str, office: str) -> Op
     # 1. "다음" 버튼/링크 찾기 (JavaScript 함수 파싱 포함)
     next_link = None
     
+    # 강남구청: fa-angle-right 아이콘을 가진 링크 찾기
+    if '강남구청' in office or 'gangnam.go.kr' in current_url:
+        # pagination ul 안에서 다음 버튼 찾기
+        pagination_ul = soup.find('ul', class_='pagination')
+        if pagination_ul:
+            # fa-angle-right 아이콘을 가진 링크 찾기
+            angle_right_links = pagination_ul.find_all('a', href=True)
+            for link in angle_right_links:
+                icon = link.find('i', class_=lambda x: x and 'angle-right' in str(x))
+                if icon:
+                    onclick = link.get('onclick', '')
+                    if onclick and 'selectPage_func' in onclick:
+                        # selectPage_func(페이지번호) 추출
+                        match = re.search(r'selectPage_func\((\d+)\)', onclick)
+                        if match:
+                            target_page = int(match.group(1))
+                            # URL 파라미터에 page 추가
+                            new_params = query_params.copy()
+                            new_params['page'] = [str(target_page)]
+                            new_query = urlencode(new_params, doseq=True)
+                            new_url = urlunparse(parsed._replace(query=new_query))
+                            return new_url
+    
     # 클래스로 찾기 (btn-next 등)
     next_li = soup.find('li', class_=lambda x: x and ('btn-next' in str(x).lower() or 'next' in str(x).lower()))
     if next_li:
@@ -205,6 +251,18 @@ def find_next_page_url(soup: BeautifulSoup, current_url: str, office: str) -> Op
     
     if next_link:
         href = next_link.get('href', '')
+        onclick = next_link.get('onclick', '')
+        
+        # 강남구청: selectPage_func 파싱
+        if onclick and 'selectPage_func' in onclick:
+            match = re.search(r'selectPage_func\((\d+)\)', onclick)
+            if match:
+                target_page = int(match.group(1))
+                new_params = query_params.copy()
+                new_params['page'] = [str(target_page)]
+                new_query = urlencode(new_params, doseq=True)
+                new_url = urlunparse(parsed._replace(query=new_query))
+                return new_url
         
         # JavaScript 함수 파싱 (예: javascript:fnPagingMove(3); 또는 javascript:fnPreNxtPageMove('next');)
         if href.startswith('javascript:'):
@@ -237,8 +295,36 @@ def find_next_page_url(soup: BeautifulSoup, current_url: str, office: str) -> Op
         # data-page 속성으로 찾기
         next_page_link = soup.find('a', attrs={'data-page': str(next_page)})
     
+    # 강남구청: selectPage_func을 사용하는 페이지 번호 링크 찾기
+    if not next_page_link and ('강남구청' in office or 'gangnam.go.kr' in current_url):
+        pagination_ul = soup.find('ul', class_='pagination')
+        if pagination_ul:
+            all_links = pagination_ul.find_all('a', href=True)
+            for link in all_links:
+                onclick = link.get('onclick', '')
+                if onclick and 'selectPage_func' in onclick:
+                    match = re.search(r'selectPage_func\((\d+)\)', onclick)
+                    if match:
+                        link_page = int(match.group(1))
+                        if link_page == next_page:
+                            next_page_link = link
+                            break
+    
     if next_page_link:
         href = next_page_link.get('href', '')
+        onclick = next_page_link.get('onclick', '')
+        
+        # 강남구청: selectPage_func 파싱
+        if onclick and 'selectPage_func' in onclick:
+            match = re.search(r'selectPage_func\((\d+)\)', onclick)
+            if match:
+                target_page = int(match.group(1))
+                new_params = query_params.copy()
+                new_params['page'] = [str(target_page)]
+                new_query = urlencode(new_params, doseq=True)
+                new_url = urlunparse(parsed._replace(query=new_query))
+                return new_url
+        
         if href.startswith('javascript:'):
             # JavaScript 함수 파싱
             match = re.search(r'fnPagingMove\((\d+)\)', href)

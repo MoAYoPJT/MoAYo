@@ -70,50 +70,72 @@ def normalize_url(url):
     ))
     return normalized
 
-def match_announcement_id(json_url, announcements):
-    """JSON의 url과 announcements의 origin_url을 매칭하여 ID 찾기"""
-    json_normalized = normalize_url(json_url)
+def generate_subquery_for_announcement_id(origin_url, file_url):
+    """
+    origin_url과 file_url을 분석하여 announcement_id를 찾는 서브쿼리 생성
+    사이트별로 다른 매칭 로직 적용
+    """
+    if not origin_url or not file_url:
+        return "NULL"
     
-    for ann in announcements:
-        ann_normalized = normalize_url(ann['origin_url'])
-        
-        # 정확히 일치하는 경우
-        if json_normalized == ann_normalized:
-            return ann['id']
-        
-        # 부분 일치 (URL 파라미터 순서가 다를 수 있음)
-        if json_url in ann['origin_url'] or ann['origin_url'] in json_url:
-            return ann['id']
+    parsed_origin = urlparse(origin_url)
+    parsed_file = urlparse(file_url)
     
-    return None
+    # 성동구청 (www.sd.go.kr)
+    if 'www.sd.go.kr' in parsed_origin.netloc or 'www.sd.go.kr' in parsed_file.netloc:
+        # file_url에서 nttNo 파라미터 추출
+        file_params = parse_qs(parsed_file.query)
+        ntt_no = file_params.get('nttNo', [None])[0]
+        if ntt_no:
+            # SQL 이스케이프 처리
+            ntt_no_escaped = ntt_no.replace("'", "''")
+            return f"(SELECT id FROM announcements WHERE LOWER(origin_url) LIKE '%nttno={ntt_no_escaped}%' AND LOWER(origin_url) LIKE '%sd.go.kr%' LIMIT 1)"
+    
+    # 강남구청 (www.gangnam.go.kr)
+    if 'gangnam.go.kr' in parsed_origin.netloc:
+        # origin_url에서 게시판 ID 추출 (예: /1076129/view.do)
+        match = re.search(r'/(\d+)/view\.do', parsed_origin.path)
+        if match:
+            board_id = match.group(1)
+            return f"(SELECT id FROM announcements WHERE LOWER(origin_url) LIKE '%/{board_id}/view.do%' AND LOWER(origin_url) LIKE '%gangnam.go.kr%' LIMIT 1)"
+    
+    # 서울시청 (news.seoul.go.kr 또는 www.seoul.go.kr)
+    if 'seoul.go.kr' in parsed_origin.netloc or 'seoul.go.kr' in parsed_file.netloc:
+        # origin_url에서 경로 카테고리 추출 (예: /culture/archives/530845)
+        match = re.search(r'/(\w+)/archives/(\d+)', parsed_origin.path)
+        if match:
+            category = match.group(1)  # culture, economy, welfare 등
+            archive_id = match.group(2)
+            return f"(SELECT id FROM announcements WHERE LOWER(origin_url) LIKE '%/{category}/archives/{archive_id}%' AND LOWER(origin_url) LIKE '%seoul.go.kr%' LIMIT 1)"
+    
+    # 매칭 실패
+    return "NULL"
 
 def generate_attachments_sql():
     """attachments INSERT SQL 생성"""
     
-    # JSON 파일 경로
-    json_file = "../frontend/public/data/extracted_contents_with_content.json"
+    # JSON 파일 경로 (data 폴더의 파일을 우선 사용)
+    json_file = "data/extracted_contents_with_content.json"
     if not os.path.exists(json_file):
-        json_file = "data/extracted_contents_with_content.json"
+        json_file = "../frontend/public/data/extracted_contents_with_content.json"
     
     if not os.path.exists(json_file):
         print(f"JSON 파일을 찾을 수 없습니다: {json_file}")
         return
     
-    # announcements SQL 파일에서 origin_url 추출
+    # announcements SQL 파일 확인 (서브쿼리 방식이므로 파싱 불필요)
     sql_file = "insert_announcements.sql"
-    announcements = parse_announcements_sql(sql_file)
-    
-    if not announcements:
-        print("announcements 데이터를 찾을 수 없습니다.")
-        print("insert_announcements.sql 파일을 확인하세요.")
-        return
-    
-    print(f"announcements {len(announcements)}개를 찾았습니다.")
+    if not os.path.exists(sql_file):
+        print(f"⚠️ {sql_file} 파일을 찾을 수 없습니다.")
+        print("서브쿼리 방식이므로 파일이 없어도 진행 가능합니다.")
     
     # JSON 데이터 로드
     data = load_json_file(json_file)
     if not data:
         return
+    
+    print(f"📁 JSON 파일 경로: {json_file}")
+    print(f"📊 총 항목 수: {len(data)}")
     
     # SQL 생성
     sql_lines = []
@@ -133,79 +155,117 @@ def generate_attachments_sql():
     sql_lines.append("")
     sql_lines.append("")
     sql_lines.append("-- 2. attachments INSERT SQL")
-    sql_lines.append("-- 주의: announcement_id는 insert_announcements.sql의 순서를 기준으로 추정되었습니다.")
-    sql_lines.append("-- 실제 DB의 ID와 다를 수 있으므로 위 조회 결과를 확인하여 수정하세요.")
-    sql_lines.append("INSERT INTO attachments (")
-    sql_lines.append("    announcement_id,")
-    sql_lines.append("    file_url,")
-    sql_lines.append("    file_name,")
-    sql_lines.append("    created_at")
-    sql_lines.append(") VALUES")
+    sql_lines.append("-- announcement_id는 file_url의 패턴을 분석하여 announcements 테이블의 origin_url과 매칭합니다.")
+    sql_lines.append("-- INSERT ... SELECT 방식으로 변경하여 NULL 문제를 방지합니다.")
     sql_lines.append("")
     
-    # attachments 데이터 수집 및 매칭
+    # attachments 데이터 수집
     attachments_data = []
-    matched_count = 0
-    unmatched_count = 0
+    skipped_items = []  # filename이나 file_url이 없는 항목 추적
     
     for item in data:
         url = item.get('url', '')
         attachments = item.get('attachments', [])
         
         if attachments:
-            # announcement_id 찾기
-            announcement_id = match_announcement_id(url, announcements)
-            
             for att in attachments:
                 filename = att.get('filename', '')
-                original_url = att.get('original_url', '')
+                # JSON 파일에는 'file_url' 필드가 있음
+                file_url = att.get('file_url', '') or att.get('original_url', '')
                 
-                if filename and original_url:
+                if filename and file_url:
                     attachments_data.append({
                         'url': url,
-                        'announcement_id': announcement_id,
-                        'file_url': original_url,
+                        'file_url': file_url,
                         'file_name': filename
                     })
-                    
-                    if announcement_id:
-                        matched_count += 1
-                    else:
-                        unmatched_count += 1
+                else:
+                    skipped_items.append({
+                        'url': url,
+                        'filename': filename,
+                        'file_url': file_url
+                    })
     
-    # SQL VALUES 생성
+    if skipped_items:
+        print(f"⚠️ 건너뛴 항목 수: {len(skipped_items)}")
+        for skipped in skipped_items[:5]:  # 처음 5개만 출력
+            print(f"  - URL: {skipped['url'][:60]}...")
+            print(f"    filename: {skipped['filename']}, file_url: {skipped['file_url'][:50] if skipped['file_url'] else 'None'}...")
+    
+    # SQL INSERT ... SELECT 생성
     if attachments_data:
         current_url = None
         for i, att in enumerate(attachments_data):
             # URL이 변경되면 주석 추가
             if att['url'] != current_url:
                 current_url = att['url']
-                sql_lines.append(f"    -- origin_url: {current_url}")
-                if att['announcement_id']:
-                    sql_lines.append(f"    -- 매칭된 announcement_id: {att['announcement_id']} (확인 필요)")
-                else:
-                    sql_lines.append(f"    -- ⚠️ announcement_id를 찾을 수 없습니다. 수동으로 매칭하세요.")
+                sql_lines.append(f"-- origin_url: {current_url}")
             
             file_url = att['file_url'].replace("'", "''")  # SQL 이스케이프
             file_name = att['file_name'].replace("'", "''")  # SQL 이스케이프
             
-            # announcement_id가 있으면 사용, 없으면 NULL
-            ann_id = att['announcement_id'] if att['announcement_id'] else 'NULL'
-            value = f"    ({ann_id}, '{file_url}', '{file_name}', CURRENT_TIMESTAMP),  -- {att['file_name']}"
-            sql_lines.append(value)
+            # 서브쿼리로 announcement_id 생성
+            subquery_conditions = generate_subquery_for_announcement_id(current_url, file_url)
+            
+            # INSERT ... SELECT 방식으로 변경
+            # subquery_conditions는 WHERE 절 조건이므로 파싱 필요
+            if 'sd.go.kr' in current_url.lower():
+                # 성동구청: progrmNo 추출 (bookingOnlineRcepDetail.do?progrmNo=647 형식)
+                match = re.search(r'progrmno=(\d+)', current_url.lower())
+                if match:
+                    progrm_no = match.group(1)
+                    where_condition = f"LOWER(origin_url) LIKE '%progrmno={progrm_no}%' AND LOWER(origin_url) LIKE '%sd.go.kr%'"
+                elif 'nttno=' in file_url.lower():
+                    # 성동구청: nttNo 추출 (기존 방식)
+                    match = re.search(r'nttno=(\d+)', file_url.lower())
+                    if match:
+                        ntt_no = match.group(1)
+                        where_condition = f"LOWER(origin_url) LIKE '%nttno={ntt_no}%' AND LOWER(origin_url) LIKE '%sd.go.kr%'"
+                    else:
+                        where_condition = "1=0"  # 매칭 실패
+                else:
+                    where_condition = "1=0"  # 매칭 실패
+            elif '/view.do' in current_url.lower() and 'gangnam.go.kr' in current_url.lower():
+                # 강남구청: board ID 추출
+                match = re.search(r'/(\d+)/view\.do', current_url.lower())
+                if match:
+                    board_id = match.group(1)
+                    where_condition = f"LOWER(origin_url) LIKE '%/{board_id}/view.do%' AND LOWER(origin_url) LIKE '%gangnam.go.kr%'"
+                else:
+                    where_condition = "1=0"
+            elif '/archives/' in current_url.lower() and 'seoul.go.kr' in current_url.lower():
+                # 서울시청: category/archive 추출
+                match = re.search(r'/(\w+)/archives/(\d+)', current_url.lower())
+                if match:
+                    category = match.group(1)
+                    archive_id = match.group(2)
+                    where_condition = f"LOWER(origin_url) LIKE '%/{category}/archives/{archive_id}%' AND LOWER(origin_url) LIKE '%seoul.go.kr%'"
+                else:
+                    where_condition = "1=0"
+            else:
+                where_condition = "1=0"
+            
+            # INSERT ... SELECT 문 생성
+            sql_lines.append(f"INSERT INTO attachments (announcement_id, file_url, file_name, created_at)")
+            sql_lines.append(f"SELECT id, '{file_url}', '{file_name}', CURRENT_TIMESTAMP")
+            sql_lines.append(f"FROM announcements")
+            sql_lines.append(f"WHERE {where_condition}")
+            sql_lines.append(f"  AND NOT EXISTS (")
+            sql_lines.append(f"    SELECT 1 FROM attachments")
+            sql_lines.append(f"    WHERE file_url = '{file_url}'")
+            sql_lines.append(f"  )")
+            sql_lines.append(f"LIMIT 1;")
+            sql_lines.append("")
     else:
-        sql_lines.append("    -- attachments 데이터가 없습니다.")
-    
-    # 마지막 세미콜론 제거 및 추가
-    if sql_lines and sql_lines[-1].endswith(','):
-        sql_lines[-1] = sql_lines[-1].rstrip(',') + ';'
+        sql_lines.append("-- attachments 데이터가 없습니다.")
     
     sql_lines.append("")
     sql_lines.append("-- ============================================")
     sql_lines.append("-- 참고:")
-    sql_lines.append(f"-- 1. 매칭 성공: {matched_count}개, 매칭 실패: {unmatched_count}개")
-    sql_lines.append("-- 2. announcement_id가 NULL인 경우, 위 조회 결과를 참고하여 수동으로 매칭하세요.")
-    sql_lines.append("-- 3. file_type과 local_path는 제외되었습니다.")
+    sql_lines.append(f"-- 1. 총 {len(attachments_data)}개의 attachments 데이터를 생성했습니다.")
+    sql_lines.append("-- 2. announcement_id는 서브쿼리로 동적으로 매칭됩니다.")
+    sql_lines.append("-- 3. 매칭 실패 시 NULL이 반환될 수 있습니다 (정상 동작).")
+    sql_lines.append("-- 4. file_type과 local_path는 제외되었습니다.")
     sql_lines.append("-- ============================================")
     
     # 파일로 저장
@@ -215,10 +275,7 @@ def generate_attachments_sql():
     
     print(f"\nSQL 파일이 생성되었습니다: {output_file}")
     print(f"총 {len(attachments_data)}개의 attachments 데이터를 찾았습니다.")
-    print(f"매칭 성공: {matched_count}개, 매칭 실패: {unmatched_count}개")
-    if unmatched_count > 0:
-        print(f"\n⚠️ {unmatched_count}개의 attachments에 대해 announcement_id를 찾을 수 없습니다.")
-        print("위 조회 결과를 참고하여 수동으로 매칭하세요.")
+    print("announcement_id는 서브쿼리로 동적으로 매칭됩니다.")
 
 if __name__ == "__main__":
     generate_attachments_sql()

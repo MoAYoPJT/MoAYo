@@ -398,3 +398,4 @@ correct = byte_seq.decode('utf-8')    # "년"
 **작성자**: AI Assistant  
 **버전**: 1.0
 
+
