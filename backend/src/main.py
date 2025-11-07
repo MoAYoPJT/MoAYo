@@ -36,6 +36,7 @@ app = FastAPI(
     redoc_url="/api/redoc",
     servers=[
         {"url": "http://127.0.0.1:8000", "description": "Local development server"},
+        {"url": "https://k13s301.p.ssafy.io", "description": "Production server"},
     ]
 )
 
