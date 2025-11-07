@@ -66,7 +66,7 @@ const BookmarkPage = () => {
             return {
               ...bookmark,
               locationText: cached.location,
-              summaryText: cached.summary,
+              summaryText: bookmark.summary ?? cached.summary,
             };
           }
           try {
@@ -82,7 +82,7 @@ const BookmarkPage = () => {
             return {
               ...bookmark,
               locationText: location,
-              summaryText: summary,
+              summaryText: bookmark.summary ?? summary,
             };
           } catch (detailError) {
             console.error('북마크 상세 정보 조회 실패:', detailError);
@@ -185,7 +185,11 @@ const BookmarkPage = () => {
                       source={bookmark.locationText ?? undefined}
                       thumbnailUrl={bookmark.thumbnail_url ?? undefined}
                       onClick={() =>
-                        navigate(`/announcements/${bookmark.announcement_id}`)
+                        navigate(
+                          `/${bookmark.announcement_type?.toLowerCase()}/${
+                            bookmark.announcement_id
+                          }`
+                        )
                       }
                     />
                     {index !== bookmarks.length - 1 && (
