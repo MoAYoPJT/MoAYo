@@ -1,58 +1,29 @@
 import { useState, useEffect } from 'react';
 import { IconButton } from '@chakra-ui/react';
 import { FiBookmark } from 'react-icons/fi';
-import { createBookmark, deleteBookmark, checkBookmarkStatus } from '@/api/bookmark';
+import { createBookmark, deleteBookmark } from '@/api/bookmark';
 import { useAuthStore } from '@/stores/authStore';
 import { toaster } from '@/components/ui/toaster';
 import LoginRequiredModal from '@/components/common/modal/LoginRequiredModal';
 
 export interface BookmarkButtonProps {
   announcementId: number;
+  initialIsBookmarked?: boolean;
 }
 
-const BookmarkButton = ({ announcementId }: BookmarkButtonProps) => {
-  const [isBookmarked, setIsBookmarked] = useState(false);
+const BookmarkButton = ({
+  announcementId,
+  initialIsBookmarked = false,
+}: BookmarkButtonProps) => {
+  const [isBookmarked, setIsBookmarked] = useState(initialIsBookmarked);
   const [isLoading, setIsLoading] = useState(false);
-  const [isCheckingStatus, setIsCheckingStatus] = useState(true);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn());
-  const accessToken = useAuthStore((state) => state.accessToken);
 
-  // 초기 북마크 상태 확인
+  // initialIsBookmarked가 변경되면 상태 업데이트
   useEffect(() => {
-    const fetchBookmarkStatus = async () => {
-      // 로그인하지 않았거나 announcementId가 없으면 상태 확인하지 않음
-      // accessToken도 함께 확인하여 더 확실하게 체크
-      if (!announcementId || !isLoggedIn || !accessToken) {
-        setIsBookmarked(false);
-        setIsCheckingStatus(false);
-        return;
-      }
-
-      try {
-        const status = await checkBookmarkStatus(announcementId);
-        setIsBookmarked(status);
-      } catch (error: any) {
-        // 네트워크 에러나 인증 에러는 조용히 처리 (로그인 안된 상태에서 호출될 수 있음)
-        if (
-          error?.code === 'ERR_NETWORK' ||
-          error?.response?.status === 401 ||
-          error?.response?.status === 403 ||
-          error?.response?.status === 500
-        ) {
-          // 조용히 처리 (로그인 안된 상태에서 발생할 수 있는 정상적인 에러)
-          setIsBookmarked(false);
-        } else {
-          // 예상치 못한 에러만 콘솔에 출력
-          console.error('북마크 상태 확인 실패:', error);
-        }
-      } finally {
-        setIsCheckingStatus(false);
-      }
-    };
-
-    fetchBookmarkStatus();
-  }, [announcementId, isLoggedIn, accessToken]);
+    setIsBookmarked(initialIsBookmarked);
+  }, [initialIsBookmarked]);
 
   // 북마크 토글 핸들러
   const handleBookmarkToggle = async () => {
@@ -125,8 +96,8 @@ const BookmarkButton = ({ announcementId }: BookmarkButtonProps) => {
         _active={{ color: 'brand.600' }}
         padding={0}
         onClick={handleBookmarkToggle}
-        loading={isLoading || isCheckingStatus}
-        disabled={isLoading || isCheckingStatus}
+        loading={isLoading}
+        disabled={isLoading}
       >
         <FiBookmark
           size={24}

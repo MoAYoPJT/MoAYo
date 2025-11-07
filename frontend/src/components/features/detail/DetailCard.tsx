@@ -43,6 +43,7 @@ export interface DetailCardProps {
 
   // 북마크
   announcementId?: number; // 북마크용 공지사항 ID
+  isBookmarked?: boolean; // 북마크 상태 (상세조회 API에서 받아온 값)
 }
 
 const DetailCard = ({
@@ -55,13 +56,19 @@ const DetailCard = ({
   thumbnailUrl,
   children,
   announcementId,
+  isBookmarked,
 }: DetailCardProps) => {
   return (
     <Card.Root variant="subtle" border="none" boxShadow="none" bg="transparent">
       <Card.Body p={{ base: 4, md: 8 }}>
         {/* 제목과 북마크 */}
         <HStack pb={4}>
-          {announcementId && <BookmarkButton announcementId={announcementId} />}
+          {announcementId && (
+            <BookmarkButton
+              announcementId={announcementId}
+              initialIsBookmarked={isBookmarked}
+            />
+          )}
           <Heading
             as="h1"
             fontSize={{ base: 'xl', md: '2xl' }}
