@@ -14,6 +14,7 @@ import logging
 import time
 from typing import Optional, List, Dict
 import re
+from datetime import datetime
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse, parse_qs, unquote
@@ -31,6 +32,7 @@ from requests.adapters import HTTPAdapter, Retry
 from dotenv import load_dotenv
 import boto3
 from botocore.config import Config
+from config import MAX_WORKERS
 
 # .env 파일 로드
 load_dotenv()
@@ -218,6 +220,55 @@ DOWNLOAD_DIR = 'data/downloads'
 def sanitize_filename(filename):
     """Remove invalid characters from a filename."""
     return re.sub(r'[\\/*?:"<>|]', "", filename)
+
+def should_skip_image(img_element):
+    """
+    불필요한 이미지를 필터링하는 함수.
+    "내 손안에 서울" 관련 콘텐츠 링크 이미지 등을 제외합니다.
+    
+    Args:
+        img_element: BeautifulSoup img 요소
+    
+    Returns:
+        bool: True면 이미지를 제외해야 함, False면 포함해야 함
+    """
+    # alt 텍스트 확인
+    alt = img_element.get('alt', '').strip()
+    if alt:
+        skip_keywords = [
+            '내 손안에 서울', '관련 콘텐츠', '보러가기', '관련 컨텐츠',
+            'related content', 'view more', 'see more'
+        ]
+        if any(keyword in alt for keyword in skip_keywords):
+            return True
+    
+    # src 확인 (아이콘 이미지 제외)
+    src = img_element.get('src', '').lower()
+    if src:
+        skip_patterns = [
+            'icon-link', 'ico/icon-link', 'link-pc', 'link-mo',
+            'arrow', 'button', 'btn', 'icon-'
+        ]
+        if any(pattern in src for pattern in skip_patterns):
+            return True
+    
+    # 부모 요소의 클래스 확인
+    parent = img_element.parent
+    if parent:
+        parent_class = parent.get('class', [])
+        parent_class_str = ' '.join(parent_class).lower() if parent_class else ''
+        if 'hwp-link' in parent_class_str or 'link-show' in parent_class_str:
+            return True
+        
+        # 부모의 부모도 확인
+        grandparent = parent.parent
+        if grandparent:
+            grandparent_class = grandparent.get('class', [])
+            grandparent_class_str = ' '.join(grandparent_class).lower() if grandparent_class else ''
+            if 'hwp-link' in grandparent_class_str or 'link-show' in grandparent_class_str:
+                return True
+    
+    return False
 
 
 class ContentExtractor:
@@ -409,7 +460,98 @@ class ContentExtractor:
         
         return encoded_name
 
-    def _extract_html_from_original(self, original_html: str, element) -> Optional[str]:
+    def _extract_css_for_element(self, original_html: str, element, base_url: str = None) -> str:
+        """
+        요소에 사용된 클래스의 CSS 스타일을 추출합니다.
+        
+        Args:
+            original_html: 원본 HTML 문자열
+            element: BeautifulSoup 요소 객체
+            base_url: 기본 URL (외부 CSS 파일 다운로드용)
+        
+        Returns:
+            추출한 CSS 스타일 (문자열)
+        """
+        if not element:
+            return ""
+        
+        css_rules = []
+        element_classes = []
+        
+        # 요소의 클래스 수집
+        if hasattr(element, 'get'):
+            class_attr = element.get('class')
+            if class_attr:
+                if isinstance(class_attr, list):
+                    element_classes = class_attr
+                else:
+                    element_classes = [class_attr]
+        
+        if not element_classes:
+            return ""
+        
+        try:
+            # 1. <style> 태그에서 CSS 추출
+            soup = BeautifulSoup(original_html, 'lxml')
+            style_tags = soup.find_all('style')
+            
+            for style_tag in style_tags:
+                css_text = style_tag.string
+                if not css_text:
+                    continue
+                
+                # 각 클래스에 대한 CSS 규칙 찾기
+                for class_name in element_classes:
+                    # 클래스 선택자 패턴: .classname 또는 .classname:something
+                    patterns = [
+                        rf'\.{re.escape(class_name)}\s*{{[^}}]+}}',  # .classname { ... }
+                        rf'\.{re.escape(class_name)}\s*[,\s]{{[^}}]+}}',  # .classname, ... { ... }
+                        rf'[^{{]*\.{re.escape(class_name)}[^{{]*{{[^}}]+}}',  # 복합 선택자
+                    ]
+                    
+                    for pattern in patterns:
+                        matches = re.findall(pattern, css_text, re.DOTALL | re.IGNORECASE)
+                        for match in matches:
+                            if match.strip() and match not in css_rules:
+                                css_rules.append(match.strip())
+            
+            # 2. 외부 CSS 파일에서 추출 (선택적, base_url이 있을 때만)
+            if base_url and element_classes:
+                link_tags = soup.find_all('link', rel='stylesheet')
+                for link_tag in link_tags:
+                    href = link_tag.get('href')
+                    if not href:
+                        continue
+                    
+                    # 상대 URL을 절대 URL로 변환
+                    css_url = urljoin(base_url, href)
+                    
+                    try:
+                        css_response = self.session.get(css_url, timeout=5, verify=certifi.where())
+                        if css_response.status_code == 200:
+                            css_content = css_response.text
+                            # 각 클래스에 대한 CSS 규칙 찾기
+                            for class_name in element_classes:
+                                patterns = [
+                                    rf'\.{re.escape(class_name)}\s*{{[^}}]+}}',
+                                    rf'\.{re.escape(class_name)}\s*[,\s]{{[^}}]+}}',
+                                    rf'[^{{]*\.{re.escape(class_name)}[^{{]*{{[^}}]+}}',
+                                ]
+                                for pattern in patterns:
+                                    matches = re.findall(pattern, css_content, re.DOTALL | re.IGNORECASE)
+                                    for match in matches:
+                                        if match.strip() and match not in css_rules:
+                                            css_rules.append(match.strip())
+                    except Exception as e:
+                        logger.debug(f"외부 CSS 파일 다운로드 실패 ({css_url}): {e}")
+                        continue
+            
+            return '\n'.join(css_rules) if css_rules else ""
+        except Exception as e:
+            logger.warning(f"CSS 추출 실패: {e}")
+            return ""
+    
+    def _extract_html_from_original(self, original_html: str, element, include_styles: bool = False, base_url: str = None) -> Optional[str]:
         """
         원본 HTML 문자열에서 특정 요소의 HTML을 추출합니다.
         BeautifulSoup으로 파싱된 요소를 원본 HTML 문자열에서 찾아서 그대로 반환합니다.
@@ -417,9 +559,12 @@ class ContentExtractor:
         Args:
             original_html: 원본 HTML 문자열
             element: BeautifulSoup 요소 객체
+            include_styles: True이면 해당 요소의 CSS 스타일도 함께 추출
+            base_url: 기본 URL (외부 CSS 파일 다운로드용)
         
         Returns:
             원본 HTML 문자열에서 추출한 HTML (태그 포함)
+            include_styles가 True이면 <style> 태그가 포함된 HTML 반환
         """
         if not element:
             return None
@@ -430,55 +575,70 @@ class ContentExtractor:
             # 원본 HTML에서 해당 문자열 찾기
             idx = original_html.find(element_str)
             if idx != -1:
-                return element_str
+                extracted_html = element_str
+            else:
+                # 정확히 일치하지 않으면, 요소의 클래스나 ID로 찾기
+                if hasattr(element, 'get'):
+                    element_id = element.get('id')
+                    element_class = element.get('class')
+                    
+                    if element_id:
+                        # ID로 찾기
+                        import re
+                        pattern = f'<[^>]+id=["\']{re.escape(element_id)}["\'][^>]*>.*?</[^>]+>'
+                        match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
+                        if match:
+                            extracted_html = match.group(0)
+                        else:
+                            extracted_html = str(element)
+                    elif element_class:
+                        # 클래스로 찾기 (첫 번째 클래스만)
+                        class_name = element_class[0] if isinstance(element_class, list) else element_class
+                        pattern = f'<[^>]+class=["\'][^"\']*{re.escape(class_name)}[^"\']*["\'][^>]*>.*?</[^>]+>'
+                        match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
+                        if match:
+                            # 닫는 태그까지 찾기
+                            start_tag = match.group(0)
+                            tag_name = element.name
+                            # 해당 태그의 닫는 태그까지 찾기
+                            start_pos = match.start()
+                            depth = 0
+                            for i in range(start_pos, len(original_html)):
+                                if original_html[i] == '<':
+                                    if i + 1 < len(original_html) and original_html[i+1] == '/':
+                                        # 닫는 태그
+                                        tag_end = original_html.find('>', i)
+                                        if tag_end != -1:
+                                            tag = original_html[i:tag_end+1]
+                                            if tag_name in tag:
+                                                depth -= 1
+                                                if depth == 0:
+                                                    extracted_html = original_html[start_pos:tag_end+1]
+                                                    break
+                                    else:
+                                        # 여는 태그
+                                        tag_end = original_html.find('>', i)
+                                        if tag_end != -1:
+                                            tag = original_html[i:tag_end+1]
+                                            if tag_name in tag and '/' not in tag:
+                                                depth += 1
+                            else:
+                                extracted_html = str(element)
+                        else:
+                            extracted_html = str(element)
+                    else:
+                        extracted_html = str(element)
+                else:
+                    extracted_html = str(element)
             
-            # 정확히 일치하지 않으면, 요소의 클래스나 ID로 찾기
-            if hasattr(element, 'get'):
-                element_id = element.get('id')
-                element_class = element.get('class')
-                
-                if element_id:
-                    # ID로 찾기
-                    import re
-                    pattern = f'<[^>]+id=["\']{re.escape(element_id)}["\'][^>]*>.*?</[^>]+>'
-                    match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
-                    if match:
-                        return match.group(0)
-                
-                if element_class:
-                    # 클래스로 찾기 (첫 번째 클래스만)
-                    class_name = element_class[0] if isinstance(element_class, list) else element_class
-                    pattern = f'<[^>]+class=["\'][^"\']*{re.escape(class_name)}[^"\']*["\'][^>]*>.*?</[^>]+>'
-                    match = re.search(pattern, original_html, re.DOTALL | re.IGNORECASE)
-                    if match:
-                        # 닫는 태그까지 찾기
-                        start_tag = match.group(0)
-                        tag_name = element.name
-                        # 해당 태그의 닫는 태그까지 찾기
-                        start_pos = match.start()
-                        depth = 0
-                        in_tag = False
-                        for i in range(start_pos, len(original_html)):
-                            if original_html[i] == '<':
-                                if i + 1 < len(original_html) and original_html[i+1] == '/':
-                                    # 닫는 태그
-                                    tag_end = original_html.find('>', i)
-                                    if tag_end != -1:
-                                        tag = original_html[i:tag_end+1]
-                                        if tag_name in tag:
-                                            depth -= 1
-                                            if depth == 0:
-                                                return original_html[start_pos:tag_end+1]
-                                else:
-                                    # 여는 태그
-                                    tag_end = original_html.find('>', i)
-                                    if tag_end != -1:
-                                        tag = original_html[i:tag_end+1]
-                                        if tag_name in tag and '/' not in tag:
-                                            depth += 1
+            # CSS 스타일 포함 요청 시
+            if include_styles:
+                css_styles = self._extract_css_for_element(original_html, element, base_url)
+                if css_styles:
+                    # <style> 태그로 감싸서 반환
+                    return f'<style>\n{css_styles}\n</style>\n{extracted_html}'
             
-            # 최후의 방법: BeautifulSoup으로 변환된 HTML 사용 (약간의 정규화는 있지만 태그는 포함됨)
-            return str(element)
+            return extracted_html
         except Exception as e:
             logger.warning(f"원본 HTML 추출 실패, BeautifulSoup 변환 사용: {e}")
             return str(element)
@@ -715,7 +875,7 @@ class ContentExtractor:
             return None
     # --- END: MODIFIED FUNCTION ---
 
-    def extract_static_content(self, url: str, office: str) -> (Optional[str], Optional[str], List[Dict], Optional[str]):
+    def extract_static_content(self, url: str, office: str, include_styles: bool = True) -> (Optional[str], Optional[str], List[Dict], Optional[str]):
         """Extract content using requests + BeautifulSoup."""
         try:
             logger.debug(f"Fetching static content from: {url} for office: {office}")
@@ -727,9 +887,33 @@ class ContentExtractor:
             original_html = response.text  # 또는 response.content.decode('utf-8', errors='ignore')
             soup = BeautifulSoup(response.content, 'lxml')
             
-            # 강남구청: 날짜 추출 (post-info > text-right span에서)
+            # 날짜/시간 추출 (지자체별)
             extracted_date = None
-            if '강남구청' in office or 'gangnam.go.kr' in url:
+            
+            # 서울시청: WordPress meta 태그에서 날짜/시간 추출
+            if '서울특별시청' in office or '서울시청' in office or 'news.seoul.go.kr' in url:
+                # og:published_time 또는 article:published_time 메타 태그 확인
+                published_time = soup.find('meta', property='og:published_time')
+                if not published_time:
+                    published_time = soup.find('meta', property='article:published_time')
+                if not published_time:
+                    published_time = soup.find('meta', attrs={'name': 'published_time'})
+                
+                if published_time:
+                    date_str = published_time.get('content', '').strip()
+                    if date_str:
+                        try:
+                            # ISO 8601 형식 파싱 시도 (예: 2025-11-06T10:22:33+09:00)
+                            dt = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
+                            extracted_date = dt.strftime('%Y-%m-%d %H:%M:%S')
+                            logger.info(f"서울시청 날짜/시간 추출 성공: {extracted_date}")
+                        except (ValueError, AttributeError):
+                            # 파싱 실패 시 원본 문자열 사용
+                            extracted_date = date_str
+                            logger.info(f"서울시청 날짜 추출 (파싱 실패, 원본 사용): {extracted_date}")
+            
+            # 강남구청: 날짜 추출 (post-info > text-right span에서)
+            elif '강남구청' in office or 'gangnam.go.kr' in url:
                 post_info = soup.select_one('.post-info')
                 if post_info:
                     text_right = post_info.select_one('.text-right')
@@ -742,6 +926,28 @@ class ContentExtractor:
                             if re.match(r'^\d{4}-\d{2}-\d{2}$', date_text):
                                 extracted_date = date_text
                                 logger.info(f"강남구청 날짜 추출 성공: {extracted_date}")
+            
+            # 성동구청: 상세 페이지에서 날짜/시간 추출 시도
+            elif '성동구청' in office or 'sd.go.kr' in url:
+                # 성동구청 상세 페이지에서 날짜 정보 찾기
+                # 여러 패턴 시도
+                date_patterns = [
+                    soup.find('meta', property='og:published_time'),
+                    soup.find('meta', property='article:published_time'),
+                    soup.find('meta', attrs={'name': 'published_time'}),
+                ]
+                
+                for meta_tag in date_patterns:
+                    if meta_tag:
+                        date_str = meta_tag.get('content', '').strip()
+                        if date_str:
+                            try:
+                                dt = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
+                                extracted_date = dt.strftime('%Y-%m-%d %H:%M:%S')
+                                logger.info(f"성동구청 날짜/시간 추출 성공: {extracted_date}")
+                                break
+                            except (ValueError, AttributeError):
+                                continue
 
             # WordPress 본문 주석 기반 추출 시도 (최우선)
             content_element = None
@@ -879,6 +1085,9 @@ class ContentExtractor:
                         btn_elem.decompose()
                     for btn_elem in content_element.find_all(['div', 'a'], class_=lambda x: x and ('btn' in str(x).lower() and 'back' in str(x).lower())):
                         btn_elem.decompose()
+                    # "내 손안에 서울" 관련 콘텐츠 링크 제거
+                    for link_elem in content_element.find_all(['p', 'div'], class_=lambda x: x and ('hwp-link' in str(x).lower() or 'link-show' in str(x).lower())):
+                        link_elem.decompose()
                 
                 # Extract HTML content 먼저 (이미지 처리 전에)
                 # WordPress 주석 기반 추출이 성공했으면 html_content는 이미 설정됨
@@ -889,13 +1098,49 @@ class ContentExtractor:
                         start_idx = original_html.find('<!-- wp본문시작 -->')
                         end_idx = original_html.find('<!-- wp본문끝 -->')
                         if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
-                            html_content = original_html[start_idx + len('<!-- wp본문시작 -->'):end_idx].strip()
+                            html_content_raw = original_html[start_idx + len('<!-- wp본문시작 -->'):end_idx].strip()
+                            # WordPress 주석 기반 추출도 필터링 적용
+                            try:
+                                html_soup_temp = BeautifulSoup(html_content_raw, 'lxml')
+                                for link_elem in html_soup_temp.find_all(['p', 'div'], class_=lambda x: x and ('hwp-link' in str(x).lower() or 'link-show' in str(x).lower())):
+                                    link_elem.decompose()
+                                for img in html_soup_temp.find_all('img'):
+                                    if should_skip_image(img):
+                                        img.decompose()
+                                
+                                # 스타일 포함 요청 시 CSS 추출
+                                if include_styles and content_element:
+                                    css_styles = self._extract_css_for_element(original_html, content_element, base_url=url)
+                                    if css_styles:
+                                        html_content = f'<style>\n{css_styles}\n</style>\n{str(html_soup_temp)}'
+                                    else:
+                                        html_content = str(html_soup_temp)
+                                else:
+                                    html_content = str(html_soup_temp)
+                            except Exception as e:
+                                logger.warning(f"WordPress HTML 필터링 실패: {e}")
+                                html_content = html_content_raw
                         else:
-                            # 원본 HTML에서 content_element 부분을 그대로 추출
-                            html_content = self._extract_html_from_original(original_html, content_element) if content_element else None
+                            # 원본 HTML에서 content_element 부분을 그대로 추출 (스타일 포함)
+                            html_content = self._extract_html_from_original(original_html, content_element, include_styles=include_styles, base_url=url) if content_element else None
                     else:
-                        # 원본 HTML에서 해당 요소를 찾아서 추출 (태그 완전 보존)
-                        html_content = self._extract_html_from_original(original_html, content_element) if content_element else None
+                        # 원본 HTML에서 해당 요소를 찾아서 추출 (태그 완전 보존, 스타일 포함)
+                        html_content = self._extract_html_from_original(original_html, content_element, include_styles=include_styles, base_url=url) if content_element else None
+                
+                # HTML 콘텐츠에서 "내 손안에 서울" 관련 요소 제거 (추출 후 필터링)
+                if html_content:
+                    try:
+                        html_soup = BeautifulSoup(html_content, 'lxml')
+                        # "내 손안에 서울" 관련 콘텐츠 링크 제거
+                        for link_elem in html_soup.find_all(['p', 'div'], class_=lambda x: x and ('hwp-link' in str(x).lower() or 'link-show' in str(x).lower())):
+                            link_elem.decompose()
+                        # 불필요한 이미지 제거
+                        for img in html_soup.find_all('img'):
+                            if should_skip_image(img):
+                                img.decompose()
+                        html_content = str(html_soup)
+                    except Exception as e:
+                        logger.warning(f"HTML 필터링 실패: {e}")
                 
                 # 이미지만 있는 경우 먼저 확인 (텍스트 추출 전)
                 images = content_element.find_all('img')
@@ -916,6 +1161,10 @@ class ContentExtractor:
                         image_urls = []
                         image_alts = []
                         for img in images:
+                            # 불필요한 이미지 필터링 (내 손안에 서울 관련 콘텐츠 링크 등)
+                            if should_skip_image(img):
+                                continue
+                            
                             src = img.get('src', '')
                             if src:
                                 img_url = urljoin(url, src)
@@ -947,8 +1196,27 @@ class ContentExtractor:
                                     "local_path": None
                                 })
                             
-                            # html_content가 이미 추출되었으므로 그대로 반환
-                            return text_content, html_content, attachments
+                            # html_content가 None이면 content_element에서 직접 생성
+                            if not html_content and content_element:
+                                try:
+                                    # content_element의 HTML 추출 (필터링된 이미지 제외)
+                                    filtered_element = BeautifulSoup(str(content_element), 'lxml')
+                                    for img in filtered_element.find_all('img'):
+                                        if should_skip_image(img):
+                                            img.decompose()
+                                    html_content = str(filtered_element)
+                                    
+                                    # 스타일 포함 요청 시 CSS 추출
+                                    if include_styles:
+                                        css_styles = self._extract_css_for_element(original_html, content_element, base_url=url)
+                                        if css_styles:
+                                            html_content = f'<style>\n{css_styles}\n</style>\n{html_content}'
+                                except Exception as e:
+                                    logger.warning(f"이미지만 있는 경우 HTML 생성 실패: {e}")
+                                    html_content = str(content_element) if content_element else None
+                            
+                            # extracted_date는 이미 추출되었으므로 그대로 반환
+                            return text_content, html_content, attachments, extracted_date
                 
                 # --- START: MODIFIED ATTACHMENT LOGIC ---
                 # 성동구청의 경우 첨부파일은 테이블 전체에서 찾아야 함
@@ -1063,6 +1331,10 @@ class ContentExtractor:
                         
                         # 이미지 정보 수집
                         for img in images:
+                            # 불필요한 이미지 필터링 (내 손안에 서울 관련 콘텐츠 링크 등)
+                            if should_skip_image(img):
+                                continue
+                            
                             src = img.get('src', '')
                             if src:
                                 # 상대 URL을 절대 URL로 변환
@@ -1162,7 +1434,7 @@ class ContentExtractor:
             logger.error(f"Unexpected error processing static content from {url}: {e}")
             return None, None, [], None
 
-    def extract_selenium_content(self, url: str, office: str) -> (Optional[str], Optional[str], List[Dict], Optional[str]):
+    def extract_selenium_content(self, url: str, office: str, include_styles: bool = True) -> (Optional[str], Optional[str], List[Dict], Optional[str]):
         """Extract content using Selenium."""
         driver = self.get_driver()
 
@@ -1184,8 +1456,33 @@ class ContentExtractor:
             soup = BeautifulSoup(driver.page_source, 'lxml')
             
             # 강남구청: 날짜 추출 (post-info > text-right span에서)
+            # 날짜/시간 추출 (지자체별) - Selenium 버전
             extracted_date = None
-            if '강남구청' in office or 'gangnam.go.kr' in url:
+            
+            # 서울시청: WordPress meta 태그에서 날짜/시간 추출
+            if '서울특별시청' in office or '서울시청' in office or 'news.seoul.go.kr' in url:
+                # og:published_time 또는 article:published_time 메타 태그 확인
+                published_time = soup.find('meta', property='og:published_time')
+                if not published_time:
+                    published_time = soup.find('meta', property='article:published_time')
+                if not published_time:
+                    published_time = soup.find('meta', attrs={'name': 'published_time'})
+                
+                if published_time:
+                    date_str = published_time.get('content', '').strip()
+                    if date_str:
+                        try:
+                            # ISO 8601 형식 파싱 시도 (예: 2025-11-06T10:22:33+09:00)
+                            dt = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
+                            extracted_date = dt.strftime('%Y-%m-%d %H:%M:%S')
+                            logger.info(f"서울시청 날짜/시간 추출 성공 (Selenium): {extracted_date}")
+                        except (ValueError, AttributeError):
+                            # 파싱 실패 시 원본 문자열 사용
+                            extracted_date = date_str
+                            logger.info(f"서울시청 날짜 추출 (파싱 실패, 원본 사용, Selenium): {extracted_date}")
+            
+            # 강남구청: 날짜 추출 (post-info > text-right span에서)
+            elif '강남구청' in office or 'gangnam.go.kr' in url:
                 post_info = soup.select_one('.post-info')
                 if post_info:
                     text_right = post_info.select_one('.text-right')
@@ -1198,6 +1495,28 @@ class ContentExtractor:
                             if re.match(r'^\d{4}-\d{2}-\d{2}$', date_text):
                                 extracted_date = date_text
                                 logger.info(f"강남구청 날짜 추출 성공 (Selenium): {extracted_date}")
+            
+            # 성동구청: 상세 페이지에서 날짜/시간 추출 시도
+            elif '성동구청' in office or 'sd.go.kr' in url:
+                # 성동구청 상세 페이지에서 날짜 정보 찾기
+                # 여러 패턴 시도
+                date_patterns = [
+                    soup.find('meta', property='og:published_time'),
+                    soup.find('meta', property='article:published_time'),
+                    soup.find('meta', attrs={'name': 'published_time'}),
+                ]
+                
+                for meta_tag in date_patterns:
+                    if meta_tag:
+                        date_str = meta_tag.get('content', '').strip()
+                        if date_str:
+                            try:
+                                dt = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
+                                extracted_date = dt.strftime('%Y-%m-%d %H:%M:%S')
+                                logger.info(f"성동구청 날짜/시간 추출 성공 (Selenium): {extracted_date}")
+                                break
+                            except (ValueError, AttributeError):
+                                continue
 
             # WordPress 본문 주석 기반 추출 시도 (최우선)
             content_element = None
@@ -1327,6 +1646,9 @@ class ContentExtractor:
                     # 버튼 그룹 (목록 버튼 등) 제거
                     for btn_elem in content_element.find_all(['div', 'a'], class_=lambda x: x and ('btn' in str(x).lower() and 'back' in str(x).lower())):
                         btn_elem.decompose()
+                    # "내 손안에 서울" 관련 콘텐츠 링크 제거
+                    for link_elem in content_element.find_all(['p', 'div'], class_=lambda x: x and ('hwp-link' in str(x).lower() or 'link-show' in str(x).lower())):
+                        link_elem.decompose()
                 
                 # --- START: MODIFIED ATTACHMENT LOGIC ---
                 # 성동구청의 경우 첨부파일은 테이블 전체에서 찾아야 함
@@ -1423,13 +1745,49 @@ class ContentExtractor:
                         start_idx = original_html.find('<!-- wp본문시작 -->')
                         end_idx = original_html.find('<!-- wp본문끝 -->')
                         if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
-                            html_content = original_html[start_idx + len('<!-- wp본문시작 -->'):end_idx].strip()
+                            html_content_raw = original_html[start_idx + len('<!-- wp본문시작 -->'):end_idx].strip()
+                            # WordPress 주석 기반 추출도 필터링 적용
+                            try:
+                                html_soup_temp = BeautifulSoup(html_content_raw, 'lxml')
+                                for link_elem in html_soup_temp.find_all(['p', 'div'], class_=lambda x: x and ('hwp-link' in str(x).lower() or 'link-show' in str(x).lower())):
+                                    link_elem.decompose()
+                                for img in html_soup_temp.find_all('img'):
+                                    if should_skip_image(img):
+                                        img.decompose()
+                                
+                                # 스타일 포함 요청 시 CSS 추출
+                                if include_styles and content_element:
+                                    css_styles = self._extract_css_for_element(original_html, content_element, base_url=url)
+                                    if css_styles:
+                                        html_content = f'<style>\n{css_styles}\n</style>\n{str(html_soup_temp)}'
+                                    else:
+                                        html_content = str(html_soup_temp)
+                                else:
+                                    html_content = str(html_soup_temp)
+                            except Exception as e:
+                                logger.warning(f"WordPress HTML 필터링 실패: {e}")
+                                html_content = html_content_raw
                         else:
-                            # 원본 HTML에서 content_element 부분을 그대로 추출
-                            html_content = self._extract_html_from_original(original_html, content_element) if content_element else None
+                            # 원본 HTML에서 content_element 부분을 그대로 추출 (스타일 포함)
+                            html_content = self._extract_html_from_original(original_html, content_element, include_styles=include_styles, base_url=url) if content_element else None
                     else:
-                        # 원본 HTML에서 해당 요소를 찾아서 추출 (태그 완전 보존)
-                        html_content = self._extract_html_from_original(original_html, content_element) if content_element else None
+                        # 원본 HTML에서 해당 요소를 찾아서 추출 (태그 완전 보존, 스타일 포함)
+                        html_content = self._extract_html_from_original(original_html, content_element, include_styles=include_styles, base_url=url) if content_element else None
+                
+                # HTML 콘텐츠에서 "내 손안에 서울" 관련 요소 제거 (추출 후 필터링)
+                if html_content:
+                    try:
+                        html_soup = BeautifulSoup(html_content, 'lxml')
+                        # "내 손안에 서울" 관련 콘텐츠 링크 제거
+                        for link_elem in html_soup.find_all(['p', 'div'], class_=lambda x: x and ('hwp-link' in str(x).lower() or 'link-show' in str(x).lower())):
+                            link_elem.decompose()
+                        # 불필요한 이미지 제거
+                        for img in html_soup.find_all('img'):
+                            if should_skip_image(img):
+                                img.decompose()
+                        html_content = str(html_soup)
+                    except Exception as e:
+                        logger.warning(f"HTML 필터링 실패: {e}")
                 
                 # Extract text content
                 text_content = content_element.get_text(separator='\n', strip=True)
@@ -1458,6 +1816,10 @@ class ContentExtractor:
                         
                         # 이미지 정보 수집
                         for img in images:
+                            # 불필요한 이미지 필터링 (내 손안에 서울 관련 콘텐츠 링크 등)
+                            if should_skip_image(img):
+                                continue
+                            
                             src = img.get('src', '')
                             if src:
                                 # 상대 URL을 절대 URL로 변환
@@ -1710,12 +2072,19 @@ def process_notice(notice: Dict, extractor: ContentExtractor) -> Dict:
             final_date = extracted_date
             logger.info(f"날짜 업데이트: {notice.get('date')} -> {extracted_date}")
 
-        # 5. thumbnail_url 추출 (content에서 첫 번째 img 태그의 src)
+        # 5. thumbnail_url 추출 (content에서 첫 번째 img 태그의 src, 필터링된 이미지 제외)
         thumbnail_url = None
         if html_content:
             try:
                 html_soup = BeautifulSoup(html_content, 'lxml')
-                first_img = html_soup.find('img')
+                # 모든 이미지를 찾되, 필터링된 이미지는 제외
+                all_images = html_soup.find_all('img')
+                first_img = None
+                for img in all_images:
+                    if not should_skip_image(img):
+                        first_img = img
+                        break
+                
                 if first_img and first_img.get('src'):
                     img_src = first_img.get('src')
                     # 상대 경로인 경우 절대 경로로 변환
@@ -1759,13 +2128,16 @@ def process_notice(notice: Dict, extractor: ContentExtractor) -> Dict:
 def main():
     input_file = 'data/extracted_contents.json'
     output_file = 'data/extracted_contents_with_content.json'
-    MAX_WORKERS = 5
+    # MAX_WORKERS는 config.py에서 가져옴
 
     extractor = ContentExtractor()
 
     try:
         with open(input_file, 'r', encoding='utf-8') as f:
-            notices = json.load(f)
+            all_notices = json.load(f)
+
+        # 모든 공지사항 처리
+        notices = all_notices
 
         results = [None] * len(notices)
         notice_map = {id(notice): i for i, notice in enumerate(notices)}
