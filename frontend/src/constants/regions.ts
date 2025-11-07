@@ -1,7 +1,7 @@
 import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
 
 // JSON 데이터 import
-import regionsData from './regions.json';
+import regionsData from './regions.mvp.json';
 
 // 시/도 목록 (키 배열을 DropdownOption 형식으로 변환)
 export const PROVINCES: DropdownOption[] = Object.keys(regionsData).map(

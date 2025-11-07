@@ -66,12 +66,17 @@ export type AnnouncementDetailResponse = {
  * 메인 페이지용 공지사항 조회
  * 최신 공지(NOTICE) 3건과 행사(FESTIVAL) 3건을 조회합니다.
  *
+ * @param region 지역 필터 (예: "서울특별시 성동구", 선택적)
  * @returns Promise<MainAnnouncementsResponse> - 공지와 축제 데이터
  */
-export const getMainAnnouncements =
-  async (): Promise<MainAnnouncementsResponse> => {
-    return getRequest<MainAnnouncementsResponse>('/announcements/main');
-  };
+export const getMainAnnouncements = async (
+  region?: string | null
+): Promise<MainAnnouncementsResponse> => {
+  const url = region
+    ? `/announcements/main?region=${encodeURIComponent(region)}`
+    : '/announcements/main';
+  return getRequest<MainAnnouncementsResponse>(url);
+};
 
 /**
  * 공지사항 목록 조회
