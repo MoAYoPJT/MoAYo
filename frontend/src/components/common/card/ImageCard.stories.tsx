@@ -28,7 +28,7 @@ const meta: Meta<typeof ImageCard> = {
     },
     imageUrl: {
       control: { type: "text" },
-      description: "이미지 URL",
+      description: "이미지 URL (비어 있으면 기본 축제 이미지 사용)",
     },
     imageAlt: {
       control: { type: "text" },
@@ -69,6 +69,25 @@ export const Clickable: Story = {
     content:
       "이 카드는 클릭할 수 있습니다. 마우스를 올리면 그림자와 위치가 변경됩니다.",
     onClick: () => alert("카드가 클릭되었습니다!"),
+  },
+};
+
+export const DefaultFallbackImage: Story = {
+  args: {
+    label: "이미지 없음",
+    title: "이미지가 없을 때",
+    content: "기본 축제 이미지가 자동으로 표시됩니다.",
+    imageUrl: undefined,
+    imageAlt: "기본 축제 이미지",
+  },
+};
+
+export const LongTitleTruncation: Story = {
+  args: {
+    label: "2025.11.20",
+    title:
+      "이것은 매우 긴 제목으로 카드의 상단에서 한 줄로만 표시되어야 하는 테스트 케이스입니다",
+    content: "제목이 너무 길 때 어떻게 보이는지 확인하세요.",
   },
 };
 

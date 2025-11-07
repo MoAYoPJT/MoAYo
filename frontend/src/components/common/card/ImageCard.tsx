@@ -1,6 +1,7 @@
-import { forwardRef } from "react";
-import { Card, Text, Image } from "@chakra-ui/react";
-import type { ImageProps } from "@chakra-ui/react";
+import { forwardRef } from 'react';
+import { Card, Text, Image } from '@chakra-ui/react';
+import type { ImageProps } from '@chakra-ui/react';
+import defaultFestivalImage from '@/assets/imgs/default-festival.png';
 
 export interface ImageCardProps {
   /** 상단 라벨 (예: 날짜, 카테고리 등) */
@@ -10,11 +11,11 @@ export interface ImageCardProps {
   /** 본문 내용 */
   content?: string;
   /** 이미지 URL */
-  imageUrl: string;
+  imageUrl?: string;
   /** 이미지 alt 텍스트 */
   imageAlt?: string;
   /** 이미지 관련 추가 props */
-  imageProps?: Omit<ImageProps, "src" | "alt">;
+  imageProps?: Omit<ImageProps, 'src' | 'alt'>;
   /** 클릭 핸들러 */
   onClick?: () => void;
   /** Card 컴포넌트의 추가 props */
@@ -29,7 +30,7 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
       title,
       content,
       imageUrl,
-      imageAlt = "",
+      imageAlt = '',
       imageProps,
       onClick,
       className,
@@ -37,6 +38,8 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
     },
     ref
   ) => {
+    const resolvedImageUrl = imageUrl?.trim() ? imageUrl : defaultFestivalImage;
+
     return (
       <Card.Root
         ref={ref}
@@ -45,13 +48,13 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
         bg="gray.100"
         borderRadius="xl"
         overflow="hidden"
-        cursor={onClick ? "pointer" : "default"}
+        cursor={onClick ? 'pointer' : 'default'}
         transition="all 0.2s ease"
         _hover={
           onClick
             ? {
-                boxShadow: "lg",
-                transform: "translateY(-2px)",
+                boxShadow: 'lg',
+                transform: 'translateY(-2px)',
               }
             : {}
         }
@@ -73,6 +76,11 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
             fontWeight="bold"
             color="black"
             lineHeight="shorter"
+            css={{
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
           >
             {title}
           </Card.Title>
@@ -82,10 +90,13 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
               fontSize="md"
               color="gray.600"
               lineHeight="relaxed"
-              lineClamp={2}
               css={{
-                overflow: "hidden",
-                textOverflow: "ellipsis",
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                minHeight: '3.25rem',
               }}
             >
               {content}
@@ -95,11 +106,14 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
 
         {/* 이미지 섹션 */}
         <Image
-          src={imageUrl}
+          src={resolvedImageUrl}
           alt={imageAlt}
           width="100%"
           height="200px"
           objectFit="cover"
+          onError={(event) => {
+            event.currentTarget.src = defaultFestivalImage;
+          }}
           {...imageProps}
         />
       </Card.Root>
@@ -107,6 +121,6 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
   }
 );
 
-ImageCard.displayName = "ImageCard";
+ImageCard.displayName = 'ImageCard';
 
 export default ImageCard;
