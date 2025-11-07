@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 from sqlalchemy import select, desc, func, update
 from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -314,7 +315,7 @@ async def search_festival(
 
 # ---- 상세 조회 ----
 async def get_announcement_detail(
-    db: AsyncSession, announcement_id: int
+    db: AsyncSession, announcement_id: int, user_id: Optional[int] = None
 ) -> AnnouncementDetailResponse:
     """
     단일 게시물을 id로 조회.
@@ -322,8 +323,14 @@ async def get_announcement_detail(
     - region_code: Announcement.location을 그대로 반환
     - images: file_type이 image인 attachment의 file_url 목록
     - attachments: file_type이 image가 아닌 attachment들의 정보 (file_url, file_name)
+    - is_bookmarked: 로그인한 사용자의 북마크 여부 (user_id가 제공된 경우)
+    
+    Args:
+        db: 데이터베이스 세션
+        announcement_id: 공지사항 ID
+        user_id: 사용자 ID (선택사항, 로그인한 경우에만 제공)
     """
-    logger.info("상세 조회 요청: announcement_id=%d", announcement_id)
+    logger.info("상세 조회 요청: announcement_id=%d, user_id=%s", announcement_id, user_id)
 
     RC = aliased(RegionCode)
 
@@ -402,6 +409,19 @@ async def get_announcement_detail(
         if att.file_type != 'image'
     ]
 
+    # 북마크 여부 확인
+    # 로그인 안된 경우: False, 로그인된 경우: 실제 북마크 상태 확인
+    if user_id is not None:
+        try:
+            from src.bookmark.service import get_bookmark
+            bookmark = await get_bookmark(db, user_id, announcement_id)
+            is_bookmarked = bookmark is not None
+        except Exception as e:
+            logger.warning(f"북마크 확인 실패: user_id={user_id}, announcement_id={announcement_id} - {str(e)}")
+            is_bookmarked = False  # 실패 시 False로 설정
+    else:
+        is_bookmarked = False  # 로그인 안된 경우 False
+
     resp = AnnouncementDetailResponse(
         title=row.get("title"),
         content_text=row.get("content_text"),
@@ -413,10 +433,11 @@ async def get_announcement_detail(
         view_count=new_view_count,  # 증가된 값 반영
         start_at=start_at,
         end_at=end_at,
+        is_bookmarked=is_bookmarked,
 
         attachments=[AttachmentResponse(**att) for att in other_attachments],
         images=images,
     )
 
-    logger.info("상세 조회 성공: announcement_id=%d, type=%s", announcement_id, a_type)
+    logger.info("상세 조회 성공: announcement_id=%d, type=%s, is_bookmarked=%s", announcement_id, a_type, is_bookmarked)
     return resp
