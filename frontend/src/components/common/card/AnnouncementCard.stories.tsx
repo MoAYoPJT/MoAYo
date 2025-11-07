@@ -129,9 +129,13 @@ export const WithoutContent: Story = {
 };
 
 export const ContentLengthComparison: Story = {
+  args: {
+    title: "",
+    date: "",
+  },
   render: () => (
-    <VStack align="stretch" spacing={6} maxW="560px">
-      <VStack align="stretch" spacing={3}>
+    <VStack align="stretch" gap={6} maxW="560px">
+      <VStack align="stretch" gap={3}>
         <Heading size="sm">한 줄 내용</Heading>
         <AnnouncementCard
           title="한 줄 요약 공지"
@@ -141,7 +145,7 @@ export const ContentLengthComparison: Story = {
           thumbnailUrl="https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=400&h=300&fit=crop"
         />
       </VStack>
-      <VStack align="stretch" spacing={3}>
+      <VStack align="stretch" gap={3}>
         <Heading size="sm">두 줄 내용</Heading>
         <AnnouncementCard
           title="두 줄 안내 공지"
