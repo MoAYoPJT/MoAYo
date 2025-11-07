@@ -70,15 +70,8 @@ async def read_users_me(
     현재 로그인된 사용자의 정보를 반환합니다.
     """
     try:
-        # 기존 get_current_user_info 재사용하셔도 되고,
-        # 필요 시 service의 _build_profile_response를 활용하는 별도 read 서비스로 분리해도 됩니다.
-        # 여기서는 간결함을 위해 service의 오케스트레이션을 읽기 전용처럼 재활용하지 않고
-        # 기존 로직을 그대로 사용하셨던 함수를 유지하세요.
-        from .service import update_user_profile  # (읽기용 별도 함수가 있다면 그걸로 교체)
-        # Trick: 빈 payload로 commit 없이 현재 상태 조회 (비권장)
-        # → 실제로는 전용 read 서비스/함수를 두는 걸 권장합니다.
-        payload = UserUpdateRequest()  # no-op
-        # 아래 라인은 기존 read 전용 서비스가 있다면 교체하세요.
+        from .service import update_user_profile
+        payload = UserUpdateRequest()
         updated = await update_user_profile(db=db, user_id=current_user.id, payload=payload)
         return updated
     except Exception as e:
@@ -217,6 +210,7 @@ async def upload_profile_image(
 ):
     """
     프로필 사진을 업로드합니다.
+    (S3 동작 테스트용)
 
     동작 흐름:
     1. 파일을 S3에 업로드 → S3 키 받기
@@ -287,6 +281,7 @@ async def delete_profile_image(
 ):
     """
     프로필 사진을 삭제합니다.
+    (S3 동작 테스트용)
 
     Args:
         current_user: 현재 로그인한 사용자
