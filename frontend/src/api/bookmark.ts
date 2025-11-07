@@ -27,6 +27,7 @@ export type BookmarkItem = {
   announcement_id: number;
   created_at: string;
   title: string | null;
+  summary?: string | null;
   thumbnail_url: string | null;
   origin_url: string | null;
   posted_at: string | null;
