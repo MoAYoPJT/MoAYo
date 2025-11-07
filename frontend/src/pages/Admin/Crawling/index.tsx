@@ -1,0 +1,1214 @@
+import React, { useState, useEffect } from 'react';
+import { Link as ChakraLink } from '@chakra-ui/react';
+import {
+  Box,
+  VStack,
+  HStack,
+  Text,
+  Card,
+  Table,
+  Badge,
+  Spinner,
+  Flex,
+  IconButton,
+  Input,
+  InputGroup,
+  Checkbox,
+  Heading,
+  Icon,
+} from '@chakra-ui/react';
+import BaseButton from '@/components/common/basebutton/BaseButton';
+import Modal from '@/components/common/modal/Modal';
+import CommonPagination from '@/components/common/pagination/Pagination';
+import { toaster } from '@/components/ui/toaster';
+import { getSites, createSite, type SiteCreateRequest } from '@/api/crawling';
+import { useAuthStore } from '@/stores/authStore';
+import {
+  LuPlus,
+  LuX,
+  LuSearch,
+  LuChevronsLeft,
+  LuChevronsRight,
+  LuPower,
+} from 'react-icons/lu';
+
+interface SubUrl {
+  name: string;
+  url: string;
+  isActive?: boolean;
+}
+
+interface CrawlSite {
+  id: string;
+  site_name: string;
+  site_url: string;
+  site_description: string | null;
+  sub_urls: SubUrl[] | null;
+  crawl_policy: unknown;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+const CrawlingPage = () => {
+  const [sites, setSites] = useState<CrawlSite[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [selectedSite, setSelectedSite] = useState<CrawlSite | null>(null);
+  const [editingSite, setEditingSite] = useState<CrawlSite | null>(null);
+  const [formData, setFormData] = useState({
+    site_name: '',
+    site_url: '',
+    site_description: '',
+  });
+  const [subUrls, setSubUrls] = useState<SubUrl[]>([]);
+  const [detailSubUrls, setDetailSubUrls] = useState<SubUrl[]>([]);
+  const [selectedSubUrlIndices, setSelectedSubUrlIndices] = useState<number[]>(
+    []
+  );
+  const [selectedAllSubUrls, setSelectedAllSubUrls] = useState(false);
+  const [editingSiteUrl, setEditingSiteUrl] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
+  const [selectedAll, setSelectedAll] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
+
+  useEffect(() => {
+    loadSites();
+  }, []);
+
+  const loadSites = async () => {
+    setLoading(true);
+    try {
+      // 인증 정보 확인
+      const authStore = useAuthStore.getState();
+      console.log('인증 상태:', {
+        accessToken: authStore.accessToken ? '있음' : '없음',
+        isLoggedIn: authStore.isLoggedIn,
+        user: authStore.user,
+        isAdmin: authStore.isAdmin(),
+      });
+
+      // API 호출
+      const response = await getSites(0, 10);
+      console.log('크롤링 사이트 조회 API 응답:', response);
+      console.log('사이트 목록:', response.sites);
+      console.log('전체 개수:', response.total);
+      console.log('현재 페이지:', response.page);
+      console.log('페이지 크기:', response.size);
+
+      // API 응답을 CrawlSite 형식으로 변환
+      const transformedSites: CrawlSite[] = response.sites.map((site) => ({
+        id: site.id.toString(),
+        site_name: site.name,
+        site_url: site.base_url,
+        site_description: null, // API에 없는 필드
+        sub_urls:
+          site.crawling_sites?.map((cs) => ({
+            name: cs.crawlsite_name,
+            url: cs.crawlsite_url,
+            isActive: cs.is_active,
+          })) || null,
+        crawl_policy: site.crawl_rule_json,
+        is_active: true, // TODO: API에서 제공하는지 확인 필요
+        created_at: site.created_at,
+        updated_at: site.updated_at,
+      }));
+
+      setSites(transformedSites);
+    } catch (error) {
+      console.error('크롤링 사이트 로드 실패:', error);
+
+      // 에러 상세 정보 로깅
+      if (error && typeof error === 'object' && 'response' in error) {
+        const axiosError = error as {
+          response?: { data?: unknown; status?: number; statusText?: string };
+        };
+        console.error('에러 상세:', {
+          status: axiosError.response?.status,
+          statusText: axiosError.response?.statusText,
+          data: axiosError.response?.data,
+        });
+        // 에러 데이터를 자세히 출력
+        if (axiosError.response?.data) {
+          console.error(
+            '에러 응답 데이터:',
+            JSON.stringify(axiosError.response.data, null, 2)
+          );
+        }
+      }
+
+      // 에러가 발생하면 Mock 데이터로 대체
+      const mockSites: CrawlSite[] = [
+        {
+          id: '1',
+          site_name: '진주시청',
+          site_url: 'https://www.jinju.go.kr/main.web',
+          site_description: '진주시 공식 홈페이지',
+          sub_urls: [
+            {
+              name: '진주축제',
+              url: 'https://www.jinju.go.kr/00130/00139/06912.web',
+            },
+            {
+              name: '행사 및 축제',
+              url: 'https://www.jinju.go.kr/00130/00139/06912.web',
+            },
+          ],
+          crawl_policy: null,
+          is_active: true,
+          created_at: '2024-01-01T00:00:00Z',
+          updated_at: '2024-01-01T00:00:00Z',
+        },
+        {
+          id: '2',
+          site_name: '서울시청',
+          site_url: 'https://www.seoul.go.kr',
+          site_description: '서울특별시 공식 홈페이지',
+          sub_urls: [
+            { name: '행사 및 축제', url: 'https://www.seoul.go.kr/festival' },
+          ],
+          crawl_policy: null,
+          is_active: true,
+          created_at: '2024-01-02T00:00:00Z',
+          updated_at: '2024-01-02T00:00:00Z',
+        },
+        {
+          id: '3',
+          site_name: '부산시청',
+          site_url: 'https://www.busan.go.kr',
+          site_description: '부산광역시 공식 홈페이지',
+          sub_urls: [
+            { name: '공지사항', url: 'https://www.busan.go.kr/notice' },
+            { name: '보도자료', url: 'https://www.busan.go.kr/news' },
+          ],
+          crawl_policy: null,
+          is_active: true,
+          created_at: '2024-01-03T00:00:00Z',
+          updated_at: '2024-01-03T00:00:00Z',
+        },
+      ];
+
+      setSites(mockSites);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 검색 필터링
+  const filteredSites = sites.filter(
+    (site) =>
+      site.site_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      site.site_url.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  // 페이지네이션 계산
+  const totalPages = Math.ceil(filteredSites.length / pageSize);
+  const startIndex = (currentPage - 1) * pageSize;
+  const endIndex = startIndex + pageSize;
+  const paginatedSites = filteredSites.slice(startIndex, endIndex);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    try {
+      if (editingSite) {
+        // 수정 로직은 별도로 처리
+        // TODO: 수정 API 호출 구현 필요
+        toaster.create({
+          title: '수정성공!',
+          type: 'success',
+          meta: { closable: true },
+        });
+        handleCloseModal();
+        return;
+      }
+
+      // 새 사이트 생성 API 호출
+      const requestData: SiteCreateRequest = {
+        name: formData.site_name.trim(),
+        base_url: formData.site_url.trim(),
+        region_code: 'SEOUL', // 임의로 설정
+        crawl_rule_json: null,
+        crawling_sites:
+          subUrls.length > 0
+            ? subUrls.map((subUrl) => ({
+                crawlsite_name: subUrl.name.trim(),
+                crawlsite_url: subUrl.url.trim(),
+                is_active: true, // 기본값 true
+              }))
+            : null,
+      };
+
+      await createSite(requestData);
+
+      // 성공 토스트
+      toaster.create({
+        title: '사이트 추가 성공!',
+        type: 'success',
+        meta: { closable: true },
+      });
+
+      // 목록 새로고침
+      await loadSites();
+
+      // 모달 닫기 및 폼 초기화
+      handleCloseModal();
+    } catch (error: unknown) {
+      console.error('사이트 저장 실패:', error);
+
+      // 에러 메시지 처리
+      const errorMessage =
+        (
+          error as {
+            response?: { data?: { detail?: Array<{ msg?: string }> } };
+          }
+        )?.response?.data?.detail?.[0]?.msg ||
+        (error as { message?: string })?.message ||
+        '사이트 저장에 실패했습니다.';
+
+      toaster.create({
+        title: '저장 실패',
+        description: errorMessage,
+        type: 'error',
+        meta: { closable: true },
+      });
+    }
+  };
+
+  const handleCloseModal = () => {
+    setShowAddModal(false);
+    setEditingSite(null);
+    setFormData({ site_name: '', site_url: '', site_description: '' });
+    setSubUrls([]);
+  };
+
+  const handleRowClick = (site: CrawlSite) => {
+    setSelectedSite(site);
+    setEditingSiteUrl(site.site_url);
+    setDetailSubUrls(
+      (site.sub_urls || []).map((subUrl) => ({
+        ...subUrl,
+        isActive: subUrl.isActive !== undefined ? subUrl.isActive : true, // 기존 상태 유지, 없으면 기본값으로 활성화
+      }))
+    );
+    setSelectedSubUrlIndices([]);
+    setSelectedAllSubUrls(false);
+    setShowDetailModal(true);
+  };
+
+  const handleCloseDetailModal = () => {
+    setShowDetailModal(false);
+    setSelectedSite(null);
+    setDetailSubUrls([]);
+    setSelectedSubUrlIndices([]);
+    setSelectedAllSubUrls(false);
+    setEditingSiteUrl('');
+  };
+
+  const handleDetailModalConfirm = () => {
+    if (!selectedSite) return;
+
+    // 선택된 서브 URL 업데이트
+    const updatedSubUrls = [...detailSubUrls];
+
+    // 사이트 업데이트
+    setSites(
+      sites.map((site) =>
+        site.id === selectedSite.id
+          ? {
+              ...site,
+              site_url: editingSiteUrl.trim(),
+              sub_urls: updatedSubUrls.map(({ name, url, isActive }) => ({
+                name,
+                url,
+                isActive,
+              })),
+              updated_at: new Date().toISOString(),
+            }
+          : site
+      )
+    );
+
+    toaster.create({
+      title: '저장 성공!',
+      type: 'success',
+      meta: { closable: true },
+    });
+
+    handleCloseDetailModal();
+  };
+
+  const handleSubUrlNameChange = (index: number, value: string) => {
+    const updated = [...detailSubUrls];
+    updated[index].name = value;
+    setDetailSubUrls(updated);
+  };
+
+  const handleSubUrlUrlChange = (index: number, value: string) => {
+    const updated = [...detailSubUrls];
+    updated[index].url = value;
+    setDetailSubUrls(updated);
+  };
+
+  const handleDeleteSubUrls = () => {
+    // 선택된 항목들 삭제
+    const updated = detailSubUrls.filter(
+      (_, index) => !selectedSubUrlIndices.includes(index)
+    );
+    setDetailSubUrls(updated);
+    setSelectedSubUrlIndices([]);
+    setSelectedAllSubUrls(false);
+  };
+
+  const handleToggleSubUrlActive = (index: number) => {
+    const updated = [...detailSubUrls];
+    updated[index].isActive = !updated[index].isActive;
+    setDetailSubUrls(updated);
+  };
+
+  const handleAddNewSubUrl = () => {
+    setDetailSubUrls([
+      ...detailSubUrls,
+      {
+        name: '',
+        url: '',
+        isActive: true,
+      },
+    ]);
+  };
+
+  const handleAddSubUrl = () => {
+    setSubUrls([...subUrls, { name: '', url: '' }]);
+  };
+
+  const handleRemoveSubUrl = (index: number) => {
+    setSubUrls(subUrls.filter((_, i) => i !== index));
+  };
+
+  const handleSubUrlChange = (
+    index: number,
+    field: 'name' | 'url',
+    value: string
+  ) => {
+    const updated = [...subUrls];
+    updated[index][field] = value;
+    setSubUrls(updated);
+  };
+
+  if (loading) {
+    return (
+      <Box
+        minH="100vh"
+        bg="gray.50"
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+      >
+        <VStack gap="4">
+          <Spinner size="xl" color="blue.600" />
+          <Text color="gray.600">로딩 중...</Text>
+        </VStack>
+      </Box>
+    );
+  }
+
+  return (
+    <Box minH="100vh" bg="gray.50" p="6">
+      {/* Header */}
+      <Heading fontSize="xl" fontWeight="bold" mb="6">
+        총 {filteredSites.length}개의 사이트를 크롤링하고 있습니다
+      </Heading>
+
+      {/* Search and Action Bar */}
+      <Flex justify="space-between" align="center" mb="6" gap="4">
+        <InputGroup maxW="400px" startElement={<LuSearch />}>
+          <Input
+            placeholder="사이트 검색"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+          />
+        </InputGroup>
+        <HStack gap="4">
+          <BaseButton
+            onClick={() => setShowAddModal(true)}
+            colorPalette="brand"
+            w="auto"
+            size="md"
+            variant="outline"
+            _hover={{ borderColor: 'brand.500' }}
+          >
+            <LuPlus />
+            사이트 추가
+          </BaseButton>
+        </HStack>
+      </Flex>
+
+      {/* Control Bar */}
+      {filteredSites.length > 0 && (
+        <Flex justify="space-between" align="center" mb="4">
+          <Checkbox.Root
+            checked={selectedAll}
+            onCheckedChange={(details) => {
+              setSelectedAll(!!details.checked);
+              if (details.checked) {
+                setSelectedSiteIds(paginatedSites.map((site) => site.id));
+              } else {
+                setSelectedSiteIds([]);
+              }
+            }}
+            variant="outline"
+            size="md"
+          >
+            <Checkbox.HiddenInput />
+            <Checkbox.Control />
+            <Checkbox.Label>전체선택</Checkbox.Label>
+          </Checkbox.Root>
+          <Text
+            color={
+              selectedSiteIds.length > 0 || selectedAll ? 'red.600' : 'gray.400'
+            }
+            cursor={
+              selectedSiteIds.length > 0 || selectedAll
+                ? 'pointer'
+                : 'not-allowed'
+            }
+            onClick={() => {
+              if (selectedSiteIds.length > 0 || selectedAll) {
+                // 삭제 로직
+              }
+            }}
+          >
+            삭제
+          </Text>
+        </Flex>
+      )}
+
+      {/* Table */}
+      <Card.Root variant="elevated">
+        {filteredSites.length === 0 ? (
+          <Box textAlign="center" py="12" color="gray.500">
+            {searchQuery
+              ? '검색 결과가 없습니다.'
+              : '등록된 크롤링 사이트가 없습니다.'}
+          </Box>
+        ) : (
+          <Table.Root variant="outline">
+            <Table.Header>
+              <Table.Row>
+                <Table.ColumnHeader w="50px"></Table.ColumnHeader>
+                <Table.ColumnHeader minW="200px">
+                  사이트 이름
+                </Table.ColumnHeader>
+                <Table.ColumnHeader minW="300px">
+                  사이트 주소
+                </Table.ColumnHeader>
+                <Table.ColumnHeader minW="200px">
+                  크롤링 대상 URL
+                </Table.ColumnHeader>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {paginatedSites.map((site) => (
+                <Table.Row
+                  key={site.id}
+                  _hover={{ bg: 'gray.50' }}
+                  cursor="pointer"
+                  onClick={(e) => {
+                    // 체크박스 클릭 시에는 행 클릭 이벤트 발생하지 않도록
+                    if (
+                      (e.target as HTMLElement).closest(
+                        'input[type="checkbox"]'
+                      )
+                    ) {
+                      return;
+                    }
+                    handleRowClick(site);
+                  }}
+                >
+                  <Table.Cell onClick={(e) => e.stopPropagation()}>
+                    <Checkbox.Root
+                      checked={selectedSiteIds.includes(site.id)}
+                      onCheckedChange={(details) => {
+                        if (details.checked) {
+                          setSelectedSiteIds([...selectedSiteIds, site.id]);
+                        } else {
+                          setSelectedSiteIds(
+                            selectedSiteIds.filter((id) => id !== site.id)
+                          );
+                        }
+                        setSelectedAll(false);
+                      }}
+                      variant="outline"
+                      size="md"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control />
+                    </Checkbox.Root>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <Text fontWeight="medium">{site.site_name}</Text>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <ChakraLink
+                      href={site.site_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      color="blue.600"
+                      _hover={{ textDecoration: 'underline' }}
+                    >
+                      {site.site_url}
+                    </ChakraLink>
+                  </Table.Cell>
+                  <Table.Cell>
+                    {site.sub_urls && site.sub_urls.length > 0 ? (
+                      <HStack gap="2" flexWrap="wrap">
+                        {site.sub_urls.map((subUrl, idx) => (
+                          <Badge
+                            key={idx}
+                            variant="subtle"
+                            colorPalette={
+                              subUrl.isActive === false ? 'red' : 'gray'
+                            }
+                            fontSize="sm"
+                            px="2"
+                            py="1"
+                          >
+                            {subUrl.name}
+                          </Badge>
+                        ))}
+                      </HStack>
+                    ) : (
+                      <Text color="gray.400">-</Text>
+                    )}
+                  </Table.Cell>
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table.Root>
+        )}
+      </Card.Root>
+
+      {/* Pagination */}
+      {filteredSites.length > 0 && (
+        <Flex justify="center" mt="6">
+          <HStack gap="2">
+            <IconButton
+              aria-label="첫 페이지"
+              variant="ghost"
+              size="sm"
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage(1)}
+              _focus={{ outline: 'none', boxShadow: 'none' }}
+            >
+              <LuChevronsLeft />
+            </IconButton>
+            <CommonPagination
+              count={filteredSites.length}
+              pageSize={pageSize}
+              page={currentPage}
+              onPageChange={(page) => setCurrentPage(page)}
+            />
+            <IconButton
+              aria-label="마지막 페이지"
+              variant="ghost"
+              size="sm"
+              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage(totalPages)}
+              _focus={{ outline: 'none', boxShadow: 'none' }}
+            >
+              <LuChevronsRight />
+            </IconButton>
+          </HStack>
+        </Flex>
+      )}
+
+      {/* Detail Modal */}
+      <Modal
+        open={showDetailModal}
+        onOpenChange={(details) => {
+          setShowDetailModal(details.open);
+          if (!details.open) {
+            handleCloseDetailModal();
+          }
+        }}
+        title={selectedSite?.site_name || ''}
+        size="xl"
+        footer={
+          <Flex justify="center" w="full" pt="2">
+            <BaseButton
+              type="button"
+              onClick={handleDetailModalConfirm}
+              colorPalette="brand"
+              variant="primary"
+              w="full"
+              maxW="200px"
+            >
+              확인
+            </BaseButton>
+          </Flex>
+        }
+      >
+        <VStack gap="4" align="stretch">
+          {/* 사이트 URL */}
+          <Box w="full">
+            <Text fontSize="sm" fontWeight="medium" mb="1.5">
+              사이트 URL
+            </Text>
+            <Input
+              value={editingSiteUrl}
+              onChange={(e) => setEditingSiteUrl(e.target.value)}
+              fontSize="sm"
+              placeholder="https://example.com"
+            />
+          </Box>
+
+          {/* 크롤링 대상 URL */}
+          <Box w="full">
+            <Text fontSize="sm" fontWeight="medium" mb="2">
+              크롤링 대상 URL
+            </Text>
+
+            {detailSubUrls.length === 0 ? (
+              <Box
+                textAlign="center"
+                py="8"
+                bg="gray.50"
+                rounded="lg"
+                border="1px"
+                borderColor="gray.200"
+              >
+                <Text fontSize="sm" color="gray.500">
+                  크롤링 대상 URL이 없습니다.
+                </Text>
+              </Box>
+            ) : (
+              <>
+                {/* 전체선택과 삭제 */}
+                <Flex justify="space-between" align="center" mb="3" py="1">
+                  <Checkbox.Root
+                    checked={selectedAllSubUrls}
+                    onCheckedChange={(details) => {
+                      setSelectedAllSubUrls(!!details.checked);
+                      if (details.checked) {
+                        setSelectedSubUrlIndices(
+                          detailSubUrls.map((_, index) => index)
+                        );
+                      } else {
+                        setSelectedSubUrlIndices([]);
+                      }
+                    }}
+                    variant="outline"
+                    size="sm"
+                  >
+                    <Checkbox.HiddenInput />
+                    <Checkbox.Control />
+                    <Checkbox.Label fontSize="sm" ml="1">
+                      전체선택
+                    </Checkbox.Label>
+                  </Checkbox.Root>
+                  <Text
+                    color={
+                      selectedSubUrlIndices.length > 0 || selectedAllSubUrls
+                        ? 'red.600'
+                        : 'gray.400'
+                    }
+                    cursor={
+                      selectedSubUrlIndices.length > 0 || selectedAllSubUrls
+                        ? 'pointer'
+                        : 'not-allowed'
+                    }
+                    fontSize="sm"
+                    onClick={() => {
+                      if (
+                        selectedSubUrlIndices.length > 0 ||
+                        selectedAllSubUrls
+                      ) {
+                        handleDeleteSubUrls();
+                      }
+                    }}
+                  >
+                    삭제
+                  </Text>
+                </Flex>
+
+                <Box
+                  border="1px"
+                  borderColor="gray.200"
+                  borderRadius="md"
+                  overflow="hidden"
+                >
+                  <Table.Root variant="outline" size="sm">
+                    <Table.Header bg="gray.50">
+                      <Table.Row>
+                        <Table.ColumnHeader
+                          w="50px"
+                          textAlign="center"
+                          px="3"
+                          py="2"
+                        ></Table.ColumnHeader>
+                        <Table.ColumnHeader px="3" py="2">
+                          이름
+                        </Table.ColumnHeader>
+                        <Table.ColumnHeader px="3" py="2">
+                          URL
+                        </Table.ColumnHeader>
+                        <Table.ColumnHeader
+                          w="80px"
+                          textAlign="center"
+                          px="3"
+                          py="2"
+                        >
+                          상태
+                        </Table.ColumnHeader>
+                      </Table.Row>
+                    </Table.Header>
+                    <Table.Body>
+                      {detailSubUrls.map((subUrl, index) => (
+                        <Table.Row key={index}>
+                          <Table.Cell
+                            textAlign="center"
+                            py="2"
+                            px="3"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Checkbox.Root
+                              checked={selectedSubUrlIndices.includes(index)}
+                              onCheckedChange={(details) => {
+                                if (details.checked) {
+                                  setSelectedSubUrlIndices([
+                                    ...selectedSubUrlIndices,
+                                    index,
+                                  ]);
+                                } else {
+                                  setSelectedSubUrlIndices(
+                                    selectedSubUrlIndices.filter(
+                                      (i) => i !== index
+                                    )
+                                  );
+                                }
+                                setSelectedAllSubUrls(false);
+                              }}
+                              variant="outline"
+                              size="sm"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Checkbox.HiddenInput />
+                              <Checkbox.Control />
+                            </Checkbox.Root>
+                          </Table.Cell>
+                          <Table.Cell py="2" px="3">
+                            <Input
+                              value={subUrl.name}
+                              onChange={(e) =>
+                                handleSubUrlNameChange(index, e.target.value)
+                              }
+                              fontSize="sm"
+                              size="sm"
+                              variant="outline"
+                              border="none"
+                              w="full"
+                              px="0"
+                              _focus={{
+                                bg: 'blue.50',
+                                border: '1px solid',
+                                borderColor: 'blue.300',
+                                borderRadius: 'md',
+                              }}
+                              _hover={{
+                                bg: 'gray.50',
+                              }}
+                            />
+                          </Table.Cell>
+                          <Table.Cell py="2" px="3">
+                            <Input
+                              value={subUrl.url}
+                              onChange={(e) =>
+                                handleSubUrlUrlChange(index, e.target.value)
+                              }
+                              fontSize="sm"
+                              size="sm"
+                              variant="outline"
+                              border="none"
+                              w="full"
+                              px="0"
+                              _focus={{
+                                bg: 'blue.50',
+                                border: '1px solid',
+                                borderColor: 'blue.300',
+                                borderRadius: 'md',
+                              }}
+                              _hover={{
+                                bg: 'gray.50',
+                              }}
+                            />
+                          </Table.Cell>
+                          <Table.Cell
+                            textAlign="center"
+                            py="2"
+                            px="3"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <IconButton
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleSubUrlActive(index);
+                              }}
+                              aria-label={
+                                subUrl.isActive ? '비활성화' : '활성화'
+                              }
+                              colorPalette={subUrl.isActive ? 'green' : 'gray'}
+                              color={subUrl.isActive ? undefined : 'gray.300'}
+                              _hover={{
+                                color: subUrl.isActive ? undefined : 'gray.400',
+                              }}
+                            >
+                              <Icon as={LuPower} />
+                            </IconButton>
+                          </Table.Cell>
+                        </Table.Row>
+                      ))}
+                    </Table.Body>
+                  </Table.Root>
+                </Box>
+              </>
+            )}
+
+            {/* 새 항목 추가 */}
+            <Box mt="3">
+              <BaseButton
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={handleAddNewSubUrl}
+                w="full"
+                _hover={{ borderColor: 'brand.500' }}
+                _focus={{
+                  outline: 'none',
+                  boxShadow: 'none',
+                  borderColor: 'brand.500',
+                }}
+                _focusVisible={{
+                  outline: 'none',
+                  boxShadow: 'none',
+                  borderColor: 'brand.500',
+                }}
+              >
+                <LuPlus />
+                추가
+              </BaseButton>
+            </Box>
+          </Box>
+        </VStack>
+      </Modal>
+
+      {/* Add/Edit Modal */}
+      <Modal
+        open={showAddModal}
+        onOpenChange={(details) => {
+          setShowAddModal(details.open);
+          if (!details.open) {
+            handleCloseModal();
+          }
+        }}
+        title={
+          editingSite
+            ? editingSite.site_name
+            : formData.site_name || '사이트 추가'
+        }
+        size="xl"
+        footer={
+          <Flex justify="center" w="full" pt="2">
+            <BaseButton
+              type="button"
+              onClick={() => {
+                const form = document.getElementById(
+                  'site-form'
+                ) as HTMLFormElement;
+                if (form) {
+                  form.requestSubmit();
+                }
+              }}
+              colorPalette="brand"
+              variant="primary"
+              w="full"
+              maxW="200px"
+            >
+              {editingSite ? '수정하기' : '추가하기'}
+            </BaseButton>
+          </Flex>
+        }
+      >
+        <form onSubmit={handleSubmit} id="site-form">
+          <VStack gap="4" align="stretch">
+            {/* 사이트 이름 */}
+            <Box w="full">
+              <HStack gap="2" align="center" mb="1.5">
+                <Text fontSize="sm" fontWeight="medium" minW="80px">
+                  사이트 이름:
+                </Text>
+                <Input
+                  required
+                  value={formData.site_name}
+                  onChange={(e) => {
+                    setFormData({ ...formData, site_name: e.target.value });
+                  }}
+                  placeholder="예: 서울시청"
+                  fontSize="sm"
+                  flex="1"
+                />
+              </HStack>
+            </Box>
+
+            {/* 사이트 URL */}
+            <Box w="full">
+              <Text fontSize="sm" fontWeight="medium" mb="1.5">
+                사이트 URL
+              </Text>
+              <Input
+                type="url"
+                required
+                value={formData.site_url}
+                onChange={(e) =>
+                  setFormData({ ...formData, site_url: e.target.value })
+                }
+                placeholder="https://example.com"
+                fontSize="sm"
+              />
+            </Box>
+
+            {/* 크롤링 대상 URL */}
+            <Box w="full">
+              <Text fontSize="sm" fontWeight="medium" mb="2">
+                크롤링 대상 URL
+              </Text>
+
+              {subUrls.length === 0 ? (
+                <Box
+                  textAlign="center"
+                  py="8"
+                  bg="gray.50"
+                  rounded="lg"
+                  border="1px"
+                  borderColor="gray.200"
+                >
+                  <Text fontSize="sm" color="gray.500">
+                    크롤링 대상 URL이 없습니다.
+                  </Text>
+                </Box>
+              ) : (
+                <>
+                  {/* 전체선택과 삭제 */}
+                  {/* <Flex justify="space-between" align="center" mb="3" py="1">
+                    <Checkbox.Root
+                      checked={selectedAllSubUrls}
+                      onCheckedChange={(details) => {
+                        setSelectedAllSubUrls(!!details.checked);
+                        if (details.checked) {
+                          setSelectedSubUrlIndices(
+                            subUrls.map((_, index) => index)
+                          );
+                        } else {
+                          setSelectedSubUrlIndices([]);
+                        }
+                      }}
+                      variant="outline"
+                      size="sm"
+                    >
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control />
+                      <Checkbox.Label fontSize="sm" ml="1">
+                        전체선택
+                      </Checkbox.Label>
+                    </Checkbox.Root>
+                    <Text
+                      color={
+                        selectedSubUrlIndices.length > 0 || selectedAllSubUrls
+                          ? 'red.600'
+                          : 'gray.400'
+                      }
+                      cursor={
+                        selectedSubUrlIndices.length > 0 || selectedAllSubUrls
+                          ? 'pointer'
+                          : 'not-allowed'
+                      }
+                      fontSize="sm"
+                      onClick={() => {
+                        if (
+                          selectedSubUrlIndices.length > 0 ||
+                          selectedAllSubUrls
+                        ) {
+                          // 선택된 항목 삭제
+                          const filtered = subUrls.filter(
+                            (_, index) =>
+                              !selectedSubUrlIndices.includes(index) &&
+                              !selectedAllSubUrls
+                          );
+                          setSubUrls(filtered);
+                          setSelectedSubUrlIndices([]);
+                          setSelectedAllSubUrls(false);
+                        }
+                      }}
+                    >
+                      삭제
+                    </Text>
+                  </Flex> */}
+
+                  <Box
+                    border="1px"
+                    borderColor="gray.200"
+                    borderRadius="md"
+                    overflow="hidden"
+                  >
+                    <Table.Root variant="outline" size="sm">
+                      <Table.Header bg="gray.50">
+                        <Table.Row>
+                          <Table.ColumnHeader px="3" py="2">
+                            이름
+                          </Table.ColumnHeader>
+                          <Table.ColumnHeader px="3" py="2">
+                            URL
+                          </Table.ColumnHeader>
+                          <Table.ColumnHeader
+                            w="80px"
+                            textAlign="center"
+                            px="3"
+                            py="2"
+                          >
+                            삭제
+                          </Table.ColumnHeader>
+                        </Table.Row>
+                      </Table.Header>
+                      <Table.Body>
+                        {subUrls.map((subUrl, index) => (
+                          <Table.Row key={index}>
+                            <Table.Cell py="2" px="3">
+                              <Input
+                                value={subUrl.name}
+                                onChange={(e) =>
+                                  handleSubUrlChange(
+                                    index,
+                                    'name',
+                                    e.target.value
+                                  )
+                                }
+                                fontSize="sm"
+                                size="sm"
+                                variant="outline"
+                                border="none"
+                                w="full"
+                                px="0"
+                                placeholder="페이지 이름 또는 설명"
+                                _focus={{
+                                  bg: 'blue.50',
+                                  border: '1px solid',
+                                  borderColor: 'blue.300',
+                                  borderRadius: 'md',
+                                }}
+                                _hover={{
+                                  bg: 'gray.50',
+                                }}
+                              />
+                            </Table.Cell>
+                            <Table.Cell py="2" px="3">
+                              <Input
+                                type="url"
+                                value={subUrl.url}
+                                onChange={(e) =>
+                                  handleSubUrlChange(
+                                    index,
+                                    'url',
+                                    e.target.value
+                                  )
+                                }
+                                fontSize="sm"
+                                size="sm"
+                                variant="outline"
+                                border="none"
+                                w="full"
+                                px="0"
+                                placeholder="https://example.com/page"
+                                _focus={{
+                                  bg: 'blue.50',
+                                  border: '1px solid',
+                                  borderColor: 'blue.300',
+                                  borderRadius: 'md',
+                                }}
+                                _hover={{
+                                  bg: 'gray.50',
+                                }}
+                              />
+                            </Table.Cell>
+                            <Table.Cell textAlign="center">
+                              <IconButton
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRemoveSubUrl(index)}
+                                aria-label="삭제"
+                                colorPalette="red"
+                                _hover={{ borderColor: 'brand.500' }}
+                                _focus={{
+                                  outline: 'none',
+                                  boxShadow: 'none',
+                                  borderColor: 'brand.500',
+                                }}
+                                _focusVisible={{
+                                  outline: 'none',
+                                  boxShadow: 'none',
+                                  borderColor: 'brand.500',
+                                }}
+                              >
+                                <LuX />
+                              </IconButton>
+                            </Table.Cell>
+                          </Table.Row>
+                        ))}
+                      </Table.Body>
+                    </Table.Root>
+                  </Box>
+                </>
+              )}
+
+              {/* 새 항목 추가 */}
+              <Box mt="3">
+                <BaseButton
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={handleAddSubUrl}
+                  w="full"
+                  _hover={{ borderColor: 'brand.500' }}
+                  _focus={{
+                    outline: 'none',
+                    boxShadow: 'none',
+                    borderColor: 'brand.500',
+                  }}
+                  _focusVisible={{
+                    outline: 'none',
+                    boxShadow: 'none',
+                    borderColor: 'brand.500',
+                  }}
+                >
+                  <LuPlus />
+                  추가
+                </BaseButton>
+              </Box>
+            </Box>
+          </VStack>
+        </form>
+      </Modal>
+    </Box>
+  );
+};
+
+export default CrawlingPage;

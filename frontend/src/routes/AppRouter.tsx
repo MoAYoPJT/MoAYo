@@ -1,0 +1,75 @@
+import { Routes, Route } from "react-router-dom";
+
+// Auth Pages
+import LoginPage from "../pages/Auth/Login";
+import RegisterPage from "../pages/Auth/Register";
+
+// Main Pages
+import MainPage from "../pages/Main";
+
+// MyPage Pages
+import MyPageHome from "../pages/MyPage";
+import BookmarkPage from "../pages/MyPage/Bookmark";
+import KeywordPage from "../pages/MyPage/Keyword";
+
+// Notice Pages
+import NoticeListPage from "../pages/Notice";
+import NoticeDetailPage from "../pages/Notice/Detail";
+
+// Festival Pages
+import FestivalListPage from "../pages/Festival";
+import FestivalDetailPage from "../pages/Festival/Detail";
+
+// Admin Pages
+import AdminLayout from "../pages/Admin/AdminLayout";
+import AdminPage from "../pages/Admin";
+import CrawlingPage from "../pages/Admin/Crawling";
+
+// Typography Page (임시)
+import TypographyPage from "../pages/Typography";
+
+// NotFound Page
+import NotFoundPage from "../pages/NotFound";
+
+const AppRouter = () => {
+  return (
+    <Routes>
+      {/* Auth Routes */}
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+
+      {/* Main Route */}
+      <Route path="/" element={<MainPage />} />
+
+      {/* MyPage Routes */}
+      <Route path="/mypage" element={<MyPageHome />} />
+      <Route path="/mypage/bookmark" element={<BookmarkPage />} />
+      <Route path="/mypage/keyword" element={<KeywordPage />} />
+
+      {/* Notice Routes */}
+      <Route path="/notice" element={<NoticeListPage />} />
+      <Route path="/notice/:id" element={<NoticeDetailPage />} />
+
+      {/* Festival Routes */}
+      <Route path="/festival" element={<FestivalListPage />} />
+      <Route path="/festival/:id" element={<FestivalDetailPage />} />
+
+      {/* Admin Routes - 중첩 라우팅 */}
+      <Route path="/admin" element={<AdminLayout />}>
+        <Route index element={<AdminPage />} />
+        <Route path="crawling" element={<CrawlingPage />} />
+        {/* 향후 추가될 어드민 페이지들 */}
+        {/* <Route path="posts" element={<PostManagementPage />} /> */}
+        {/* <Route path="stats" element={<StatisticsPage />} /> */}
+      </Route>
+
+      {/* Typography Route (임시) */}
+      <Route path="/typography" element={<TypographyPage />} />
+
+      {/* 404 Route */}
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+};
+
+export default AppRouter;

@@ -1,0 +1,79 @@
+services:
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #   restart: always
+  #   environment:
+  #     - TZ=Asia/Seoul
+
+  backend:
+    build:
+      context: ./backend
+    restart: always
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    build:
+      context: ./postgres
+    ports:
+      - "5432:5432"
+    restart: always
+    env_file:
+      - .env
+    volumes:
+      - ./postgres/data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U karrot"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # jenkins:
+  #   image: jenkins/jenkins:lts-jdk21
+  #   privileged: true
+  #   user: root
+  #   command: --prefix=/jenkins
+  #   ports:
+  #     - "8081:8080"
+  #   env_file:
+  #     - .env
+  #   volumes:
+  #     - ./jenkins/jenkins_home:/var/jenkins_home
+  #     - /var/run/docker.sock:/var/run/docker.sock
+
+  n8n:
+    image: n8nio/n8n:latest
+    ports:
+      - "5678:5678"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  # ollama:
+  #   build:
+  #     context: ./ollama
+  #   ports:
+  #     - "11434:11434"
+  #   env_file:
+  #     - .env
+  #   volumes:
+  #     - ollama_data:/root/.ollama
+  #   entrypoint: ["/app/start.sh"]
+
+volumes:
+  n8n_data:
+  ollama_data:
