@@ -216,8 +216,9 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
             )
             db.add(new_image)
 
-            # User.profile_url에 백엔드 프록시 URL 저장
-            db_user.profile_url = "/api/users/me/profile-image"
+            # User.profile_image_id에 새 이미지 ID 저장
+            await db.flush()  # image_id를 얻기 위해 flush
+            db_user.profile_image_id = new_image.id
             await db.commit()
             await db.refresh(db_user)
 
