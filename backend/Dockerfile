@@ -6,7 +6,11 @@ WORKDIR /app
 RUN apk update \
     && apk add --no-cache \
         build-base \
+        tzdata \
     && rm -rf /var/cache/apk/*
+
+ENV TZ=Asia/Seoul
+
 # Copy requirements and install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
