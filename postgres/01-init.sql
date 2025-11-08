@@ -5,7 +5,9 @@ CREATE DATABASE karrot_app
     LC_COLLATE 'en_US.UTF-8'
     LC_CTYPE 'en_US.UTF-8'
     TEMPLATE template0;
-    
+
+\c karrot_app;
+
 -- Set client encoding to UTF-8
 SET client_encoding = 'UTF8';
 
