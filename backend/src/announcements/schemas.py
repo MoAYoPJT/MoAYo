@@ -63,7 +63,7 @@ class AnnouncementDetailResponse(BaseModel):
 
     # 이미지 URL 목록 (file_type이 image인 경우의 file_url만 포함)
     images: list[str] = []
-    
+
     # 이미지를 제외한 첨부파일들 (file_type이 image가 아닌 경우의 file_url, file_name)
     attachments: list[AttachmentResponse] = []
 

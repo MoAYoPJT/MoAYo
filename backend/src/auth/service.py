@@ -18,6 +18,8 @@ from .schemas import UserCreate
 from .utils import get_password_hash, verify_password, now_utc, token_fingerprint
 from .exceptions import DuplicateUsernameException, DuplicateEmailException, PasswordNotMatchException
 from ..aws.s3_service import upload_profile_image, extract_s3_key_from_url
+from ..announcements.models import RegionCode
+from fastapi import HTTPException, status
 from ..users.models import Image
 
 # 로거 설정
@@ -180,6 +182,16 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
             logger.warning("이메일 중복: %s", user.email)
             raise DuplicateEmailException()
 
+    # 2.5. 지역(location) 유효성 검사
+    if user.region:
+        region_result = await db.execute(
+            select(RegionCode).where(RegionCode.region_name == user.region)
+        )
+        if not region_result.scalars().first():
+            logger.warning("유효하지 않은 지역 이름으로 사용자 생성 시도: %s", user.region)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"'{user.region}'은(는) 유효한 지역이 아닙니다.")
+
+
     # 3. 비밀번호 해싱
     hashed_password = get_password_hash(user.password)
 
@@ -190,7 +202,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
         password_hash=hashed_password,
         email_opt_in=user.email_opt_in,
         bio=user.bio,
-        location=user.region,
+        region=user.region,
         role='user'
     )
     # 5. 데이터베이스에 저장
@@ -199,7 +211,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
     await db.refresh(db_user)
 
     # 6. 프로필 이미지 업로드
-    if user.profile_image:
+    if user.profile_image and user.profile_image.filename:
         try:
             uploaded_url = await upload_profile_image(
                 file_obj=user.profile_image.file,

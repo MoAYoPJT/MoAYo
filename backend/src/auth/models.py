@@ -34,7 +34,7 @@ class User(Base):
 
     # Bookmark relationships
     bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="user", cascade="all, delete-orphan")
-    
+
     # Image relationships
     images: Mapped[list["Image"]] = relationship("Image", back_populates="user", cascade="all, delete-orphan", foreign_keys="Image.user_id")
     profile_image: Mapped[Optional["Image"]] = relationship("Image", foreign_keys=[profile_image_id])

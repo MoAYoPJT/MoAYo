@@ -30,7 +30,7 @@ class User(UserBase):
     """
     id: int
     is_email_verified: bool
-    profile_url: Optional[str] = None
+    profile_image_id: Optional[str] = None
     email_opt_in: bool
     role: str
     created_at: datetime
