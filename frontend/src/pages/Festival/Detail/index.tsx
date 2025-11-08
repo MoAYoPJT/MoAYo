@@ -85,6 +85,7 @@ const FestivalDetailPage = () => {
               end_at: data.end_at,
               thumbnail_url: data.thumbnail_url || '',
               images: data.images,
+              is_bookmarked: data.is_bookmarked,
             });
           }
         }
@@ -161,6 +162,8 @@ const FestivalDetailPage = () => {
           thumbnailUrl={detailProps.thumbnailUrl}
           category={detailProps.category}
           status={detailProps.status}
+          announcementId={festivalData.id}
+          isBookmarked={festivalData.is_bookmarked}
         >
           {detailProps.images && detailProps.images.length > 0 && (
             <ImageCarousel

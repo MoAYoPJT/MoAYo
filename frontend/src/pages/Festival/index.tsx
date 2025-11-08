@@ -12,6 +12,7 @@ import {
 } from '@/api/announcements';
 import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
+import { useRegionStore } from '@/stores/regionStore';
 
 const FestivalListPage = () => {
   const navigate = useNavigate();
@@ -22,6 +23,9 @@ const FestivalListPage = () => {
   const pageSize = 10;
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
+
+  // 지역 전역 상태 구독
+  const region = useRegionStore((s) => s.region);
 
   useEffect(() => {
     const fetchFestivals = async () => {
@@ -38,9 +42,11 @@ const FestivalListPage = () => {
           const paginatedData = allData.slice(startIndex, endIndex);
           setFestivals(paginatedData);
         } else {
+          // region 파라미터 전달
           const response: NoticeSearchResponse = await getAllFestivalsAPI(
             currentPage,
-            pageSize
+            pageSize,
+            region
           );
           setTotalCount(response.meta.total);
 
@@ -67,7 +73,7 @@ const FestivalListPage = () => {
       }
     };
     fetchFestivals();
-  }, [useMockAPI, currentPage]);
+  }, [useMockAPI, currentPage, region]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);

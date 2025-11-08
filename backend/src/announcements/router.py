@@ -1,8 +1,11 @@
 import logging
+from typing import Optional
 from fastapi import APIRouter, Depends, status, Query, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
+from src.auth.dependencies import get_optional_user
+from src.auth.models import User
 from .schemas import MainAnnouncementsResponse, NoticeSearchResponse, AnnouncementDetailResponse
 from .service import fetch_latest_by_type, search_notice, search_festival, get_announcement_detail
 from .constants import AnnouncementType, MAIN_LIMIT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
@@ -122,18 +125,22 @@ async def search_festival_endpoint(
 )
 async def get_announcement_detail_endpoint(
     announcement_id: int = Path(..., ge=1, description="조회할 게시물 ID"),
+    current_user: Optional[User] = Depends(get_optional_user),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    _summary_
-
+    공지사항 상세 조회
+    
     Args:
         announcement_id (int): 조회할 게시물 ID.
+        current_user (Optional[User]): 로그인한 사용자 (선택적)
         db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
 
     Returns:
         AnnouncementDetailResponse: 요청한 게시물 상세 정보.
             - `announcement_type`이 `FESTIVAL`일 경우에만 `start_at`, `end_at`이 포함됩니다.
+            - 로그인한 사용자인 경우 `is_bookmarked` 필드가 포함됩니다.
     """
-    logger.info("[API 호출] GET /announcements/%s", announcement_id)
-    return await get_announcement_detail(db=db, announcement_id=announcement_id)
+    user_id = current_user.id if current_user else None
+    logger.info("[API 호출] GET /announcements/%s, user_id=%s", announcement_id, user_id)
+    return await get_announcement_detail(db=db, announcement_id=announcement_id, user_id=user_id)

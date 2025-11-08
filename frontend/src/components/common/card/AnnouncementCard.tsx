@@ -43,6 +43,13 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
                   fontWeight="bold"
                   color="black"
                   lineHeight="shorter"
+                  css={{
+                    display: '-webkit-box',
+                    WebkitLineClamp: 1,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
                 >
                   {title}
                 </Card.Title>

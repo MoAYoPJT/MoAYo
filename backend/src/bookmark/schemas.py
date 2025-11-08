@@ -14,6 +14,7 @@ class BookmarkResponse(BaseModel):
     
     # 공지사항 정보
     title: Optional[str] = Field(None, description="공지사항 제목")
+    summary: Optional[str] = Field(None, description="공지사항 요약")
     thumbnail_url: Optional[str] = Field(None, description="썸네일 URL")
     origin_url: Optional[str] = Field(None, description="원본 URL")
     posted_at: Optional[datetime] = Field(None, description="게시일시")
@@ -48,4 +49,17 @@ class BulkDeleteBookmarkResponse(BaseModel):
     deleted_count: int = Field(..., description="삭제된 북마크 개수")
     failed_announcement_ids: list[int] = Field(default_factory=list, description="삭제 실패한 공지사항 ID 목록")
     message: str = Field(..., description="결과 메시지")
+
+
+class BookmarkPaginationMeta(BaseModel):
+    """북마크 페이지네이션 메타 정보"""
+    page: int = Field(..., description="현재 페이지")
+    page_size: int = Field(..., description="페이지 크기")
+    total: int = Field(..., description="전체 북마크 개수")
+
+
+class BookmarkListResponse(BaseModel):
+    """북마크 목록 응답 스키마"""
+    bookmarks: list[BookmarkResponse] = Field(..., description="북마크 목록")
+    meta: BookmarkPaginationMeta = Field(..., description="페이지네이션 메타 정보")
 

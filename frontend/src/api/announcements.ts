@@ -60,33 +60,50 @@ export type AnnouncementDetailResponse = {
   thumbnail_url?: string | null;
   images?: string[];
   attachments?: Attachment[];
+  is_bookmarked?: boolean;
 };
 
 /**
  * 메인 페이지용 공지사항 조회
  * 최신 공지(NOTICE) 3건과 행사(FESTIVAL) 3건을 조회합니다.
  *
+ * @param region 지역 필터 (예: "서울특별시 성동구", 선택적)
  * @returns Promise<MainAnnouncementsResponse> - 공지와 축제 데이터
  */
-export const getMainAnnouncements =
-  async (): Promise<MainAnnouncementsResponse> => {
-    return getRequest<MainAnnouncementsResponse>('/announcements/main');
-  };
+export const getMainAnnouncements = async (
+  region?: string | null
+): Promise<MainAnnouncementsResponse> => {
+  const url = region
+    ? `/announcements/main?region=${encodeURIComponent(region)}`
+    : '/announcements/main';
+  return getRequest<MainAnnouncementsResponse>(url);
+};
 
 /**
  * 공지사항 목록 조회
  * 페이지네이션으로 공지사항(NOTICE) 목록을 조회합니다.
  *
  * @param page - 조회할 페이지 (기본값: 1)
- * @param pageSize - 페이지 크기 (기본값: 100)
+ * @param pageSize - 페이지 크기 (기본값: 50)
+ * @param region - 지역 필터 (예: "서울특별시 성동구", 선택적)
  * @returns Promise<NoticeSearchResponse> - 공지사항 목록과 페이지네이션 메타데이터
  */
 export const getAllNoticesAPI = async (
   page: number = 1,
-  pageSize: number = 50
+  pageSize: number = 50,
+  region?: string | null
 ): Promise<NoticeSearchResponse> => {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    page_size: pageSize.toString(),
+  });
+  
+  if (region) {
+    params.append('region', region);
+  }
+  
   return getRequest<NoticeSearchResponse>(
-    `/announcements/search/notice?page=${page}&page_size=${pageSize}`
+    `/announcements/search/notice?${params.toString()}`
   );
 };
 
@@ -96,14 +113,25 @@ export const getAllNoticesAPI = async (
  *
  * @param page - 조회할 페이지 (기본값: 1)
  * @param pageSize - 페이지 크기 (기본값: 100)
+ * @param region - 지역 필터 (예: "서울특별시 성동구", 선택적)
  * @returns Promise<NoticeSearchResponse> - 축제 목록과 페이지네이션 메타데이터
  */
 export const getAllFestivalsAPI = async (
   page: number = 1,
-  pageSize: number = 100
+  pageSize: number = 100,
+  region?: string | null
 ): Promise<NoticeSearchResponse> => {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    page_size: pageSize.toString(),
+  });
+  
+  if (region) {
+    params.append('region', region);
+  }
+  
   return getRequest<NoticeSearchResponse>(
-    `/announcements/search/festival?page=${page}&page_size=${pageSize}`
+    `/announcements/search/festival?${params.toString()}`
   );
 };
 

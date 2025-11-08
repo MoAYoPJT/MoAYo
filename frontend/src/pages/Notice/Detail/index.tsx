@@ -78,6 +78,7 @@ const NoticeDetailPage = () => {
               thumbnail_url: data.thumbnail_url || "",
               images: data.images,
               attachments: data.attachments,
+              is_bookmarked: data.is_bookmarked,
             });
           }
         }
@@ -153,6 +154,8 @@ const NoticeDetailPage = () => {
           thumbnailUrl={detailProps.thumbnailUrl}
           category={detailProps.category}
           status={detailProps.status}
+          announcementId={noticeData.id}
+          isBookmarked={noticeData.is_bookmarked}
         >
           {detailProps.images && detailProps.images.length > 0 && (
             <ImageCarousel images={detailProps.images} alt={detailProps.title} />

@@ -1,3 +1,6 @@
+-- 스키마: public
+-- 목적: 지역 소식/행사 모음집 서비스 핵심 테이블 정의 + 인덱스/제약조건 + 트리거
+
 -- Initialize database with UTF-8 encoding for Korean support
 -- Database is created by entrypoint
 CREATE DATABASE karrot_app
@@ -110,9 +113,13 @@ CREATE TABLE IF NOT EXISTS source_sites (
     region_name VARCHAR(100) NOT NULL REFERENCES region_codes(region_name),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     crawl_rule_json JSONB,
-    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+COMMENT ON TABLE  public.source_sites IS '원본(출처) 사이트 마스터';
+COMMENT ON COLUMN public.source_sites.base_url IS '목록/시작 URL';
+COMMENT ON COLUMN public.source_sites.region_code IS '행정구역 코드(선택)';
 
 -- Indexes for source_sites
 CREATE INDEX IF NOT EXISTS idx_source_sites_region_name ON source_sites(region_name);

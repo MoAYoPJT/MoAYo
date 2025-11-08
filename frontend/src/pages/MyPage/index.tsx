@@ -25,6 +25,7 @@ import {
   deleteProfileImage,
 } from '@/api/users';
 import { parseRegionFromAPI, formatRegionForAPI } from '@/utils/region';
+import { useAuthStore } from '@/stores/authStore';
 
 interface ProfileData {
   name: string;
@@ -37,6 +38,8 @@ interface ProfileData {
 }
 
 const MyPageHome = () => {
+  const updateAuthUser = useAuthStore((state) => state.updateUser);
+
   const [profile, setProfile] = useState<ProfileData>({
     name: '',
     email: '',
@@ -124,8 +127,6 @@ const MyPageHome = () => {
     reader.onload = (e) => {
       const previewUrl = e.target?.result as string;
       setProfileImagePreview(previewUrl);
-      // 프로필 상태 업데이트 (미리보기용)
-      setProfile({ ...profile, profileUrl: previewUrl });
       setIsUploading(false);
     };
     reader.onerror = () => {
@@ -146,7 +147,7 @@ const MyPageHome = () => {
       // 로컬 상태 업데이트
       setProfileImagePreview(null);
       setProfileImageFile(null);
-      setProfile({ ...profile, profileUrl: null });
+      setProfile((prev) => ({ ...prev, profileUrl: null }));
 
       // 파일 입력 초기화
       const fileInput = document.getElementById(
@@ -188,13 +189,13 @@ const MyPageHome = () => {
   };
 
   return (
-    <Flex minH="100vh" bg="gray.50">
+    <Flex minH="100vh" bg="white">
       {/* Sidebar */}
       <MyPageSidebar />
 
       {/* Main Content */}
-      <Box flex={1} p={8}>
-        <Box maxW="800px" mx="auto">
+      <Box flex={1} py={8} px={12} bg="white">
+        <Box maxW="960px" mx="auto">
           <Text fontSize="2xl" fontWeight="bold" mb={0} whiteSpace="nowrap">
             {isLoading ? '로딩 중...' : profile.name || '사용자'}
             <Text fontSize="2xl" fontWeight="medium" mb={0} as="span">
@@ -421,10 +422,10 @@ const MyPageHome = () => {
                       const result = await uploadProfileImage(profileImageFile);
                       // 업로드 성공 후 프로필 상태 업데이트
                       finalProfileUrl = result.profile_url;
-                      setProfile({
-                        ...profile,
+                      setProfile((prev) => ({
+                        ...prev,
                         profileUrl: finalProfileUrl,
-                      });
+                      }));
                       setProfileImagePreview(finalProfileUrl);
                       setProfileImageFile(null);
                     } catch (error) {
@@ -439,7 +440,7 @@ const MyPageHome = () => {
                   ) {
                     // 이미지가 삭제된 경우 (이미지 삭제 처리)
                     finalProfileUrl = null;
-                    setProfile({ ...profile, profileUrl: null });
+                    setProfile((prev) => ({ ...prev, profileUrl: null }));
                   }
 
                   // 지역 정보를 문자열로 변환
@@ -457,7 +458,12 @@ const MyPageHome = () => {
                     location: locationString || null,
                   };
 
-                  await updateUserProfile(updateData);
+                  const updatedUserResponse = await updateUserProfile(
+                    updateData
+                  );
+                  if (updatedUserResponse?.profile_url) {
+                    finalProfileUrl = updatedUserResponse.profile_url;
+                  }
 
                   // 업데이트 성공 후 원본 프로필 업데이트
                   const updatedProfile = {
@@ -466,6 +472,15 @@ const MyPageHome = () => {
                   };
                   setOriginalProfile(updatedProfile);
                   setProfile(updatedProfile);
+                  setProfileImagePreview(finalProfileUrl ?? null);
+
+                  updateAuthUser({
+                    username: updatedProfile.name,
+                    profile_url: finalProfileUrl ?? null,
+                    bio: updatedProfile.introduction,
+                    email_opt_in: updatedProfile.emailNotification,
+                    location: locationString || null,
+                  });
                 } catch (error) {
                   console.error('프로필 수정 실패:', error);
                   alert('프로필 수정에 실패했습니다.');
