@@ -4,14 +4,13 @@
 import logging
 from typing import List
 
-from fastapi import APIRouter, Depends, status, Query, Body, Path
+from fastapi import APIRouter, Depends, status, Query, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from ..auth.models import User
 from ..auth.dependencies import get_current_user
-from . import schemas, service
-from .schemas import BookmarkListResponse, BookmarkStatusResponse, SimpleMessage, BulkDeleteBookmarkResponse, BookmarkCreateResponse
+from . import service, BookmarkListResponse, SimpleMessage, BulkDeleteBookmarkRequest, BulkDeleteBookmarkResponse, BookmarkCreateResponse
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -65,7 +64,7 @@ async def delete_bookmark(
 
 @router.patch("/bookmark/delete", status_code=status.HTTP_200_OK, response_model=BulkDeleteBookmarkResponse)
 async def delete_bookmarks_bulk(
-    request: schemas.BulkDeleteBookmarkRequest,
+    request: BulkDeleteBookmarkRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):

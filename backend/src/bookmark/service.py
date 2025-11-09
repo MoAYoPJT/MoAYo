@@ -9,10 +9,9 @@ from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from .models import Bookmark
+from . import Bookmark, BookmarkNotFoundException, BookmarkAlreadyExistsException
 from src.announcements.models import Announcement
-from .schemas import BookmarkListResponse, BookmarkResponse, BookmarkPaginationMeta, BookmarkCreateResponse, SimpleMessage, BulkDeleteBookmarkResponse
-from .exceptions import BookmarkNotFoundException, BookmarkAlreadyExistsException
+from . import BookmarkListResponse, BookmarkResponse, BookmarkPaginationMeta, BookmarkCreateResponse, SimpleMessage, BulkDeleteBookmarkResponse
 
 logger = logging.getLogger(__name__)
 
