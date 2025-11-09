@@ -125,53 +125,6 @@ async def update_me(
             detail="사용자 정보 업데이트 중 오류가 발생했습니다."
         )
 
-# @router.get("/me", status_code=status.HTTP_200_OK, response_model=UserProfileResponse)
-# async def read_users_me(
-#     current_user: User = Depends(get_current_user),
-#     db: AsyncSession = Depends(get_db),
-# ):
-#     """
-#     현재 로그인된 사용자의 정보를 반환합니다.
-
-#     Returns:
-#         - email: 이메일 주소
-#         - username: 사용자 이름
-#         - profile_url: 프로필 이미지 Presigned URL (없으면 null)
-#         - bio: 상태 메시지 (없으면 null)
-#         - email_opt_in: 이메일 수신 동의 여부
-#         - location: 지역 정보 (없으면 null)
-#     """
-#     try:
-#         user_info = await get_current_user_info(current_user, db)
-#         logger.info("사용자 정보 조회 성공: user_id=%d", current_user.id)
-#         return user_info
-#     except Exception as e:
-#         logger.exception("사용자 정보 조회 실패: user_id=%d, error=%s", current_user.id, str(e))
-#         raise HTTPException(
-#             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-#             detail="사용자 정보를 조회하는 중 오류가 발생했습니다."
-#         )
-
-
-# @router.patch("/me", status_code=status.HTTP_200_OK, response_model=UserProfileResponse)
-# async def update_me(
-#     body: UserUpdateRequest,
-#     current_user: User = Depends(get_current_user),
-#     db: AsyncSession = Depends(get_db),
-# ):
-#     """
-#     현재 사용자의 정보를 수정합니다. 허용된 필드만 업데이트합니다.
-#     """
-#     try:
-#         updated = await update_user_profile(db=db, user_id=current_user.id, payload=body)
-#         logger.info("사용자 정보 업데이트 성공: user_id=%d, updated_keys=%s", current_user.id, [k for k, v in body.model_dump().items() if v is not None])
-#         return updated
-#     except ValueError:
-#         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-#     except Exception as e:
-#         logger.exception("사용자 정보 업데이트 실패: user_id=%s, error=%s", current_user.id, str(e))
-#         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="사용자 정보 업데이트 중 오류가 발생했습니다.")
-
 
 class SimpleMessage(BaseModel):
     message: str
