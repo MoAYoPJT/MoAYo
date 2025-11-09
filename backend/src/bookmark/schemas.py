@@ -32,6 +32,22 @@ class BookmarkStatusResponse(BaseModel):
     created_at: Optional[str] = Field(None, description="북마크 생성 시각")
 
 
+class BookmarkCreateResponse(BaseModel):
+    """북마크 생성 응답 스키마"""
+    user_id: int = Field(..., description="사용자 ID")
+    announcement_id: int = Field(..., description="공지사항 ID")
+    created_at: datetime = Field(..., description="북마크 생성 시각")
+    message: str = Field(..., description="응답 메시지")
+
+    class Config:
+        from_attributes = True
+
+
+class SimpleMessage(BaseModel):
+    """간단한 메시지 응답 스키마"""
+    message: str = Field(..., description="응답 메시지")
+
+
 class BulkDeleteBookmarkRequest(BaseModel):
     """일괄 북마크 삭제 요청 스키마"""
     announcement_ids: list[int] = Field(..., min_items=1, description="삭제할 공지사항 ID 목록")

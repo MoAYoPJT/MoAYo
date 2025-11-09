@@ -98,7 +98,7 @@ app.include_router(auth, prefix="/api/auth", tags=["auth"])
 app.include_router(users, prefix="/api/users", tags=["users"])
 app.include_router(admin, prefix="/api/admin", tags=["admin"])
 app.include_router(announcements, prefix="/api/announcements", tags=["announcements"])
-app.include_router(bookmark, prefix="/api/notifications", tags=["bookmark"])
+app.include_router(bookmark, prefix="/api/bookmark", tags=["bookmark"])
 
 @app.get("/api")
 def read_root():
