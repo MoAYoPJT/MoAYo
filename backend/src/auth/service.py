@@ -3,23 +3,24 @@
 """
 import logging
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
 import jwt
 from sqlalchemy import select
-from .models import TokenBlacklist, RefreshToken
-from uuid import uuid4
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from typing import Optional
+from fastapi import HTTPException, status
 
 from .config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
+from .models import TokenBlacklist, RefreshToken
 from .models import User as DBUser, RefreshToken
 from .schemas import UserCreate
 from .utils import get_password_hash, verify_password, now_utc, token_fingerprint
 from .exceptions import DuplicateUsernameException, DuplicateEmailException, PasswordNotMatchException
 from ..aws.s3_service import upload_profile_image, extract_s3_key_from_url
 from ..announcements.models import RegionCode
-from fastapi import HTTPException, status
 from ..users.models import Image
 
 # 로거 설정

@@ -3,19 +3,17 @@
 """
 import logging
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Response, Form
-from pydantic import BaseModel, Field
+
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+
 from ..database import get_db
-from ..auth.schemas import User, UserLogin, Token
+from ..auth.schemas import User, UserLogin
 from ..auth.dependencies import get_current_user, bearer_scheme
-from ..auth.service import revoke_refresh_token, add_token_to_blacklist
 from .service import (
     authenticate_user,
-    get_current_user_info,
     logout_user,
-    update_user_profile,
     delete_user_account,
     upload_profile_image_service,
     delete_profile_image_service,
@@ -27,8 +25,6 @@ from .schemas import (
     UserUpdateRequest,
     ProfileImageUploadResponse,
 )
-from .models import Image
-from ..aws.s3_service import download_file
 
 # 로거 설정
 logger = logging.getLogger(__name__)

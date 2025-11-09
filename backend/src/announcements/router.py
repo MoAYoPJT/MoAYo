@@ -1,5 +1,6 @@
 import logging
 from typing import Optional
+
 from fastapi import APIRouter, Depends, status, Query, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -130,7 +131,7 @@ async def get_announcement_detail_endpoint(
 ):
     """
     공지사항 상세 조회
-    
+
     Args:
         announcement_id (int): 조회할 게시물 ID.
         current_user (Optional[User]): 로그인한 사용자 (선택적)

@@ -2,8 +2,10 @@
 데이터베이스 모델
 """
 from typing import Optional, TYPE_CHECKING
+
 from sqlalchemy import Integer, String, DateTime, func, Boolean, ForeignKey, BigInteger
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from src.db.base import Base
 
 if TYPE_CHECKING:

@@ -1,9 +1,10 @@
 """
 Pydantic 스키마
 """
-from pydantic import BaseModel, ConfigDict, EmailStr
 from datetime import datetime
 from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr
 from fastapi import UploadFile
 
 class UserBase(BaseModel):

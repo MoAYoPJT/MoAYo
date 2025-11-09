@@ -1,9 +1,10 @@
 """
 사용자 관련 스키마
 """
+from typing import Optional
+
 from pydantic import BaseModel
 from pydantic import ConfigDict
-from typing import Optional
 
 
 class LoginResponse(BaseModel):

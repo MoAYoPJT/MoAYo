@@ -3,19 +3,20 @@
 """
 import logging
 from typing import Optional
+
+from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_
-from ..auth.schemas import User, UserLogin, Token
+from sqlalchemy import select
+
+from ..auth.schemas import User, UserLogin
 from ..auth.models import User as DBUser
-from ..auth.service import create_access_token, create_refresh_token, save_refresh_token, validate_refresh_token, revoke_refresh_token, add_token_to_blacklist
+from ..auth.service import create_access_token, create_refresh_token, save_refresh_token, revoke_refresh_token, add_token_to_blacklist
 from ..auth.utils import verify_password
-from .exceptions import InvalidCredentialsException, EmailNotVerifiedException
+from .exceptions import InvalidCredentialsException
 from .schemas import LoginResponse, UserProfileResponse
-from ..auth.schemas import RefreshTokenRequest
 from .schemas import UserUpdateRequest, ProfileImageUploadResponse
 from .models import Image
 from ..aws import upload_profile_image, delete_file, generate_presigned_url, extract_s3_key_from_url
-from fastapi import UploadFile
 
 # 로거 설정
 logger = logging.getLogger(__name__)

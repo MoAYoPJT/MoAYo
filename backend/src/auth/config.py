@@ -2,6 +2,7 @@
 인증 관련 설정
 """
 import os
+
 from pwdlib import PasswordHash
 
 # JWT 비밀 키
