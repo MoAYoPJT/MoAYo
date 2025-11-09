@@ -25,15 +25,20 @@ async def create_bookmark(
     current_user: User = Depends(get_current_user)
 ):
     """
-    북마크 생성 (게시글 상세 페이지에서 사용)
+    **역할**: 특정 공지사항을 북마크에 추가합니다.\n
+    **사용처**: 게시글 상세 페이지에서 사용자가 공지사항을 북마크할 때 호출됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
 
-    Args:
-        announcement_id: 북마크할 공지사항 ID
-        db: 데이터베이스 세션
-        current_user: 현재 로그인한 사용자
+    **Args**:
+    - `announcement_id` (int): 북마크할 공지사항 ID.
 
-    Returns:
-        BookmarkCreateResponse: 생성된 북마크 정보
+    **Returns**:
+    - `BookmarkCreateResponse`: 생성된 북마크 정보.
+
+    **Raises**:
+    - `HTTPException` (400): 이미 북마크된 공지사항인 경우.
+    - `HTTPException` (404): 해당 `announcement_id`를 가진 공지사항을 찾을 수 없는 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
     """
     logger.info(f"북마크 생성 API 호출: user_id={current_user.id}, announcement_id={announcement_id}")
 
@@ -47,15 +52,19 @@ async def delete_bookmark(
     current_user: User = Depends(get_current_user)
 ):
     """
-    북마크 삭제 (단일)
+    **역할**: 특정 공지사항의 북마크를 삭제합니다.\n
+    **사용처**: 게시글 상세 페이지 또는 마이페이지에서 사용자가 특정 공지사항의 북마크를 해제할 때 호출됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
 
-    Args:
-        announcement_id: 북마크 해제할 공지사항 ID
-        db: 데이터베이스 세션
-        current_user: 현재 로그인한 사용자
+    **Args**:
+    - `announcement_id` (int): 북마크 해제할 공지사항 ID.
 
-    Returns:
-        SimpleMessage: 삭제 결과 메시지
+    **Returns**:
+    - `SimpleMessage`: 삭제 결과 메시지.
+
+    **Raises**:
+    - `HTTPException` (404): 해당 `announcement_id`를 가진 북마크를 찾을 수 없는 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
     """
     logger.info(f"북마크 삭제 API 호출: user_id={current_user.id}, announcement_id={announcement_id}")
 
@@ -69,20 +78,20 @@ async def delete_bookmarks_bulk(
     current_user: User = Depends(get_current_user)
 ):
     """
-    북마크 일괄 삭제 (하드 삭제)
+    **역할**: 여러 공지사항의 북마크를 일괄 삭제합니다.\n
+    **사용처**: 마이페이지 등에서 사용자가 여러 북마크를 한 번에 삭제할 때 호출됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
 
-    Body:
-    {
-      "announcement_ids": [101, 102, 103]
-    }
+    **Args**:
+    - `request` (BulkDeleteBookmarkRequest): 삭제할 공지사항 ID 목록을 포함하는 요청 바디.
+        - `announcement_ids` (List[int]): 삭제할 공지사항 ID 목록.
 
-    Args:
-        request: 삭제할 공지사항 ID 목록
-        db: 데이터베이스 세션
-        current_user: 현재 로그인한 사용자
+    **Returns**:
+    - `BulkDeleteBookmarkResponse`: 삭제된 북마크 수와 삭제 실패한 공지사항 ID 목록을 포함하는 응답 객체.
 
-    Returns:
-        BulkDeleteBookmarkResponse: 삭제 결과 정보
+    **Raises**:
+    - `HTTPException` (422): `announcement_ids`가 비어있거나 유효하지 않은 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
     """
     logger.info(f"북마크 일괄 삭제 API 호출: user_id={current_user.id}, announcement_ids={request.announcement_ids}")
 
@@ -101,16 +110,20 @@ async def get_bookmarks(
     current_user: User = Depends(get_current_user)
 ):
     """
-    북마크 목록 조회 (마이페이지에서 사용)
+    **역할**: 현재 로그인된 사용자의 북마크 목록을 페이지네이션하여 조회합니다.\n
+    **사용처**: 마이페이지에서 사용자가 북마크한 공지사항 목록을 확인할 때 사용됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
 
-    Args:
-        page: 조회할 페이지(1부터)
-        page_size: 페이지 크기
-        db: 데이터베이스 세션
-        current_user: 현재 로그인한 사용자
+    **Args**:
+    - `page` (int, optional): 조회할 페이지 번호 (1부터 시작). 기본값은 1입니다.
+    - `page_size` (int, optional): 페이지당 반환할 항목의 수. 기본값은 10이며, 최대 50까지 가능합니다.
 
-    Returns:
-        BookmarkListResponse: 북마크 목록과 페이징 정보
+    **Returns**:
+    - `BookmarkListResponse`: 북마크 목록 (`bookmarks`)과 페이지네이션 메타데이터 (`meta`)를 포함하는 응답 객체.
+
+    **Raises**:
+    - `HTTPException` (422): `page` 또는 `page_size` 파라미터가 유효하지 않은 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
     """
     logger.info(f"북마크 목록 조회 API 호출: user_id={current_user.id}, page={page}, page_size={page_size}")
 

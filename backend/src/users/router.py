@@ -34,7 +34,19 @@ router = APIRouter()
 @router.post("/login", response_model=LoginResponse)
 async def login(user: UserLogin, db: AsyncSession = Depends(get_db)):
     """
-    사용자 로그인을 처리하고 액세스 토큰을 반환합니다.
+    **역할**: 사용자 로그인을 처리하고 인증 토큰을 발급합니다.\n
+    **사용처**: 사용자가 이메일과 비밀번호를 사용하여 로그인할 때 호출됩니다.\n
+    **권한**: 없음 (인증 불필요)\n
+
+    **Args**:
+    - `user` (UserLogin): 사용자 로그인 정보 (이메일, 비밀번호).
+
+    **Returns**:
+    - `LoginResponse`: 액세스 토큰, 리프레시 토큰, 사용자 이름, 지역을 포함하는 응답 객체.
+
+    **Raises**:
+    - `HTTPException` (401): 사용자 이름 또는 비밀번호가 올바르지 않은 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     try:
         return await authenticate_user(user, db)
@@ -50,7 +62,19 @@ async def logout(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    사용자 로그아웃을 처리하고 토큰을 무효화합니다.
+    **역할**: 현재 로그인된 사용자를 로그아웃 처리하고 관련 토큰을 무효화합니다.\n
+    **사용처**: 사용자가 로그아웃을 요청할 때 호출됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
+
+    **Args**:
+    - `token` (str): 현재 사용 중인 액세스 토큰.
+
+    **Returns**:
+    - `dict`: 로그아웃 성공 메시지.
+
+    **Raises**:
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     await logout_user(db, current_user.id, token)
     return {"message": "로그아웃 되었습니다."}
@@ -63,7 +87,18 @@ async def read_users_me(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    현재 로그인된 사용자의 정보를 반환합니다.
+    **역할**: 현재 로그인된 사용자의 프로필 정보를 조회합니다.\n
+    **사용처**: 마이페이지 등에서 사용자 본인의 정보를 표시할 때 사용됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
+
+    **Args**:
+
+    **Returns**:
+    - `UserProfileResponse`: 사용자 프로필 정보.
+
+    **Raises**:
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     try:
         from .service import update_user_profile
@@ -90,12 +125,26 @@ async def update_me(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    단일 엔드포인트(멀티파트)로 프로필/프로필 이미지 업데이트.
-    규칙(파일 우선):
-      - image가 있으면 교체
-      - image가 없고 delete_profile_image=true면 삭제
-      - 그 외는 유지
-    텍스트 필드는 제공된 값만 부분 업데이트.
+    **역할**: 현재 로그인된 사용자의 프로필 정보 및 프로필 이미지를 업데이트합니다.\n
+    **사용처**: 마이페이지 등에서 사용자 본인의 프로필 정보를 수정할 때 사용됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
+
+    **Args**:
+    - `username` (str, optional): 변경할 사용자 이름.
+    - `bio` (str, optional): 변경할 자기소개.
+    - `email_opt_in` (bool, optional): 이메일 수신 동의 여부.
+    - `location` (str, optional): 변경할 지역 정보.
+    - `delete_profile_image` (bool, optional): 프로필 이미지 삭제 여부. `True`인 경우 현재 프로필 이미지를 삭제합니다.
+    - `image` (UploadFile, optional): 새로 업로드할 프로필 이미지 파일.
+
+    **Returns**:
+    - `UserProfileResponse`: 업데이트된 사용자 프로필 정보.
+
+    **Raises**:
+    - `HTTPException` (400): 이미지 파일이 아니거나 파일 크기 제한을 초과하는 경우.
+    - `HTTPException` (404): 사용자를 찾을 수 없는 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     try:
         payload = UserUpdateRequest(
@@ -133,8 +182,19 @@ async def delete_me(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    계정 삭제: 인증된 사용자의 계정을 삭제합니다.
-    실제 삭제를 수행하고 관련 토큰을 무효화합니다.
+    **역할**: 현재 로그인된 사용자의 계정을 삭제합니다.\n
+    **사용처**: 사용자가 회원 탈퇴를 요청할 때 호출됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
+
+    **Args**:
+
+    **Returns**:
+    - `SimpleMessage`: 계정 삭제 성공 메시지.
+
+    **Raises**:
+    - `HTTPException` (404): 사용자를 찾을 수 없는 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     try:
         await delete_user_account(db=db, user_id=current_user.id, access_token=token)
@@ -158,22 +218,21 @@ async def upload_profile_image(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    프로필 사진을 업로드합니다.
-    (S3 동작 테스트용)
+    **역할**: 현재 로그인된 사용자의 프로필 이미지를 S3에 업로드하고, 관련 정보를 데이터베이스에 저장합니다.\n
+    **사용처**: 사용자가 프로필 이미지를 변경하거나 새로 등록할 때 사용됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
 
-    동작 흐름:
-    1. 파일을 S3에 업로드 → S3 키 받기
-    2. Image 테이블에 S3 키 저장
-    3. User.profile_url에 백엔드 프록시 URL 저장
-    4. Presigned URL 생성하여 반환
+    **Args**:
+    - `file` (UploadFile): 업로드할 이미지 파일.
 
-    Args:
-        current_user: 현재 로그인한 사용자
-        file: 업로드할 이미지 파일
-        db: 데이터베이스 세션
+    **Returns**:
+    - `ProfileImageUploadResponse`: 업로드된 이미지의 Presigned URL과 S3 키를 포함하는 응답 객체.
 
-    Returns:
-        ProfileImageUploadResponse: 업로드 결과 (presigned URL 포함)
+    **Raises**:
+    - `HTTPException` (400): 이미지 파일이 아니거나 파일 크기 제한을 초과하는 경우.
+    - `HTTPException` (404): 사용자를 찾을 수 없는 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     try:
         # 이미지 파일 검증 (선택사항)
@@ -229,15 +288,19 @@ async def delete_profile_image(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    프로필 사진을 삭제합니다.
-    (S3 동작 테스트용)
+    **역할**: 현재 로그인된 사용자의 프로필 이미지를 삭제합니다.\n
+    **사용처**: 사용자가 프로필 이미지를 삭제할 때 사용됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
 
-    Args:
-        current_user: 현재 로그인한 사용자
-        db: 데이터베이스 세션
+    **Args**:
 
-    Returns:
-        dict: 삭제 결과 메시지
+    **Returns**:
+    - `dict`: 삭제 결과 메시지.
+
+    **Raises**:
+    - `HTTPException` (404): 사용자를 찾을 수 없는 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     try:
         success = await delete_profile_image_service(db=db, user_id=current_user.id)

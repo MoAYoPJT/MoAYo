@@ -30,20 +30,22 @@ async def register(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    역할: 새로운 사용자를 시스템에 등록합니다.
-    사용처: 사용자가 회원가입을 요청할 때 호출됩니다.
-    입력:
-    - username: 사용자 이름
-    - email: 이메일 주소
-    - password: 비밀번호
-    - confirmPassword: 비밀번호 확인
-    - email_opt_in: 이메일 수신 동의
-    - bio: 자기소개 (선택사항)
-    - region: 지역
-    - profile_image: 프로필 이미지 파일 (선택사항)
-    - db (AsyncSession): 데이터베이스 세션 의존성.
-    출력:
-    - User: 생성된 사용자 정보 (비밀번호 제외).
+    **역할**: 새로운 사용자를 시스템에 등록합니다.\n
+    **사용처**: 사용자가 회원가입을 요청할 때 호출됩니다.\n
+    **권한**: 없음 (인증 불필요)\n
+
+    **Args**:
+    - `username` (str): 사용자 이름.
+    - `email` (str): 이메일 주소.
+    - `password` (str): 비밀번호.
+    - `confirmPassword` (str): 비밀번호 확인.
+    - `email_opt_in` (bool): 이메일 수신 동의 여부.
+    - `bio` (str, optional): 자기소개 (선택 사항).
+    - `region` (str): 사용자 지역.
+    - `profile_image` (UploadFile, optional): 프로필 이미지 파일 (선택 사항).
+
+    **Returns**:
+    - `User`: 생성된 사용자 정보 (비밀번호 제외).
     """
     logger.info("사용자 등록 요청: %s", email)
 
@@ -65,9 +67,15 @@ async def register(
 @router.get("/username/check", status_code=status.HTTP_200_OK)
 async def check_username(username: str, db: AsyncSession = Depends(get_db)):
     """
-    사용자 이름이 사용 가능한지 확인합니다.
-    - 사용 가능: 200 OK와 함께 `{"available": True}`를 반환합니다.
-    - 사용 불가: 200 OK와 함께 `{"available": False}`를 반환합니다.
+    **역할**: 사용자 이름의 중복 여부를 확인합니다.\n
+    **사용처**: 회원가입 시 사용자 이름 입력 필드에서 실시간으로 중복 여부를 확인할 때 사용됩니다.\n
+    **권한**: 없음 (인증 불필요)\n
+
+    **Args**:
+    - `username` (str): 확인할 사용자 이름.
+
+    **Returns**:
+    - `dict`: `{"available": True}` (사용 가능) 또는 `{"available": False}` (사용 불가)를 반환합니다.
     """
     try:
         logger.info("사용자 이름 중복 확인 요청: %s", username)
@@ -87,7 +95,23 @@ async def change_password(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    현재 로그인된 사용자의 비밀번호를 변경합니다.
+    **역할**: 현재 로그인된 사용자의 비밀번호를 변경합니다.\n
+    **사용처**: 사용자가 마이페이지 등에서 비밀번호를 변경할 때 사용됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
+
+    **Args**:
+    - `body` (PasswordChangeRequest): 비밀번호 변경 요청 데이터.
+        - `old_password` (str): 현재 비밀번호.
+        - `new_password` (str): 새 비밀번호.
+        - `confirm_password` (str): 새 비밀번호 확인.
+
+    **Returns**:
+    - `SimpleMessage`: 성공 메시지.
+
+    **Raises**:
+    - `HTTPException` (400): 새 비밀번호가 이전 비밀번호와 동일하거나, 공백을 포함하는 경우.
+    - `HTTPException` (404): 사용자를 찾을 수 없는 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     # 간단한 정책 검증
     if body.old_password == body.new_password:
@@ -115,7 +139,20 @@ async def change_password(
 @router.post("/refresh", response_model=Token)
 async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends(get_db)):
     """
-    리프레시 토큰을 사용하여 새로운 액세스 토큰을 발급합니다.
+    **역할**: 리프레시 토큰을 사용하여 새로운 액세스 토큰을 발급합니다.\n
+    **사용처**: 액세스 토큰이 만료되었을 때, 사용자 재인증 없이 새로운 액세스 토큰을 얻기 위해 사용됩니다.\n
+    **권한**: 없음 (유효한 리프레시 토큰 필요)\n
+
+    **Args**:
+    - `request` (RefreshTokenRequest): 리프레시 토큰을 포함하는 요청 바디.
+        - `refresh_token` (str): 사용자에게 발급된 리프레시 토큰.
+
+    **Returns**:
+    - `Token`: 새로운 액세스 토큰과 리프레시 토큰을 포함하는 응답 객체.
+
+    **Raises**:
+    - `HTTPException` (401): 유효하지 않거나 만료된 리프레시 토큰인 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     try:
         result = await refresh_access_token(db=db, refresh_token_str=request.refresh_token)
