@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-
 @router.post("/bookmark", status_code=status.HTTP_201_CREATED, response_model=BookmarkCreateResponse)
 async def create_bookmark(
     announcement_id: int = Body(..., embed=True, description="북마크할 공지사항 ID"),

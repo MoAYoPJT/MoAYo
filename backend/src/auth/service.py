@@ -7,7 +7,9 @@ from uuid import uuid4
 
 import jwt
 from sqlalchemy import select
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, update, delete
+
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from typing import Optional
@@ -22,6 +24,7 @@ from .exceptions import DuplicateUsernameException, DuplicateEmailException, Pas
 from ..aws.s3_service import upload_profile_image, extract_s3_key_from_url
 from ..announcements.models import RegionCode
 from ..users.models import Image
+from .utils import verify_password, get_password_hash
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -59,6 +62,7 @@ async def save_refresh_token(db: AsyncSession, user_id: int, refresh_token: str)
     fingerprint = token_fingerprint(refresh_token)
 
     # 동일 사용자의 기존 토큰들을 무효화
+
     await db.execute(
         RefreshToken.__table__.update()
         .where(RefreshToken.user_id == user_id)
@@ -144,7 +148,9 @@ async def revoke_refresh_token(db: AsyncSession, user_id: int) -> None:
     :param user_id: 사용자 ID
     """
     await db.execute(
-        RefreshToken.__table__.update().where(RefreshToken.user_id == user_id).values(is_revoked=True)
+        RefreshToken.__table__.update()
+        .where(RefreshToken.user_id == user_id)
+        .values(is_revoked=True)
     )
     await db.commit()
 
@@ -293,7 +299,7 @@ async def cleanup_expired_blacklist_tokens(db: AsyncSession) -> int:
     stmt = delete(TokenBlacklist).where(TokenBlacklist.expires_at < now)
     result = await db.execute(stmt)
     await db.commit()
-    deleted_count = result.rowcount
+    deleted_count = result.rowcount # type: ignore
     if deleted_count > 0:
         logger.info("%d개의 만료된 블랙리스트 토큰이 삭제되었습니다.", deleted_count)
     return deleted_count
@@ -312,7 +318,6 @@ async def change_user_password(db: AsyncSession, user_id: int, old_password: str
     :raises PasswordNotMatchException: 기존 비밀번호가 틀렸거나, 새 비밀번호와 확인 비밀번호가 불일치할 때
     :raises ValueError: 해당 사용자를 찾을 수 없을 때
     """
-    from .utils import verify_password, get_password_hash
 
     # 새 비밀번호와 확인 비밀번호가 일치하는지 확인
     if new_password != confirm_password:
@@ -328,6 +333,7 @@ async def change_user_password(db: AsyncSession, user_id: int, old_password: str
         # 기존 비밀번호 확인
         if not verify_password(old_password, db_user.password_hash):
             logger.warning("비밀번호 불일치: user_id=%d", user_id)
+
             from .exceptions import PasswordNotMatchException
             raise PasswordNotMatchException()
 

@@ -82,7 +82,8 @@ async def get_sites(
     - `HTTPException` (403): 관리자 권한이 없는 경우.
     - `HTTPException` (500): 데이터베이스 오류 등 예상치 못한 서버 오류 발생 시.
     """
-    logger.info(f"사이트 목록 조회 API 호출: admin_user={admin_user.username}, page={pagination['page']}, page_size={pagination['limit']}, is_active={filters['is_active']}")
+    page = (pagination['skip'] // pagination['limit']) + 1
+    logger.info(f"사이트 목록 조회 API 호출: admin_user={admin_user.username}, page={page}, page_size={pagination['limit']}, is_active={filters['is_active']}")
 
     skip = pagination["skip"]
     limit = pagination["limit"]
