@@ -42,7 +42,7 @@ class SiteCreateRequest(BaseModel):
     """크롤링 사이트 생성 요청 스키마"""
     name: str = Field(..., min_length=1, max_length=255, description="사이트명")
     base_url: str = Field(..., description="사이트 URL")
-    region_code: Optional[str] = Field(None, description="지역 코드")
+    region_name: Optional[str] = Field(None, description="지역명")
     crawl_rule_json: Optional[Dict[str, Any]] = Field(default=None, description="크롤링 규칙 JSON")
     # 중첩 생성용: 하위 크롤링 대상 게시판들
     crawling_sites: Optional[List[CrawlingSiteCreateItem]] = Field(default=None, description="생성 시 함께 추가할 크롤링 대상들")
@@ -91,7 +91,7 @@ class SiteResponse(BaseModel):
     id: int = Field(..., description="크롤링 사이트 ID")
     name: str = Field(..., description="사이트 표시명")
     base_url: str = Field(..., description="목록 기준 URL")
-    region_code: Optional[str] = Field(None, description="지자체/동/면/읍 코드")
+    region_name: Optional[str] = Field(None, description="지역명")
     crawl_rule_json: Optional[Dict[str, Any]] = Field(None, description="크롤링 규칙 JSON")
     created_at: datetime = Field(..., description="생성 시각")
     updated_at: datetime = Field(..., description="수정 시각")
@@ -104,7 +104,7 @@ class SiteUpdateRequest(BaseModel):
     """크롤링 사이트 수정 요청 스키마"""
     name: Optional[str] = Field(None, min_length=1, max_length=255, description="사이트명")
     base_url: Optional[str] = Field(None, description="사이트 URL")
-    region_code: Optional[str] = Field(None, description="지역 코드")
+    region_name: Optional[str] = Field(None, description="지역 코드")
     crawl_rule_json: Optional[Dict[str, Any]] = Field(None, description="크롤링 규칙 JSON")
     # 중첩 수정용: 하위 크롤링 대상 게시판들(없으면 변경하지 않음)
     crawling_sites: Optional[List[CrawlingSiteUpsertItem]] = Field(default=None, description="하위 크롤링 대상 upsert 및 삭제 반영 목록")

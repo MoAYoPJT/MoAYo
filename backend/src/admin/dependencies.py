@@ -20,7 +20,7 @@ async def get_site_by_id_dependency(
         db: 데이터베이스 세션
 
     Returns:
-        schemas.SiteResponse: 사이트 정보
+        SiteResponse: 사이트 정보
 
     Raises:
         SiteNotFoundException: 사이트를 찾을 수 없을 때
@@ -31,23 +31,24 @@ async def get_site_by_id_dependency(
     return schemas.SiteResponse.model_validate(site)
 
 def get_pagination_params(
-    skip: int = Query(0, ge=0, description="건너뛸 개수"),
-    limit: int = Query(constants.DEFAULT_PAGE_SIZE, ge=1, le=constants.MAX_PAGE_SIZE, description="조회할 개수")
+    page: int = Query(1, ge=1, description="페이지 번호 (1부터 시작)"),
+    page_size: int = Query(constants.DEFAULT_PAGE_SIZE, ge=1, le=constants.MAX_PAGE_SIZE, description="페이지당 항목 수")
 ) -> dict:
     """
     페이지네이션 파라미터 의존성
 
     Args:
-        skip: 건너뛸 개수
-        limit: 조회할 개수
+        page (int): 조회할 페이지 번호 (1부터 시작).
+        page_size (int): 페이지당 반환할 항목의 수.
 
     Returns:
-        dict: 페이지네이션 파라미터
+        dict: 페이지네이션 파라미터 (skip, limit).
 
     Note:
         I/O 작업이 없으므로 동기 함수로 정의
     """
-    return {"skip": skip, "limit": limit}
+    skip = (page - 1) * page_size
+    return {"skip": skip, "limit": page_size}
 
 def get_site_filter_params(
     is_active: Optional[bool] = Query(None, description="활성 상태 필터")
@@ -71,9 +72,8 @@ async def get_admin_user(
 ) -> User:
     """
     관리자 권한 확인 의존성
-
     Args:
-        current_user: 현재 로그인된 사용자
+        Bearer Token - 헤더: 현재 로그인한 사용자 정보
 
     Returns:
         User: 관리자 사용자
