@@ -152,7 +152,7 @@ const FestivalDetailPage = () => {
 
   return (
     <Container maxW="4xl" py={8}>
-      <VStack gap={6} align="stretch">
+      <VStack gap={0} align="stretch">
         {/* Breadcrumb */}
         <Box px={{ base: 4, md: 8 }}>
           <Breadcrumb.Root>
@@ -160,7 +160,8 @@ const FestivalDetailPage = () => {
               <Breadcrumb.Item>
                 <Breadcrumb.Link
                   href="/"
-                  color="gray.800"
+                  color="gray.500"
+                  _hover={{ color: 'brand.500' }}
                   onClick={(e) => {
                     e.preventDefault();
                     navigate('/');
@@ -169,11 +170,14 @@ const FestivalDetailPage = () => {
                   홈
                 </Breadcrumb.Link>
               </Breadcrumb.Item>
-              <Breadcrumb.Separator>{'>'}</Breadcrumb.Separator>
+              <Breadcrumb.Separator color="gray.700">
+                {'>'}
+              </Breadcrumb.Separator>
               <Breadcrumb.Item>
                 <Breadcrumb.Link
                   href="/festival"
-                  color="gray.800"
+                  color="gray.500"
+                  _hover={{ color: 'brand.500' }}
                   onClick={(e) => {
                     e.preventDefault();
                     navigate('/festival');

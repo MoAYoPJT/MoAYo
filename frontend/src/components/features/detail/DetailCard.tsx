@@ -97,7 +97,7 @@ const DetailCard = ({
             <HStack gap={{ base: 4, md: 8 }} flexWrap="wrap">
               {/* 작성일 */}
               <HStack gap="65px">
-                <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                <Text color="gray.400" fontWeight="medium" minW="fit-content">
                   작성일
                 </Text>
                 <Text color="gray.700">{date}</Text>
@@ -106,7 +106,7 @@ const DetailCard = ({
               {/* 출처 */}
               {source && (
                 <HStack gap="65px">
-                  <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                  <Text color="gray.400" fontWeight="medium" minW="fit-content">
                     출처
                   </Text>
                   <Link
@@ -128,7 +128,7 @@ const DetailCard = ({
             {/* 오른쪽: 조회수 */}
             {views && (
               <HStack gap="65px">
-                <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                <Text color="gray.400" fontWeight="medium" minW="fit-content">
                   조회수
                 </Text>
                 <Text color="gray.700">{views.toLocaleString()}회</Text>
