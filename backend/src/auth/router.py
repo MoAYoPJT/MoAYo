@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..database import get_db
 from .models import User as DBUser
 from .schemas import UserCreate, User, Token, PasswordChangeRequest, SimpleMessage, RefreshTokenRequest
-from .service import create_user, is_username_taken, change_user_password, refresh_access_token
+from .service import create_user, is_username_taken, is_email_taken, change_user_password, refresh_access_token
 from ..auth.dependencies import get_current_user
 
 # 로거 설정
@@ -85,6 +85,24 @@ async def check_username(username: str, db: AsyncSession = Depends(get_db)):
         return {"available": True}
     except Exception as e:
         logger.error("사용자 이름 중복 확인 실패: %s", e)
+        raise HTTPException(status_code=500, detail="서버 오류")
+
+
+@router.get("/email/check", status_code=status.HTTP_200_OK)
+async def check_email(email: str, db: AsyncSession = Depends(get_db)):
+    """
+    이메일이 사용 가능한지 확인합니다.
+    - 사용 가능: 200 OK와 함께 `{"available": True}`를 반환합니다.
+    - 사용 불가: 200 OK와 함께 `{"available": False}`를 반환합니다.
+    """
+    try:
+        logger.info("이메일 중복 확인 요청: %s", email)
+        is_taken = await is_email_taken(db=db, email=email)
+        if is_taken:
+            return {"available": False}
+        return {"available": True}
+    except Exception as e:
+        logger.error("이메일 중복 확인 실패: %s", e)
         raise HTTPException(status_code=500, detail="서버 오류")
 
 
