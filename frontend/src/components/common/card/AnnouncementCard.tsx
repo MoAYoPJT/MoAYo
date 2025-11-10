@@ -56,13 +56,14 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
                 {source && (
                   <Tag.Root
                     size="sm"
-                    bg="#FF6600"
+                    bg="brand.500"
                     color="white"
                     borderRadius="full"
                     border="none"
                     flexShrink={0}
                     px="20px"
                     h="30px"
+                    boxShadow="none"
                   >
                     {source}
                   </Tag.Root>
