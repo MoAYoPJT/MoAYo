@@ -36,7 +36,10 @@ async def get_keyword_list_response(db: AsyncSession) -> KeywordListResponse:
 
     logger.info("키워드 목록 조회: count=%d", len(keywords))
     return KeywordListResponse(
-        keywords=[KeywordItem.model_validate(keyword) for keyword in keywords]
+        keywords=[
+            KeywordItem(id=keyword.id, keyword=keyword.keyword, is_subscribed=False)
+            for keyword in keywords
+        ]
     )
 
 
@@ -48,23 +51,34 @@ async def get_user_keyword_subscriptions(
     """
     logger.info("사용자 키워드 구독 목록 조회: user_id=%d", user_id)
 
-    stmt = (
-        select(Keyword)
-        .join(Subscription, Subscription.keyword_id == Keyword.id)
-        .where(Subscription.user_id == user_id)
-        .order_by(Keyword.keyword.asc())
+    # 전체 키워드 조회
+    all_keywords_stmt = select(Keyword).order_by(Keyword.keyword.asc())
+    all_keywords_result = await db.execute(all_keywords_stmt)
+    all_keywords = all_keywords_result.scalars().all()
+
+    # 사용자가 구독 중인 키워드 ID 조회
+    subscribed_stmt = select(Subscription.keyword_id).where(
+        Subscription.user_id == user_id
     )
-    result = await db.execute(stmt)
-    keywords = result.scalars().unique().all()
+    subscribed_result = await db.execute(subscribed_stmt)
+    subscribed_keyword_ids = set(subscribed_result.scalars().all())
 
     logger.info(
-        "사용자 키워드 구독 목록 조회 완료: user_id=%d, count=%d",
+        "사용자 키워드 구독 목록 조회 완료: user_id=%d, total=%d, subscribed=%d",
         user_id,
-        len(keywords),
+        len(all_keywords),
+        len(subscribed_keyword_ids),
     )
 
     return KeywordListResponse(
-        keywords=[KeywordItem.model_validate(keyword) for keyword in keywords]
+        keywords=[
+            KeywordItem(
+                id=keyword.id,
+                keyword=keyword.keyword,
+                is_subscribed=keyword.id in subscribed_keyword_ids,
+            )
+            for keyword in all_keywords
+        ]
     )
 
 

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 class KeywordItem(BaseModel):
     id: int = Field(..., description="키워드 ID")
     keyword: str = Field(..., description="키워드 명")
+    is_subscribed: bool = Field(False, description="사용자의 구독 여부")
 
     class Config:
         from_attributes = True
