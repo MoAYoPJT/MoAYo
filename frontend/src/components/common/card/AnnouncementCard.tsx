@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
 import { Card, Text, Tag, HStack, VStack, Image, Box } from '@chakra-ui/react';
+import { formatRegionSource } from '@/utils/regionUtils';
 
 export interface AnnouncementCardProps {
   title: string;
@@ -17,6 +18,8 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
     { title, content, date, source, thumbnailUrl, onClick, className, style },
     ref
   ) => {
+    const displaySource = source ? formatRegionSource(source) : undefined;
+
     return (
       <Card.Root
         ref={ref}
@@ -53,7 +56,7 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
                 >
                   {title}
                 </Card.Title>
-                {source && (
+                {displaySource && (
                   <Tag.Root
                     size="sm"
                     bg="brand.500"
@@ -65,7 +68,7 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
                     h="30px"
                     boxShadow="none"
                   >
-                    {source}
+                    {displaySource}
                   </Tag.Root>
                 )}
               </HStack>
