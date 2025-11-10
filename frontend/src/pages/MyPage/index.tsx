@@ -20,9 +20,8 @@ import BaseButton from '@/components/common/basebutton/BaseButton';
 import RegionSelector from '@/components/common/region/RegionSelector';
 import {
   getUserProfile,
-  uploadProfileImage,
   updateUserProfile,
-  deleteProfileImage,
+  type UpdateProfilePayload,
 } from '@/api/users';
 import { parseRegionFromAPI, formatRegionForAPI } from '@/utils/region';
 import { useAuthStore } from '@/stores/authStore';
@@ -61,6 +60,8 @@ const MyPageHome = () => {
   // 서버 전송용 파일 객체
   const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [shouldDeleteProfileImage, setShouldDeleteProfileImage] =
+    useState(false);
 
   // 프로필 정보 조회
   useEffect(() => {
@@ -89,6 +90,8 @@ const MyPageHome = () => {
         setOriginalProfile(profileData);
         // 프로필 이미지가 있으면 미리보기 초기화
         setProfileImagePreview(profileData.profileUrl);
+        setProfileImageFile(null);
+        setShouldDeleteProfileImage(false);
       } catch (error) {
         console.error('프로필 정보 조회 실패:', error);
       } finally {
@@ -120,6 +123,7 @@ const MyPageHome = () => {
 
     // 파일 객체 저장
     setProfileImageFile(file);
+    setShouldDeleteProfileImage(false);
 
     // 미리보기용 Base64 변환
     setIsUploading(true);
@@ -127,6 +131,7 @@ const MyPageHome = () => {
     reader.onload = (e) => {
       const previewUrl = e.target?.result as string;
       setProfileImagePreview(previewUrl);
+      setProfile((prev) => ({ ...prev, profileUrl: previewUrl }));
       setIsUploading(false);
     };
     reader.onerror = () => {
@@ -137,28 +142,18 @@ const MyPageHome = () => {
   };
 
   // 이미지 삭제 핸들러
-  const handleRemoveImage = async () => {
-    try {
-      // 서버에 이미지가 있는 경우에만 삭제 API 호출
-      if (originalProfile?.profileUrl) {
-        await deleteProfileImage();
-      }
+  const handleRemoveImage = () => {
+    setProfileImagePreview(null);
+    setProfileImageFile(null);
+    setProfile((prev) => ({ ...prev, profileUrl: null }));
+    setShouldDeleteProfileImage(true);
 
-      // 로컬 상태 업데이트
-      setProfileImagePreview(null);
-      setProfileImageFile(null);
-      setProfile((prev) => ({ ...prev, profileUrl: null }));
-
-      // 파일 입력 초기화
-      const fileInput = document.getElementById(
-        'profile-image-upload'
-      ) as HTMLInputElement;
-      if (fileInput) {
-        fileInput.value = '';
-      }
-    } catch (error) {
-      console.error('프로필 이미지 삭제 실패:', error);
-      alert('프로필 이미지 삭제에 실패했습니다.');
+    // 파일 입력 초기화
+    const fileInput = document.getElementById(
+      'profile-image-upload'
+    ) as HTMLInputElement;
+    if (fileInput) {
+      fileInput.value = '';
     }
   };
 
@@ -414,35 +409,6 @@ const MyPageHome = () => {
               onClick={async () => {
                 try {
                   setIsLoading(true);
-
-                  // 프로필 이미지가 있으면 먼저 업로드
-                  let finalProfileUrl = profile.profileUrl;
-                  if (profileImageFile) {
-                    try {
-                      const result = await uploadProfileImage(profileImageFile);
-                      // 업로드 성공 후 프로필 상태 업데이트
-                      finalProfileUrl = result.profile_url;
-                      setProfile((prev) => ({
-                        ...prev,
-                        profileUrl: finalProfileUrl,
-                      }));
-                      setProfileImagePreview(finalProfileUrl);
-                      setProfileImageFile(null);
-                    } catch (error) {
-                      console.error('프로필 이미지 업로드 실패:', error);
-                      alert('프로필 이미지 업로드에 실패했습니다.');
-                      setIsLoading(false);
-                      return;
-                    }
-                  } else if (
-                    profileImagePreview === null &&
-                    originalProfile?.profileUrl !== null
-                  ) {
-                    // 이미지가 삭제된 경우 (이미지 삭제 처리)
-                    finalProfileUrl = null;
-                    setProfile((prev) => ({ ...prev, profileUrl: null }));
-                  }
-
                   // 지역 정보를 문자열로 변환
                   const locationString = formatRegionForAPI(
                     profile.province,
@@ -450,36 +416,48 @@ const MyPageHome = () => {
                     ' '
                   );
 
-                  // 프로필 수정 API 호출
-                  const updateData = {
+                  const payload: UpdateProfilePayload = {
                     username: profile.name,
                     bio: profile.introduction,
                     email_opt_in: profile.emailNotification,
                     location: locationString || null,
                   };
 
-                  const updatedUserResponse = await updateUserProfile(
-                    updateData
-                  );
-                  if (updatedUserResponse?.profile_url) {
-                    finalProfileUrl = updatedUserResponse.profile_url;
+                  if (profileImageFile) {
+                    payload.image = profileImageFile;
+                  } else if (shouldDeleteProfileImage) {
+                    payload.delete_profile_image = true;
                   }
 
-                  // 업데이트 성공 후 원본 프로필 업데이트
-                  const updatedProfile = {
-                    ...profile,
-                    profileUrl: finalProfileUrl,
+                  const updatedUserResponse = await updateUserProfile(payload);
+
+                  const parsedRegion = updatedUserResponse.location
+                    ? parseRegionFromAPI(updatedUserResponse.location, ' ')
+                    : { province: [], district: [] };
+
+                  const updatedProfile: ProfileData = {
+                    name: updatedUserResponse.username || '',
+                    email: updatedUserResponse.email || profile.email,
+                    introduction: updatedUserResponse.bio || '',
+                    province: parsedRegion.province,
+                    district: parsedRegion.district,
+                    emailNotification:
+                      updatedUserResponse.email_opt_in ?? false,
+                    profileUrl: updatedUserResponse.profile_url,
                   };
+
                   setOriginalProfile(updatedProfile);
                   setProfile(updatedProfile);
-                  setProfileImagePreview(finalProfileUrl ?? null);
+                  setProfileImagePreview(updatedUserResponse.profile_url);
+                  setProfileImageFile(null);
+                  setShouldDeleteProfileImage(false);
 
                   updateAuthUser({
-                    username: updatedProfile.name,
-                    profile_url: finalProfileUrl ?? null,
-                    bio: updatedProfile.introduction,
-                    email_opt_in: updatedProfile.emailNotification,
-                    location: locationString || null,
+                    username: updatedUserResponse.username,
+                    profile_url: updatedUserResponse.profile_url,
+                    bio: updatedUserResponse.bio,
+                    email_opt_in: updatedUserResponse.email_opt_in,
+                    location: updatedUserResponse.location,
                   });
                 } catch (error) {
                   console.error('프로필 수정 실패:', error);
