@@ -1,6 +1,6 @@
-import { Box, Text, Stack, VStack, Separator, Flex } from '@chakra-ui/react';
+import { Box, Text, Stack, VStack, Flex } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import {
   getAllFestivals as getAllFestivalsMock,
@@ -16,11 +16,14 @@ import { useRegionStore } from '@/stores/regionStore';
 
 const FestivalListPage = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [festivals, setFestivals] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 10;
+  const pageSize = 2;
+
+  // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
+  const currentPage = Number(searchParams.get('page')) || 1;
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
@@ -103,8 +106,8 @@ const FestivalListPage = () => {
         </Box>
 
         {/* 축제 목록 */}
-        <Stack gap={4}>
-          {festivals.map((f, index) => (
+        <Stack gap={0}>
+          {festivals.map((f) => (
             <Box key={f.id}>
               <AnnouncementCard
                 title={f.title}
@@ -114,9 +117,6 @@ const FestivalListPage = () => {
                 thumbnailUrl={f.thumbnail_url || ''}
                 onClick={() => navigate(`/festival/${f.id}`)}
               />
-              {index !== festivals.length - 1 && (
-                <Separator my={4} borderColor="gray.200" />
-              )}
             </Box>
           ))}
         </Stack>
@@ -136,7 +136,9 @@ const FestivalListPage = () => {
               count={totalCount}
               pageSize={pageSize}
               page={currentPage}
-              onPageChange={(page) => setCurrentPage(page)}
+              onPageChange={(page) => {
+                setSearchParams({ page: String(page) });
+              }}
             />
           </Flex>
         )}
