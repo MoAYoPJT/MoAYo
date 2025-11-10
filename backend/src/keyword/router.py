@@ -33,6 +33,24 @@ async def list_keywords(db: AsyncSession = Depends(get_db)):
     return await service.get_keyword_list_response(db)
 
 
+@router.get(
+    "/keywords/subscriptions",
+    response_model=schemas.KeywordListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="사용자 구독 키워드 목록 조회",
+)
+async def list_my_keywords(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    현재 로그인한 사용자가 구독한 키워드 목록을 조회합니다.
+    """
+    return await service.get_user_keyword_subscriptions(
+        db=db, user_id=current_user.id
+    )
+
+
 @router.post(
     "/keywords/subscriptions",
     response_model=schemas.KeywordSubscribeResult,

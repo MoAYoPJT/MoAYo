@@ -40,6 +40,34 @@ async def get_keyword_list_response(db: AsyncSession) -> KeywordListResponse:
     )
 
 
+async def get_user_keyword_subscriptions(
+    db: AsyncSession, user_id: int
+) -> KeywordListResponse:
+    """
+    사용자가 구독 중인 키워드 목록을 조회하여 응답 스키마 형태로 반환한다.
+    """
+    logger.info("사용자 키워드 구독 목록 조회: user_id=%d", user_id)
+
+    stmt = (
+        select(Keyword)
+        .join(Subscription, Subscription.keyword_id == Keyword.id)
+        .where(Subscription.user_id == user_id)
+        .order_by(Keyword.keyword.asc())
+    )
+    result = await db.execute(stmt)
+    keywords = result.scalars().unique().all()
+
+    logger.info(
+        "사용자 키워드 구독 목록 조회 완료: user_id=%d, count=%d",
+        user_id,
+        len(keywords),
+    )
+
+    return KeywordListResponse(
+        keywords=[KeywordItem.model_validate(keyword) for keyword in keywords]
+    )
+
+
 async def subscribe_keywords(
     db: AsyncSession, user_id: int, payload: KeywordSubscribeRequest
 ) -> KeywordSubscribeResult:
