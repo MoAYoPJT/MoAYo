@@ -1,7 +1,6 @@
 ﻿import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import {
-  Button,
   Container,
   HStack,
   VStack,
@@ -12,6 +11,7 @@ import {
 } from '@chakra-ui/react';
 import DetailCard from '@/components/features/detail/DetailCard';
 import ImageCarousel from '@/components/features/detail/ImageCarousel';
+import BaseButton from '@/components/common/basebutton/BaseButton';
 import { getAnnouncementDetailMock, type MainItem } from '@/mocks/api';
 import { getAnnouncementDetail } from '@/api/announcements';
 import { getSourceNameFromUrl } from '@/utils/sourceUtils';
@@ -111,9 +111,9 @@ const FestivalDetailPage = () => {
           <Text textStyle="body-md" color="gray.600" mb={4}>
             요청하신 축제가 존재하지 않습니다.
           </Text>
-          <Button onClick={() => navigate('/festival')}>
+          <BaseButton w="auto" onClick={() => navigate('/festival')}>
             목록으로 돌아가기
-          </Button>
+          </BaseButton>
         </Box>
       </Container>
     );
@@ -210,24 +210,42 @@ const FestivalDetailPage = () => {
           )}
         </DetailCard>
         {(detailProps.onViewAllPosts || sourceUrl) && (
-          <HStack gap={3} justify="center">
-            {detailProps.onViewAllPosts && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={detailProps.onViewAllPosts}
-              >
-                전체 게시글 보기
-              </Button>
-            )}
+          <HStack gap={10} justify="center" mt={6}>
             {sourceUrl && (
-              <Button
+              <BaseButton
                 variant="outline"
-                size="sm"
+                colorPalette="gray"
+                size="md"
+                w="auto"
+                px="44px"
+                color="gray.600"
+                _hover={{
+                  color: 'brand.500',
+                  borderColor: 'brand.500',
+                  bg: 'transparent',
+                }}
                 onClick={() => window.open(sourceUrl, '_blank')}
               >
-                원본 공지글 보러가기
-              </Button>
+                원본 보러가기
+              </BaseButton>
+            )}
+            {detailProps.onViewAllPosts && (
+              <BaseButton
+                variant="outline"
+                colorPalette="gray"
+                size="md"
+                w="auto"
+                px="44px"
+                color="gray.600"
+                _hover={{
+                  color: 'brand.500',
+                  borderColor: 'brand.500',
+                  bg: 'transparent',
+                }}
+                onClick={detailProps.onViewAllPosts}
+              >
+                전체 행사 보기
+              </BaseButton>
             )}
           </HStack>
         )}
