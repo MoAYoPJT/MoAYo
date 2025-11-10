@@ -8,6 +8,10 @@ from uuid import uuid4
 import jwt
 from sqlalchemy import select
 from sqlalchemy import select, or_, update, delete
+import random
+import smtplib
+import ssl
+from email.message import EmailMessage
 
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,9 +19,22 @@ from sqlalchemy.orm import selectinload
 from typing import Optional
 from fastapi import HTTPException, status
 
-from .config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
-from .models import TokenBlacklist, RefreshToken
+from .config import (
+    SECRET_KEY,
+    ALGORITHM,
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+    VERIFICATION_CODE_EXPIRE_MINUTES,
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_USER,
+    SMTP_PASSWORD,
+    FROM_EMAIL,
+    REDIS_URL,
+)
+from .models import TokenBlacklist
 from .models import User as DBUser, RefreshToken
+import redis.asyncio as aioredis
 from .schemas import UserCreate
 from .utils import get_password_hash, verify_password, now_utc, token_fingerprint
 from .exceptions import DuplicateUsernameException, DuplicateEmailException, PasswordNotMatchException
@@ -28,6 +45,14 @@ from .utils import verify_password, get_password_hash
 
 # 로거 설정
 logger = logging.getLogger(__name__)
+
+# Redis: 인증 코드 저장용 클라이언트 (지연 초기화)
+redis_client = None
+if REDIS_URL:
+    try:
+        redis_client = aioredis.from_url(REDIS_URL, encoding="utf-8", decode_responses=True)
+    except Exception:
+        logger.exception("Redis 초기화 실패: %s", REDIS_URL)
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     """
@@ -274,6 +299,107 @@ async def is_email_taken(db: AsyncSession, email: str) -> bool:
     if user:
         return True
     return False
+
+
+def _generate_verification_code(length: int = 6) -> str:
+    """주어진 자리수 길이의 숫자형 인증 코드를 생성합니다."""
+    range_start = 10 ** (length - 1)
+    range_end = (10 ** length) - 1
+    return str(random.randint(range_start, range_end))
+
+
+async def send_email_verification_code(db: AsyncSession, email: str) -> None:
+    """
+    인증 코드를 생성하여 Redis에 저장하고 이메일로 전송합니다.
+
+    이메일 전송에 실패하면 HTTPException(500)을 발생시킵니다.
+    """
+    code = _generate_verification_code(6)
+
+    # 인증 코드를 Redis에 만료 시간과 함께 저장
+    if not redis_client:
+        logger.error("REDIS_URL이 설정되어 있지 않아 인증 코드를 저장할 수 없습니다.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 준비가 되어있지 않습니다.")
+
+    redis_key = f"email_verif:{email}"
+    try:
+        await redis_client.set(redis_key, code, ex=VERIFICATION_CODE_EXPIRE_MINUTES * 60)
+    except Exception as e:
+        logger.exception("Redis에 인증 코드 저장 실패: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 오류")
+
+    # 이메일 내용 구성
+    subject = "[서비스] 이메일 인증 코드"
+    body = (
+        f"안녕하세요. 회원가입을 위한 인증 코드입니다.\n\n"
+        f"인증 코드: {code}\n"
+        f"해당 코드는 {VERIFICATION_CODE_EXPIRE_MINUTES}분간 유효합니다. 다른 사람과 공유하지 마세요.\n"
+    )
+
+    if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
+        logger.warning("SMTP 설정이 되어있지 않습니다. 이메일 전송을 스킵합니다. email=%s code=%s", email, code)
+        return
+
+    msg = EmailMessage()
+    msg.set_content(body)
+    msg["Subject"] = subject
+    msg["From"] = FROM_EMAIL or SMTP_USER
+    msg["To"] = email
+
+    try:
+        context = ssl.create_default_context()
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.starttls(context=context)
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.send_message(msg)
+        logger.info("인증 이메일 전송 완료: %s", email)
+    except Exception as e:
+        logger.exception("이메일 전송 실패: %s", str(e))
+        # 전송 실패 시 오류를 호출자에게 전달합니다.
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="이메일 전송에 실패했습니다.")
+
+
+async def verify_email_code(db: AsyncSession, email: str, code: str) -> bool:
+    """
+    이메일에 대한 인증 코드를 검증합니다. 검증 성공 시 Redis의 코드를 삭제하고,
+    해당 이메일로 등록된 사용자가 있으면 `is_email_verified`를 True로 설정합니다.
+
+    유효하지 않거나 만료된 코드인 경우 HTTPException(400)을 발생시킵니다.
+    검증 성공 시 True를 반환합니다.
+    """
+    if not redis_client:
+        logger.error("REDIS_URL이 설정되어 있지 않아 인증을 검증할 수 없습니다.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 준비가 되어있습니다.")
+
+    redis_key = f"email_verif:{email}"
+    try:
+        stored = await redis_client.get(redis_key)
+    except Exception as e:
+        logger.exception("Redis에서 인증 코드 조회 실패: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 오류")
+
+    if not stored:
+        # 없음 또는 만료된 경우
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="유효하지 않거나 만료된 인증 코드입니다.")
+
+    if stored != code:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="유효하지 않은 인증 코드입니다.")
+
+    # delete key to mark used
+    try:
+        await redis_client.delete(redis_key)
+    except Exception:
+        logger.exception("Redis에서 인증 코드 삭제 중 오류 발생: %s", email)
+
+    # If a user exists with that email, mark is_email_verified
+    user_result = await db.execute(select(DBUser).where(DBUser.email == email))
+    db_user = user_result.scalars().first()
+    if db_user:
+        db_user.is_email_verified = True
+        await db.commit()
+
+    logger.info("이메일 인증 성공: %s", email)
+    return True
 
 async def add_token_to_blacklist(db: AsyncSession, token: str) -> None:
     """

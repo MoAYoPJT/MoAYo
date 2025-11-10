@@ -20,7 +20,7 @@ class UserCreate(UserBase):
     """
     password: str
     confirmPassword: str
-    email_opt_in: bool # This should probably be email_opt_in to match the model
+    email_opt_in: bool # 모델 필드와 일치하도록 email_opt_in 사용
     bio: Optional[str] = None
     region: str
     profile_image: Optional[UploadFile] = None
@@ -55,6 +55,28 @@ class RefreshTokenRequest(BaseModel):
     리프레시 토큰 요청 스키마
     """
     refresh_token: str
+
+
+class SendEmailCodeRequest(BaseModel):
+    """이메일로 인증 코드를 전송할 때 사용할 요청 스키마"""
+    email: EmailStr
+
+
+class SendEmailCodeResponse(BaseModel):
+    """인증 코드 전송 성공 응답"""
+    message: str
+
+
+class VerifyEmailCodeRequest(BaseModel):
+    """인증 코드 검증 요청"""
+    email: EmailStr
+    code: str
+
+
+class VerifyEmailCodeResponse(BaseModel):
+    """인증 코드 검증 결과"""
+    verified: bool
+    message: str
 
 class TokenData(BaseModel):
     """

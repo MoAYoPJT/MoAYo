@@ -8,8 +8,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from .models import User as DBUser
-from .schemas import UserCreate, User, Token, PasswordChangeRequest, SimpleMessage, RefreshTokenRequest
-from .service import create_user, is_username_taken, is_email_taken, change_user_password, refresh_access_token
+from .schemas import (
+    UserCreate,
+    User,
+    Token,
+    PasswordChangeRequest,
+    SimpleMessage,
+    RefreshTokenRequest,
+    SendEmailCodeRequest,
+    SendEmailCodeResponse,
+    VerifyEmailCodeRequest,
+    VerifyEmailCodeResponse,
+)
+from .service import (
+    create_user,
+    is_username_taken,
+    is_email_taken,
+    change_user_password,
+    refresh_access_token,
+    send_email_verification_code,
+    verify_email_code,
+)
 from ..auth.dependencies import get_current_user
 
 # 로거 설정
@@ -103,6 +122,32 @@ async def check_email(email: str, db: AsyncSession = Depends(get_db)):
         return {"available": True}
     except Exception as e:
         logger.error("이메일 중복 확인 실패: %s", e)
+        raise HTTPException(status_code=500, detail="서버 오류")
+
+
+@router.post("/email/send-code", response_model=SendEmailCodeResponse, status_code=status.HTTP_200_OK)
+async def send_email_code(body: SendEmailCodeRequest, db: AsyncSession = Depends(get_db)):
+    """이메일로 6자리 인증 코드를 전송합니다. (회원가입/인증용)"""
+    try:
+        await send_email_verification_code(db=db, email=body.email)
+        return SendEmailCodeResponse(message="Verification code sent")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("인증 코드 전송 중 오류: %s", str(e))
+        raise HTTPException(status_code=500, detail="서버 오류")
+
+
+@router.post("/email/verify", response_model=VerifyEmailCodeResponse, status_code=status.HTTP_200_OK)
+async def verify_email_code_endpoint(body: VerifyEmailCodeRequest, db: AsyncSession = Depends(get_db)):
+    """이메일에 발송된 코드를 검증합니다."""
+    try:
+        await verify_email_code(db=db, email=body.email, code=body.code)
+        return VerifyEmailCodeResponse(verified=True, message="Email verified")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("인증 코드 검증 중 오류: %s", str(e))
         raise HTTPException(status_code=500, detail="서버 오류")
 
 
