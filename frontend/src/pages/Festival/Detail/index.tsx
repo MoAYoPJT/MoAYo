@@ -154,36 +154,37 @@ const FestivalDetailPage = () => {
     <Container maxW="4xl" py={8}>
       <VStack gap={6} align="stretch">
         {/* Breadcrumb */}
-        <Breadcrumb.Root>
-          <Breadcrumb.List>
-            <Breadcrumb.Item>
-              <Breadcrumb.Link
-                href="/"
-                color="gray.800"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('/');
-                }}
-              >
-                홈
-              </Breadcrumb.Link>
-            </Breadcrumb.Item>
-            <Breadcrumb.Separator>{'>'}</Breadcrumb.Separator>
-            <Breadcrumb.Item>
-              <Breadcrumb.Link
-                href="/festival"
-                color="gray.800"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('/festival');
-                }}
-              >
-                행사 및 축제
-              </Breadcrumb.Link>
-            </Breadcrumb.Item>
-          </Breadcrumb.List>
-        </Breadcrumb.Root>
-
+        <Box px={{ base: 4, md: 8 }}>
+          <Breadcrumb.Root>
+            <Breadcrumb.List>
+              <Breadcrumb.Item>
+                <Breadcrumb.Link
+                  href="/"
+                  color="gray.800"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/');
+                  }}
+                >
+                  홈
+                </Breadcrumb.Link>
+              </Breadcrumb.Item>
+              <Breadcrumb.Separator>{'>'}</Breadcrumb.Separator>
+              <Breadcrumb.Item>
+                <Breadcrumb.Link
+                  href="/festival"
+                  color="gray.800"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/festival');
+                  }}
+                >
+                  행사 및 축제
+                </Breadcrumb.Link>
+              </Breadcrumb.Item>
+            </Breadcrumb.List>
+          </Breadcrumb.Root>
+        </Box>
         <DetailCard
           title={detailProps.title}
           content={detailProps.content}
