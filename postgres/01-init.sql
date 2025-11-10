@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS source_sites (
 
 COMMENT ON TABLE  public.source_sites IS '원본(출처) 사이트 마스터';
 COMMENT ON COLUMN public.source_sites.base_url IS '목록/시작 URL';
-COMMENT ON COLUMN public.source_sites.region_code IS '행정구역 코드(선택)';
+COMMENT ON COLUMN public.source_sites.region_name IS '행정구역 코드(선택)';
 
 -- Indexes for source_sites
 CREATE INDEX IF NOT EXISTS idx_source_sites_region_name ON source_sites(region_name);
