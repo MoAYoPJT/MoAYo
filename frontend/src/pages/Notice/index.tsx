@@ -1,4 +1,4 @@
-import { Box, Text, Stack, VStack, Separator, Flex } from '@chakra-ui/react';
+import { Box, Text, Stack, VStack, Flex } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
@@ -104,8 +104,8 @@ const NoticeListPage = () => {
         </Box>
 
         {/* 공지사항 목록 */}
-        <Stack gap={4}>
-          {notices.map((notice, index) => (
+        <Stack>
+          {notices.map((notice) => (
             <Box key={notice.id}>
               <AnnouncementCard
                 title={notice.title}
@@ -115,9 +115,6 @@ const NoticeListPage = () => {
                 thumbnailUrl={notice.thumbnail_url || ''}
                 onClick={() => navigate(`/notice/${notice.id}`)}
               />
-              {index !== notices.length - 1 && (
-                <Separator my={4} borderColor="gray.200" />
-              )}
             </Box>
           ))}
         </Stack>

@@ -103,8 +103,8 @@ const FestivalListPage = () => {
         </Box>
 
         {/* 축제 목록 */}
-        <Stack gap={4}>
-          {festivals.map((f, index) => (
+        <Stack gap={0}>
+          {festivals.map((f) => (
             <Box key={f.id}>
               <AnnouncementCard
                 title={f.title}
@@ -114,9 +114,6 @@ const FestivalListPage = () => {
                 thumbnailUrl={f.thumbnail_url || ''}
                 onClick={() => navigate(`/festival/${f.id}`)}
               />
-              {index !== festivals.length - 1 && (
-                <Separator my={4} borderColor="gray.200" />
-              )}
             </Box>
           ))}
         </Stack>

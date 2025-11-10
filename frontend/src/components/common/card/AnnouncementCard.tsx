@@ -1,5 +1,14 @@
 import { forwardRef } from 'react';
-import { Card, Text, Tag, HStack, VStack, Image, Box } from '@chakra-ui/react';
+import {
+  Card,
+  Text,
+  Tag,
+  HStack,
+  VStack,
+  Image,
+  Box,
+  Separator,
+} from '@chakra-ui/react';
 import { formatRegionSource } from '@/utils/regionUtils';
 
 export interface AnnouncementCardProps {
@@ -118,6 +127,9 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
             )}
           </HStack>
         </Card.Body>
+        <Box px={6}>
+          <Separator borderColor="gray.200" />
+        </Box>
       </Card.Root>
     );
   }
