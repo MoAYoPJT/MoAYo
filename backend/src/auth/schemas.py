@@ -1,9 +1,10 @@
 """
 Pydantic 스키마
 """
-from pydantic import BaseModel, ConfigDict, EmailStr
 from datetime import datetime
 from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr
 from fastapi import UploadFile
 
 class UserBase(BaseModel):
@@ -30,7 +31,7 @@ class User(UserBase):
     """
     id: int
     is_email_verified: bool
-    profile_url: Optional[str] = None
+    profile_image_id: Optional[str] = None
     email_opt_in: bool
     role: str
     created_at: datetime

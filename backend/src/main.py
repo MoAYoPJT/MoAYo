@@ -3,12 +3,12 @@
 """
 import asyncio
 import logging
+
 from fastapi import FastAPI, Depends
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-import os
 from dotenv import load_dotenv
 
 from .auth.service import cleanup_expired_blacklist_tokens
@@ -17,8 +17,6 @@ from .db.base import Base
 from .auth.router import router as auth
 from .users.router import router as users
 from .admin.router import router as admin
-from .admin import models as admin_models
-from .users import models as user_models
 from .announcements.router import router as announcements
 from .bookmark.router import router as bookmark
 
@@ -98,7 +96,7 @@ app.include_router(auth, prefix="/api/auth", tags=["auth"])
 app.include_router(users, prefix="/api/users", tags=["users"])
 app.include_router(admin, prefix="/api/admin", tags=["admin"])
 app.include_router(announcements, prefix="/api/announcements", tags=["announcements"])
-app.include_router(bookmark, prefix="/api/notifications", tags=["bookmark"])
+app.include_router(bookmark, prefix="/api/bookmark", tags=["bookmark"])
 
 @app.get("/api")
 def read_root():

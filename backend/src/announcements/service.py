@@ -1,5 +1,6 @@
 import logging
 from typing import Optional
+
 from sqlalchemy import select, desc, func, update
 from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,29 +19,29 @@ async def get_region_code_by_name(
 ) -> str | None:
     """
     지역명(예: '서울특별시 성동구')을 region_code(예: '1120000000')로 변환합니다.
-    
+
     Args:
         db: 데이터베이스 세션
         region_name: 지역명 (None이면 None 반환)
-        
+
     Returns:
         region_code 또는 None (지역명이 없거나 찾을 수 없으면 None)
     """
     if not region_name:
         return None
-        
+
     try:
         stmt = select(RegionCode.region_code).where(
             RegionCode.region_name == region_name
         )
         result = await db.execute(stmt)
         region_code = result.scalar_one_or_none()
-        
+
         if region_code:
             logger.debug("지역명 변환 성공: %s -> %s", region_name, region_code)
         else:
             logger.warning("지역명을 찾을 수 없음: %s", region_name)
-            
+
         return region_code
     except SQLAlchemyError:
         logger.exception("지역명 조회 중 오류: %s", region_name)
@@ -65,7 +66,7 @@ async def fetch_latest_by_type(
 ) -> list[AnnouncementItemResponse]:
     """
     공지사항/행사 타입별로 최신 데이터 N개를 조회하는 서비스 로직입니다.
-    
+
     Args:
         db: 데이터베이스 세션
         a_type: 공지사항 타입 (NOTICE 또는 FESTIVAL)
@@ -77,22 +78,22 @@ async def fetch_latest_by_type(
     RC, SELECT_COLUMNS = select_columns_for_list()
 
     # 지역 필터링
-    region_code = None
-    if region_name:
-        region_code = await get_region_code_by_name(db, region_name)
-        if not region_code:
-            logger.warning("지역명을 찾을 수 없어 전체 조회로 진행: %s", region_name)
+    # region_code = None
+    # if region_name:
+    #     region_code = await get_region_code_by_name(db, region_name)
+    #     if not region_code:
+    #         logger.warning("지역명을 찾을 수 없어 전체 조회로 진행: %s", region_name)
 
     stmt = (
         select(*SELECT_COLUMNS)
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == a_type.value)
     )
-    
+
     # 지역 필터 추가
-    if region_code:
-        stmt = stmt.where(Announcement.location == region_code)
-    
+    if region_name:
+        stmt = stmt.where(Announcement.location == region_name)
+
     stmt = stmt.order_by(desc(Announcement.posted_at)).limit(limit)
 
     try:
@@ -109,7 +110,7 @@ async def fetch_latest_by_type(
             title=r.get("title"),
             summary=r.get("summary"),
             location=r.get("location"),
-            region_code=r.get("region_code"),
+            region_name=r.get("region_name"),
             posted_at=r.get("posted_at"),
             announcement_type=r.get("announcement_type"),
             thumbnail_url=r.get("thumbnail_url"),
@@ -147,7 +148,7 @@ async def search_notice(
     """
     공지사항(NOTICE)만 페이지네이션으로 조회합니다.
     정렬: posted_at DESC
-    
+
     Args:
         db: 데이터베이스 세션
         page: 페이지 번호
@@ -159,7 +160,7 @@ async def search_notice(
     offset = (page - 1) * page_size
 
     # 지역 필터링
-    region_code = None
+    region_name = None
     if region_name:
         region_code = await get_region_code_by_name(db, region_name)
         if not region_code:
@@ -180,11 +181,11 @@ async def search_notice(
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == AnnouncementType.NOTICE.value)
     )
-    
+
     # 지역 필터 추가
     if region_code:
         list_stmt = list_stmt.where(Announcement.location == region_code)
-    
+
     list_stmt = list_stmt.order_by(desc(Announcement.posted_at)).limit(page_size).offset(offset)
 
     try:
@@ -243,7 +244,7 @@ async def search_festival(
     """
     행사(FESTIVAL)만 페이지네이션으로 조회합니다.
     정렬: posted_at DESC
-    
+
     Args:
         db: 데이터베이스 세션
         page: 페이지 번호
@@ -255,17 +256,17 @@ async def search_festival(
     offset = (page - 1) * page_size
 
     # 지역 필터링
-    region_code = None
-    if region_name:
-        region_code = await get_region_code_by_name(db, region_name)
-        if not region_code:
-            logger.warning("지역명을 찾을 수 없어 전체 조회로 진행: %s", region_name)
+    # region_code = None
+    # if region_name:
+    #     # region_code = await get_region_code_by_name(db, region_name)
+    #     if not region_code:
+    #         logger.warning("지역명을 찾을 수 없어 전체 조회로 진행: %s", region_name)
 
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.FESTIVAL.value
     )
-    if region_code:
-        count_stmt = count_stmt.where(Announcement.location == region_code)
+    if region_name:
+        count_stmt = count_stmt.where(Announcement.location == region_name)
 
     RC, FESTIVAL_SELECT_COLUMNS = select_columns_for_festival_search()
 
@@ -274,11 +275,11 @@ async def search_festival(
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == AnnouncementType.FESTIVAL.value)
     )
-    
+
     # 지역 필터 추가
-    if region_code:
-        list_stmt = list_stmt.where(Announcement.location == region_code)
-    
+    if region_name:
+        list_stmt = list_stmt.where(Announcement.location == region_name)
+
     list_stmt = list_stmt.order_by(desc(Announcement.posted_at)).limit(page_size).offset(offset)
 
     try:
@@ -295,7 +296,7 @@ async def search_festival(
             title=r.get("title"),
             summary=r.get("summary"),
             location=r.get("location"),
-            region_code=r.get("region_code"),
+            region_name=r.get("region_name"),
             posted_at=r.get("posted_at"),
             announcement_type=r.get("announcement_type"),
             thumbnail_url=r.get("thumbnail_url"),
@@ -324,7 +325,7 @@ async def get_announcement_detail(
     - images: file_type이 image인 attachment의 file_url 목록
     - attachments: file_type이 image가 아닌 attachment들의 정보 (file_url, file_name)
     - is_bookmarked: 로그인한 사용자의 북마크 여부 (user_id가 제공된 경우)
-    
+
     Args:
         db: 데이터베이스 세션
         announcement_id: 공지사항 ID
@@ -426,7 +427,7 @@ async def get_announcement_detail(
         title=row.get("title"),
         content_text=row.get("content_text"),
         location=row.get("location"),
-        region_code=row.get("region_code"),
+        region_name=row.get("region_name"),
         origin_url=row.get("origin_url"),
         posted_at=row.get("posted_at"),
         announcement_type=a_type,

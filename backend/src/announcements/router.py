@@ -1,5 +1,6 @@
 import logging
 from typing import Optional
+
 from fastapi import APIRouter, Depends, status, Query, Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,16 +29,15 @@ async def get_main_announcements(
     region: str | None = Query(None, description="지역명 (예: '서울특별시 성동구')")
 ):
     """
-    메인 페이지용으로 최신 공지(NOTICE) 3건과 행사(FESTIVAL) 3건을 조회하여 반환합니다.
-    내부적으로 서비스 레이어를 호출해 타입별 최신 N개(=MAIN_LIMIT)를 가져오며,
-    성공 시 공지/행사 각각의 개수를 로그로 남깁니다.
+    **역할**: 메인 페이지용으로 최신 공지(NOTICE) 10건과 행사(FESTIVAL) 10건을 조회하여 반환합니다.\n
+    **사용처**: 메인 페이지에서 최신 공지사항과 행사 정보를 표시할 때 사용됩니다.\n
+    **권한**: 없음 (인증 불필요)\n
 
-    Args:
-        db (AsyncSession, optional): 비동기 데이터베이스 세션 의존성. Defaults to Depends(get_db).
-        region (str, optional): 지역명 필터 (예: '서울특별시 성동구'). Defaults to None.
+    **Args**:
+    - `region` (str, optional): 지역명 필터 (예: '서울특별시 성동구').
 
-    Returns:
-        MainAnnouncementsResponse: notices(공지 3건)와 festivals(행사 3건)를 포함한 응답 객체.
+    **Returns**:
+    - `MainAnnouncementsResponse`: `notices`(공지 10건)와 `festivals`(행사 10건)를 포함한 응답 객체.
     """
     notices = await fetch_latest_by_type(db, AnnouncementType.NOTICE, MAIN_LIMIT, region)
     festivals = await fetch_latest_by_type(db, AnnouncementType.FESTIVAL, MAIN_LIMIT, region)
@@ -67,16 +67,17 @@ async def search_notice_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    공지사항(NOTICE) 목록을 페이지네이션으로 조회합니다.
+    **역할**: 공지사항(NOTICE) 목록을 페이지네이션으로 조회합니다.\n
+    **사용처**: 사용자 또는 관리자가 공지사항 목록을 검색하고 페이지별로 확인할 때 사용됩니다.\n
+    **권한**: 없음 (인증 불필요)\n
 
-    Args:
-        page (int, optional): 조회할 페이지(1부터). Defaults to 1.
-        page_size (int, optional): 페이지 크기. Defaults to DEFAULT_PAGE_SIZE.
-        region (str, optional): 지역명 필터 (예: '서울특별시 성동구'). Defaults to None.
-        db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
+    **Args**:
+    - `page` (int, optional): 조회할 페이지 번호 (1부터 시작). 기본값은 1입니다.
+    - `page_size` (int, optional): 페이지당 반환할 항목의 수. 기본값은 10이며, 최대 50까지 가능합니다.
+    - `region` (str, optional): 지역명 필터 (예: '서울특별시 성동구').
 
-    Returns:
-        NoticeSearchResponse: items(목록) + meta(페이지/전체 개수) 응답.
+    **Returns**:
+    - `NoticeSearchResponse`: 조회된 공지사항 목록 (`items`)과 페이지네이션 메타데이터 (`meta`)를 포함하는 응답 객체.
     """
     logger.info("[API 호출] /search/notice page=%d, size=%d, region=%s", page, page_size, region)
     return await search_notice(db=db, page=page, page_size=page_size, region_name=region)
@@ -98,16 +99,17 @@ async def search_festival_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    메인 목록과 별도로, 행사(FESTIVAL) 공지만 페이지네이션하여 반환합니다.
+    **역할**: 행사(FESTIVAL) 목록을 페이지네이션으로 조회합니다.\n
+    **사용처**: 사용자 또는 관리자가 행사 목록을 검색하고 페이지별로 확인할 때 사용됩니다.\n
+    **권한**: 없음 (인증 불필요)\n
 
-    Args:
-        page (int, optional): 조회할 페이지(1부터). Defaults to 1.
-        page_size (int, optional): 페이지 크기. Defaults to DEFAULT_PAGE_SIZE.
-        region (str, optional): 지역명 필터 (예: '서울특별시 성동구'). Defaults to None.
-        db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
+    **Args**:
+    - `page` (int, optional): 조회할 페이지 번호 (1부터 시작). 기본값은 1입니다.
+    - `page_size` (int, optional): 페이지당 반환할 항목의 수. 기본값은 10이며, 최대 50까지 가능합니다.
+    - `region` (str, optional): 지역명 필터 (예: '서울특별시 성동구').
 
-    Returns:
-        NoticeSearchResponse: items(목록) + meta(페이지/전체 개수) 응답.
+    **Returns**:
+    - `NoticeSearchResponse`: 조회된 행사 목록 (`items`)과 페이지네이션 메타데이터 (`meta`)를 포함하는 응답 객체.
     """
     logger.info("[API 호출] /search/festival page=%d, size=%d, region=%s", page, page_size, region)
     return await search_festival(db=db, page=page, page_size=page_size, region_name=region)
@@ -129,17 +131,18 @@ async def get_announcement_detail_endpoint(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    공지사항 상세 조회
-    
-    Args:
-        announcement_id (int): 조회할 게시물 ID.
-        current_user (Optional[User]): 로그인한 사용자 (선택적)
-        db (AsyncSession, optional): 비동기 DB 세션 의존성. Defaults to Depends(get_db).
+    **역할**: 특정 공지사항의 상세 정보를 조회합니다.\n
+    **사용처**: 사용자가 특정 공지사항 또는 행사의 상세 내용을 확인할 때 사용됩니다.\n
+    **권한**: 선택적 인증 (로그인 여부에 따라 북마크 정보 포함)\n
 
-    Returns:
-        AnnouncementDetailResponse: 요청한 게시물 상세 정보.
-            - `announcement_type`이 `FESTIVAL`일 경우에만 `start_at`, `end_at`이 포함됩니다.
-            - 로그인한 사용자인 경우 `is_bookmarked` 필드가 포함됩니다.
+    **Args**:
+    - `announcement_id` (int): 조회할 게시물 ID.
+    - `current_user` (Optional[User]): 현재 로그인한 사용자 정보 (선택 사항).
+
+    **Returns**:
+    - `AnnouncementDetailResponse`: 요청한 게시물 상세 정보.
+        - `announcement_type`이 `FESTIVAL`일 경우에만 `start_at`, `end_at`이 포함됩니다.
+        - 로그인한 사용자인 경우 `is_bookmarked` 필드가 포함됩니다.
     """
     user_id = current_user.id if current_user else None
     logger.info("[API 호출] GET /announcements/%s, user_id=%s", announcement_id, user_id)

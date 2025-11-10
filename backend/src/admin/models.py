@@ -13,7 +13,7 @@ class SourceSite(Base):
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     name = Column(String(255), nullable=False, comment="사이트 표시명")
     base_url = Column(Text, nullable=False, comment="목록 기준 URL")
-    region_code = Column(String(50), nullable=True, comment="지자체/동/면/읍 코드")
+    region_name = Column(String(50), nullable=True, comment="지자체/동/면/읍 이름")
     crawl_rule_json = Column(JSONB, nullable=True, comment="크롤링 규칙 JSON")
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, comment="생성 시각")
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False, comment="수정 시각")

@@ -6,5 +6,8 @@ RUN apt-get update && apt-get install -y locales \
     && update-locale LANG=en_US.UTF-8 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY init.sql /docker-entrypoint-initdb.d/init.sql
+COPY 01-init.sql /docker-entrypoint-initdb.d/01-init.sql
+COPY 02-insert-region-code.sql /docker-entrypoint-initdb.d/02-insert-region-code.sql
+
+
 COPY pg_hba.conf /etc/postgresql/pg_hba.conf

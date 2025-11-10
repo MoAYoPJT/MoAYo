@@ -3,22 +3,28 @@
 """
 import logging
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
 import jwt
 from sqlalchemy import select
-from .models import TokenBlacklist, RefreshToken
-from uuid import uuid4
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, update, delete
+
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from typing import Optional
+from fastapi import HTTPException, status
 
 from .config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
+from .models import TokenBlacklist, RefreshToken
 from .models import User as DBUser, RefreshToken
 from .schemas import UserCreate
 from .utils import get_password_hash, verify_password, now_utc, token_fingerprint
 from .exceptions import DuplicateUsernameException, DuplicateEmailException, PasswordNotMatchException
 from ..aws.s3_service import upload_profile_image, extract_s3_key_from_url
+from ..announcements.models import RegionCode
 from ..users.models import Image
+from .utils import verify_password, get_password_hash
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -56,6 +62,7 @@ async def save_refresh_token(db: AsyncSession, user_id: int, refresh_token: str)
     fingerprint = token_fingerprint(refresh_token)
 
     # 동일 사용자의 기존 토큰들을 무효화
+
     await db.execute(
         RefreshToken.__table__.update()
         .where(RefreshToken.user_id == user_id)
@@ -141,7 +148,9 @@ async def revoke_refresh_token(db: AsyncSession, user_id: int) -> None:
     :param user_id: 사용자 ID
     """
     await db.execute(
-        RefreshToken.__table__.update().where(RefreshToken.user_id == user_id).values(is_revoked=True)
+        RefreshToken.__table__.update()
+        .where(RefreshToken.user_id == user_id)
+        .values(is_revoked=True)
     )
     await db.commit()
 
@@ -180,6 +189,16 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
             logger.warning("이메일 중복: %s", user.email)
             raise DuplicateEmailException()
 
+    # 2.5. 지역(location) 유효성 검사
+    if user.region:
+        region_result = await db.execute(
+            select(RegionCode).where(RegionCode.region_name == user.region)
+        )
+        if not region_result.scalars().first():
+            logger.warning("유효하지 않은 지역 이름으로 사용자 생성 시도: %s", user.region)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"'{user.region}'은(는) 유효한 지역이 아닙니다.")
+
+
     # 3. 비밀번호 해싱
     hashed_password = get_password_hash(user.password)
 
@@ -190,7 +209,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
         password_hash=hashed_password,
         email_opt_in=user.email_opt_in,
         bio=user.bio,
-        location=user.region,
+        region=user.region,
         role='user'
     )
     # 5. 데이터베이스에 저장
@@ -199,7 +218,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
     await db.refresh(db_user)
 
     # 6. 프로필 이미지 업로드
-    if user.profile_image:
+    if user.profile_image and user.profile_image.filename:
         try:
             uploaded_url = await upload_profile_image(
                 file_obj=user.profile_image.file,
@@ -216,8 +235,9 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
             )
             db.add(new_image)
 
-            # User.profile_url에 백엔드 프록시 URL 저장
-            db_user.profile_url = "/api/users/me/profile-image"
+            # User.profile_image_id에 새 이미지 ID 저장
+            await db.flush()  # image_id를 얻기 위해 flush
+            db_user.profile_image_id = new_image.id
             await db.commit()
             await db.refresh(db_user)
 
@@ -279,7 +299,7 @@ async def cleanup_expired_blacklist_tokens(db: AsyncSession) -> int:
     stmt = delete(TokenBlacklist).where(TokenBlacklist.expires_at < now)
     result = await db.execute(stmt)
     await db.commit()
-    deleted_count = result.rowcount
+    deleted_count = result.rowcount # type: ignore
     if deleted_count > 0:
         logger.info("%d개의 만료된 블랙리스트 토큰이 삭제되었습니다.", deleted_count)
     return deleted_count
@@ -298,7 +318,6 @@ async def change_user_password(db: AsyncSession, user_id: int, old_password: str
     :raises PasswordNotMatchException: 기존 비밀번호가 틀렸거나, 새 비밀번호와 확인 비밀번호가 불일치할 때
     :raises ValueError: 해당 사용자를 찾을 수 없을 때
     """
-    from .utils import verify_password, get_password_hash
 
     # 새 비밀번호와 확인 비밀번호가 일치하는지 확인
     if new_password != confirm_password:
@@ -314,6 +333,7 @@ async def change_user_password(db: AsyncSession, user_id: int, old_password: str
         # 기존 비밀번호 확인
         if not verify_password(old_password, db_user.password_hash):
             logger.warning("비밀번호 불일치: user_id=%d", user_id)
+
             from .exceptions import PasswordNotMatchException
             raise PasswordNotMatchException()
 
