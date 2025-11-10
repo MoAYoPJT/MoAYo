@@ -152,7 +152,7 @@ const FestivalDetailPage = () => {
   const sourceUrl = detailProps.source?.url;
 
   return (
-    <Container maxW="4xl" py={8}>
+    <Container maxW="4xl" pt={10} pb={28}>
       <VStack gap={0} align="stretch">
         {/* Breadcrumb */}
         <Box px={{ base: 4, md: 8 }}>
