@@ -1,36 +1,36 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route } from 'react-router-dom';
 
 // Auth Pages
-import LoginPage from "../pages/Auth/Login";
-import RegisterPage from "../pages/Auth/Register";
-import SignupSuccessPage from "../pages/Auth/Register/SignupSuccess";
+import LoginPage from '../pages/Auth/Login';
+import RegisterPage from '../pages/Auth/Register';
+import SignupSuccessPage from '../pages/Auth/Register/SignupSuccess';
 
 // Main Pages
-import MainPage from "../pages/Main";
+import MainPage from '../pages/Main';
 
 // MyPage Pages
-import MyPageHome from "../pages/MyPage";
-import BookmarkPage from "../pages/MyPage/Bookmark";
-import KeywordPage from "../pages/MyPage/Keyword";
+import MyPageHome from '../pages/MyPage';
+import BookmarkPage from '../pages/MyPage/Bookmark';
+import KeywordPage from '../pages/MyPage/Keyword';
 
 // Notice Pages
-import NoticeListPage from "../pages/Notice";
-import NoticeDetailPage from "../pages/Notice/Detail";
+import NoticeListPage from '../pages/Notice';
+import NoticeDetailPage from '../pages/Notice/Detail';
 
 // Festival Pages
-import FestivalListPage from "../pages/Festival";
-import FestivalDetailPage from "../pages/Festival/Detail";
+import FestivalListPage from '../pages/Festival';
+import FestivalDetailPage from '../pages/Festival/Detail';
 
 // Admin Pages
-import AdminLayout from "../pages/Admin/AdminLayout";
-import AdminPage from "../pages/Admin";
-import CrawlingPage from "../pages/Admin/Crawling";
+import AdminLayout from '../pages/Admin/AdminLayout';
+import AdminPage from '../pages/Admin';
+import CrawlingPage from '../pages/Admin/Crawling';
 
 // Typography Page (임시)
-import TypographyPage from "../pages/Typography";
+import TypographyPage from '../pages/Typography';
 
 // NotFound Page
-import NotFoundPage from "../pages/NotFound";
+import NotFoundPage from '../pages/NotFound';
 
 const AppRouter = () => {
   return (
