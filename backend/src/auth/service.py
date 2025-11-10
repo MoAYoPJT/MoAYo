@@ -234,7 +234,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
         password_hash=hashed_password,
         email_opt_in=user.email_opt_in,
         bio=user.bio,
-        region=user.region,
+        location=user.location,
         role='user'
     )
     # 5. 데이터베이스에 저장
