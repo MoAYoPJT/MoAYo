@@ -1,6 +1,6 @@
 import { Box, Text, Stack, VStack, Flex } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import {
   getAllNotices as getAllNoticesMock,
@@ -16,11 +16,14 @@ import { useRegionStore } from '@/stores/regionStore';
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const pageSize = 10;
+
+  // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
+  const currentPage = Number(searchParams.get('page')) || 1;
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
@@ -134,7 +137,9 @@ const NoticeListPage = () => {
               count={totalCount}
               pageSize={pageSize}
               page={currentPage}
-              onPageChange={(page) => setCurrentPage(page)}
+              onPageChange={(page) => {
+                setSearchParams({ page: String(page) });
+              }}
             />
           </Flex>
         )}
