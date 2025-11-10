@@ -8,6 +8,7 @@ import {
   Text,
   Box,
   Breadcrumb,
+  Separator,
 } from '@chakra-ui/react';
 import DetailCard from '@/components/features/detail/DetailCard';
 import ImageCarousel from '@/components/features/detail/ImageCarousel';
@@ -209,6 +210,13 @@ const FestivalDetailPage = () => {
             />
           )}
         </DetailCard>
+
+        {/* 하단 구분선 - 첨부파일이 없을 때만 표시 */}
+        {(!festivalData.attachments ||
+          festivalData.attachments.length === 0) && (
+          <Separator borderColor="gray.300" />
+        )}
+
         {(detailProps.onViewAllPosts || sourceUrl) && (
           <HStack gap={10} justify="center" mt={6}>
             {sourceUrl && (
