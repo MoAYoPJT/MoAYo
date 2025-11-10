@@ -20,7 +20,7 @@ const FestivalListPage = () => {
   const [festivals, setFestivals] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 2;
+  const pageSize = 10;
 
   // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
   const currentPage = Number(searchParams.get('page')) || 1;
