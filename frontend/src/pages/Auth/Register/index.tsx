@@ -121,8 +121,11 @@ const SignupPage = () => {
 
       console.log('회원가입 성공:', response);
 
-      // 로그인 페이지로 이동
-      navigate('/login');
+      // 완료 페이지로 이동
+      navigate('/register/success', {
+        state: { email: finalData.email },
+        replace: true,
+      });
     } catch (error) {
       console.error('회원가입 실패:', error);
       alert('회원가입에 실패했습니다');

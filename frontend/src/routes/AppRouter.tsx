@@ -3,6 +3,7 @@ import { Routes, Route } from "react-router-dom";
 // Auth Pages
 import LoginPage from "../pages/Auth/Login";
 import RegisterPage from "../pages/Auth/Register";
+import SignupSuccessPage from "../pages/Auth/Register/SignupSuccess";
 
 // Main Pages
 import MainPage from "../pages/Main";
@@ -37,6 +38,7 @@ const AppRouter = () => {
       {/* Auth Routes */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/register/success" element={<SignupSuccessPage />} />
 
       {/* Main Route */}
       <Route path="/" element={<MainPage />} />
