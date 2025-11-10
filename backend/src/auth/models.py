@@ -10,6 +10,7 @@ from src.db.base import Base
 
 if TYPE_CHECKING:
     from src.bookmark.models import Bookmark
+    from src.keyword.models import Subscription
     from src.users.models import Image
 
 class User(Base):
@@ -40,6 +41,11 @@ class User(Base):
     # Image relationships
     images: Mapped[list["Image"]] = relationship("Image", back_populates="user", cascade="all, delete-orphan", foreign_keys="Image.user_id")
     profile_image: Mapped[Optional["Image"]] = relationship("Image", foreign_keys=[profile_image_id])
+
+    # Keyword subscription relationships
+    subscriptions: Mapped[list["Subscription"]] = relationship(
+        "Subscription", back_populates="user", cascade="all, delete-orphan"
+    )
 
 class RefreshToken(Base):
     """

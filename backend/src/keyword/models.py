@@ -1,0 +1,81 @@
+"""
+키워드 관련 모델 정의
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from src.db.base import Base
+
+if TYPE_CHECKING:
+    from src.auth.models import User
+
+
+class Keyword(Base):
+    """
+    키워드 마스터 테이블 모델
+    """
+
+    __tablename__ = "keywords"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, autoincrement=True, comment="키워드 ID"
+    )
+    keyword: Mapped[str] = mapped_column(
+        String(100), unique=True, nullable=False, comment="키워드 명"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+        comment="생성 시각",
+    )
+
+    # Relationships
+    subscriptions: Mapped[list["Subscription"]] = relationship(
+        "Subscription", back_populates="keyword", cascade="all, delete-orphan"
+    )
+
+    def __repr__(self) -> str:
+        return f"<Keyword(id={self.id}, keyword='{self.keyword}')>"
+
+
+class Subscription(Base):
+    """
+    사용자-키워드 구독 관계 모델
+    """
+
+    __tablename__ = "subscriptions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "keyword_id", name="uq_subscriptions_user_keyword"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+        comment="사용자 ID",
+    )
+    keyword_id: Mapped[int] = mapped_column(
+        ForeignKey("keywords.id", ondelete="CASCADE"),
+        primary_key=True,
+        comment="키워드 ID",
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+        comment="구독 생성 시각",
+    )
+
+    # Relationships
+    user: Mapped["User"] = relationship("User", back_populates="subscriptions")
+    keyword: Mapped[Keyword] = relationship("Keyword", back_populates="subscriptions")
+
+    def __repr__(self) -> str:
+        return f"<Subscription(user_id={self.user_id}, keyword_id={self.keyword_id})>"
+
+
