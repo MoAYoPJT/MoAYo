@@ -10,15 +10,24 @@ interface SignupStep3Props {
   onPrevious: () => void;
   onComplete: (data: { province: string[]; district: string[] }) => void;
   isLoading?: boolean;
+  initialData?: {
+    province: string[];
+    district: string[];
+  };
 }
 
 const SignupStep3 = ({
   onPrevious,
   onComplete,
   isLoading = false,
+  initialData,
 }: SignupStep3Props) => {
-  const [selectedProvince, setSelectedProvince] = useState<string[]>([]);
-  const [selectedDistrict, setSelectedDistrict] = useState<string[]>([]);
+  const [selectedProvince, setSelectedProvince] = useState<string[]>(
+    initialData?.province ?? []
+  );
+  const [selectedDistrict, setSelectedDistrict] = useState<string[]>(
+    initialData?.district ?? []
+  );
 
   // 현재 위치로 설정
   const handleCurrentLocation = () => {

@@ -11,10 +11,12 @@ interface FormData {
   email: string;
   password: string;
   username: string;
+  isNicknameChecked: boolean;
   // Step 2
   bio: string;
   emailAlarm: boolean;
   profileImageFile: File | null;
+  profileImagePreview: string | null;
   // Step 3
   province: string[];
   district: string[];
@@ -31,8 +33,10 @@ const SignupPage = () => {
     bio: '',
     emailAlarm: true,
     profileImageFile: null,
+    profileImagePreview: null,
     province: [],
     district: [],
+    isNicknameChecked: false,
   });
 
   // Step 1에서 데이터 받아서 업데이트
@@ -40,12 +44,14 @@ const SignupPage = () => {
     email: string;
     password: string;
     username: string;
+    isNicknameChecked: boolean;
   }) => {
     setFormData((prev) => ({
       ...prev,
       email: data.email,
       password: data.password,
       username: data.username,
+      isNicknameChecked: data.isNicknameChecked,
     }));
     setCurrentStep(2);
   };
@@ -55,12 +61,14 @@ const SignupPage = () => {
     bio: string;
     emailAlarm: boolean;
     profileImageFile: File | null;
+    profileImagePreview: string | null;
   }) => {
     setFormData((prev) => ({
       ...prev,
       bio: data.bio,
       emailAlarm: data.emailAlarm,
       profileImageFile: data.profileImageFile,
+      profileImagePreview: data.profileImagePreview,
     }));
     setCurrentStep(3);
   };
@@ -144,7 +152,17 @@ const SignupPage = () => {
 
   // 1단계: 기본 정보 입력
   if (currentStep === 1) {
-    return <SignupStep1 onNext={handleStep1Data} />;
+    return (
+      <SignupStep1
+        onNext={handleStep1Data}
+        initialData={{
+          email: formData.email,
+          password: formData.password,
+          username: formData.username,
+          isNicknameChecked: formData.isNicknameChecked,
+        }}
+      />
+    );
   }
 
   // 2단계: 프로필 설정
@@ -154,6 +172,12 @@ const SignupPage = () => {
         onNext={handleStep2Data}
         onPrevious={handlePrevious}
         onSkip={handleSkip}
+        initialData={{
+          bio: formData.bio,
+          emailAlarm: formData.emailAlarm,
+          profileImageFile: formData.profileImageFile,
+          profileImagePreview: formData.profileImagePreview,
+        }}
       />
     );
   }
@@ -165,6 +189,10 @@ const SignupPage = () => {
         onPrevious={handlePrevious}
         onComplete={handleStep3Complete}
         isLoading={isLoading}
+        initialData={{
+          province: formData.province,
+          district: formData.district,
+        }}
       />
     );
   }
