@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { IconButton } from '@chakra-ui/react';
+import { Box } from '@chakra-ui/react';
 import { FiBookmark } from 'react-icons/fi';
 import { createBookmark, deleteBookmark } from '@/api/bookmark';
 import { useAuthStore } from '@/stores/authStore';
@@ -59,10 +59,11 @@ const BookmarkButton = ({
           duration: 2000,
         });
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('북마크 토글 실패:', error);
       const errorMessage =
-        error?.response?.data?.detail || '북마크 처리 중 오류가 발생했습니다.';
+        (error as { response?: { data?: { detail?: string } } })?.response?.data
+          ?.detail || '북마크 처리 중 오류가 발생했습니다.';
       toaster.create({
         title: '오류',
         description: errorMessage,
@@ -83,30 +84,33 @@ const BookmarkButton = ({
       />
 
       {/* 북마크 버튼 */}
-      <IconButton
+      <Box
+        as="button"
         aria-label={isBookmarked ? '북마크 해제' : '북마크 추가'}
-        variant="ghost"
-        size="lg"
         color={isBookmarked ? 'brand.500' : 'gray.600'}
         bg="transparent"
+        border="none"
+        outline="none"
+        cursor={isLoading ? 'not-allowed' : 'pointer'}
+        padding={0}
+        paddingRight={2}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        opacity={isLoading ? 0.5 : 1}
         _hover={{
           color: isBookmarked ? 'brand.600' : 'brand.500',
-          bg: 'transparent',
+          outline: 'none',
         }}
         _active={{ color: 'brand.600' }}
-        padding={0}
-        onClick={handleBookmarkToggle}
-        loading={isLoading}
-        disabled={isLoading}
+        _focus={{ outline: 'none' }}
+        _focusVisible={{ outline: 'none' }}
+        onClick={isLoading ? undefined : handleBookmarkToggle}
       >
-        <FiBookmark
-          size={24}
-          fill={isBookmarked ? 'currentColor' : 'none'}
-        />
-      </IconButton>
+        <FiBookmark size={24} fill={isBookmarked ? 'currentColor' : 'none'} />
+      </Box>
     </>
   );
 };
 
 export default BookmarkButton;
-
