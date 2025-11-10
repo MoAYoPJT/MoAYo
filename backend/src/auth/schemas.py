@@ -22,7 +22,7 @@ class UserCreate(UserBase):
     confirmPassword: str
     email_opt_in: bool # 모델 필드와 일치하도록 email_opt_in 사용
     bio: Optional[str] = None
-    region: str
+    location: str
     profile_image: Optional[UploadFile] = None
 
 class User(UserBase):
