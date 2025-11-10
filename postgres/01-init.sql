@@ -237,13 +237,20 @@ CREATE INDEX idx_announcement_keywords_keyword_id ON announcement_keywords(keywo
 CREATE TABLE subscriptions (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     keyword_id BIGINT NOT NULL REFERENCES keywords(id) ON DELETE CASCADE,
+    is_active BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, keyword_id)
 );
+
+-- Create trigger for subscriptions updated_at
+CREATE TRIGGER update_subscriptions_updated_at BEFORE UPDATE ON subscriptions
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- Indexes for subscriptions
 CREATE INDEX idx_subscriptions_user_id ON subscriptions(user_id);
 CREATE INDEX idx_subscriptions_keyword_id ON subscriptions(keyword_id);
+CREATE INDEX idx_subscriptions_is_active ON subscriptions(is_active);
 
 -- Create notification_queue table
 CREATE TABLE notification_queue (
