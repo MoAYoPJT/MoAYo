@@ -21,6 +21,12 @@ import NoticeDetailPage from '../pages/Notice/Detail';
 import FestivalListPage from '../pages/Festival';
 import FestivalDetailPage from '../pages/Festival/Detail';
 
+// Community Pages
+import CommunityListPage from '../pages/Community';
+import CommunityPostDetailPage from '../pages/Community/Posts/Detail';
+import CommunityTopicsPage from '../pages/Community/Topics';
+import CommunityPostNewPage from '../pages/Community/Posts/New';
+
 // Admin Pages
 import AdminLayout from '../pages/Admin/AdminLayout';
 import AdminPage from '../pages/Admin';
@@ -55,6 +61,12 @@ const AppRouter = () => {
       {/* Festival Routes */}
       <Route path="/festival" element={<FestivalListPage />} />
       <Route path="/festival/:id" element={<FestivalDetailPage />} />
+
+      {/* Community Routes */}
+      <Route path="/community" element={<CommunityListPage />} />
+      <Route path="/community/posts/new" element={<CommunityPostNewPage />} />
+      <Route path="/community/posts/:postId" element={<CommunityPostDetailPage />} />
+      <Route path="/community/topics/" element={<CommunityTopicsPage />} />
 
       {/* Admin Routes - 중첩 라우팅 */}
       <Route path="/admin" element={<AdminLayout />}>
