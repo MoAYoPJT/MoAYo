@@ -12,11 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import Keyword, Subscription
 from .schemas import (
-    KeywordItem,
     KeywordListResponse,
     KeywordSubscriptionSyncRequest,
-    KeywordSubscriptionSyncResult,
+    KeywordSubscriptionSyncResponse,
 )
+from .utils import build_keyword_list_response, fetch_all_keywords
 from .exceptions import (
     KeywordNotFoundException,
     KeywordSubscriptionSaveException,
@@ -25,34 +25,13 @@ from .exceptions import (
 logger = logging.getLogger(__name__)
 
 
-async def _fetch_all_keywords(db: AsyncSession) -> list[Keyword]:
-    stmt = select(Keyword).order_by(Keyword.keyword.asc())
-    result = await db.execute(stmt)
-    return result.scalars().all()
-
-
-def _build_keyword_list_response(
-    keywords: list[Keyword], subscribed_keyword_ids: set[int]
-) -> KeywordListResponse:
-    return KeywordListResponse(
-        keywords=[
-            KeywordItem(
-                id=keyword.id,
-                keyword=keyword.keyword,
-                is_active=keyword.id in subscribed_keyword_ids,
-            )
-            for keyword in keywords
-        ]
-    )
-
-
 async def get_keyword_list_response(db: AsyncSession) -> KeywordListResponse:
     """
     등록 가능한 전체 키워드 목록을 조회하여 응답 스키마 형태로 반환한다.
     """
-    keywords = await _fetch_all_keywords(db)
+    keywords = await fetch_all_keywords(db)
     logger.info("키워드 목록 조회: count=%d", len(keywords))
-    return _build_keyword_list_response(keywords, set())
+    return build_keyword_list_response(keywords, set())
 
 
 async def get_user_keyword_subscriptions(
@@ -63,7 +42,7 @@ async def get_user_keyword_subscriptions(
     """
     logger.info("사용자 키워드 구독 목록 조회: user_id=%d", user_id)
 
-    keywords = await _fetch_all_keywords(db)
+    keywords = await fetch_all_keywords(db)
 
     # 사용자가 구독 중인 키워드 ID 조회
     subscribed_stmt = select(Subscription.keyword_id).where(
@@ -79,12 +58,12 @@ async def get_user_keyword_subscriptions(
         len(subscribed_keyword_ids),
     )
 
-    return _build_keyword_list_response(keywords, subscribed_keyword_ids)
+    return build_keyword_list_response(keywords, subscribed_keyword_ids)
 
 
 async def update_keyword_subscriptions(
     db: AsyncSession, user_id: int, payload: KeywordSubscriptionSyncRequest
-) -> KeywordSubscriptionSyncResult:
+) -> KeywordSubscriptionSyncResponse:
     """
     요청으로 전달된 키워드 ID 목록만 활성 상태로 유지하고, 나머지는 비활성화한다.
     """
@@ -121,16 +100,12 @@ async def update_keyword_subscriptions(
         for keyword_id, subscription in existing_subscriptions.items()
         if subscription.is_active
     }
-    existing_inactive_keyword_ids = existing_keyword_ids - existing_active_keyword_ids
 
     keyword_ids_to_create = new_active_keyword_ids - existing_keyword_ids
-    keyword_ids_to_activate = new_active_keyword_ids & existing_inactive_keyword_ids
-    keyword_ids_to_deactivate = existing_active_keyword_ids - new_active_keyword_ids
-
-    unchanged_active_keyword_ids = new_active_keyword_ids & existing_active_keyword_ids
-    unchanged_inactive_keyword_ids = (
-        existing_inactive_keyword_ids - new_active_keyword_ids
+    keyword_ids_to_activate = new_active_keyword_ids & (
+        existing_keyword_ids - existing_active_keyword_ids
     )
+    keyword_ids_to_deactivate = existing_active_keyword_ids - new_active_keyword_ids
 
     for keyword_id in keyword_ids_to_activate:
         existing_subscriptions[keyword_id].is_active = True
@@ -147,16 +122,6 @@ async def update_keyword_subscriptions(
             )
         )
 
-    activated_keyword_ids = [
-        keyword_id
-        for keyword_id in keyword_ids_in_request
-        if keyword_id in keyword_ids_to_activate or keyword_id in keyword_ids_to_create
-    ]
-    deactivated_keyword_ids = sorted(keyword_ids_to_deactivate)
-    unchanged_keyword_ids = sorted(
-        unchanged_active_keyword_ids | unchanged_inactive_keyword_ids
-    )
-
     try:
         await db.commit()
     except SQLAlchemyError as exc:
@@ -169,18 +134,12 @@ async def update_keyword_subscriptions(
         raise KeywordSubscriptionSaveException() from exc
 
     logger.info(
-        "키워드 구독 상태 동기화 완료: user_id=%d, activated=%s, deactivated=%s, unchanged=%s",
+        "키워드 구독 상태 동기화 완료: user_id=%d, active_count=%d",
         user_id,
-        activated_keyword_ids,
-        deactivated_keyword_ids,
-        unchanged_keyword_ids,
+        len(new_active_keyword_ids),
     )
 
-    return KeywordSubscriptionSyncResult(
-        user_id=user_id,
-        activated_keyword_ids=activated_keyword_ids,
-        deactivated_keyword_ids=deactivated_keyword_ids,
-        unchanged_keyword_ids=unchanged_keyword_ids,
-        current_active_keyword_ids=keyword_ids_in_request,
+    return KeywordSubscriptionSyncResponse(
+        message="키워드 구독 상태를 성공적으로 업데이트했습니다.",
     )
 

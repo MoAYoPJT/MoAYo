@@ -39,7 +39,7 @@ async def list_my_keywords(
 
 @router.patch(
     "/keywords/subscriptions",
-    response_model=schemas.KeywordSubscriptionSyncResult,
+    response_model=schemas.KeywordSubscriptionSyncResponse,
     status_code=status.HTTP_200_OK,
     summary="사용자 키워드 구독 상태 동기화",
 )

@@ -28,21 +28,9 @@ class KeywordSubscriptionSyncRequest(BaseModel):
     )
 
 
-class KeywordSubscriptionSyncResult(BaseModel):
-    user_id: int = Field(..., description="사용자 ID")
-    activated_keyword_ids: List[int] = Field(
-        default_factory=list, description="활성화(구독)된 키워드 ID 목록"
-    )
-    deactivated_keyword_ids: List[int] = Field(
-        default_factory=list, description="비활성화(구독 해제)된 키워드 ID 목록"
-    )
-    unchanged_keyword_ids: List[int] = Field(
-        default_factory=list, description="상태 변경이 없던 키워드 ID 목록"
-    )
-    current_active_keyword_ids: List[int] = Field(
-        default_factory=list, description="현재 활성화 상태인 키워드 ID 목록"
-    )
-    updted_at: datetime = Field(
+class KeywordSubscriptionSyncResponse(BaseModel):
+    message: str = Field(..., description="결과 메시지")
+    updated_at: datetime = Field(
         default_factory=datetime.utcnow, description="응답 생성 시각(UTC)"
     )
 
