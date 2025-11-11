@@ -1,5 +1,15 @@
-import { forwardRef } from "react";
-import { Card, Text, Tag, HStack, VStack, Image, Box } from "@chakra-ui/react";
+import { forwardRef } from 'react';
+import {
+  Card,
+  Text,
+  Tag,
+  HStack,
+  VStack,
+  Image,
+  Box,
+  Separator,
+} from '@chakra-ui/react';
+import { formatRegionSource } from '@/utils/regionUtils';
 
 export interface AnnouncementCardProps {
   title: string;
@@ -13,7 +23,12 @@ export interface AnnouncementCardProps {
 }
 
 const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
-  ({ title, content, date, source, thumbnailUrl, onClick, className, style }, ref) => {
+  (
+    { title, content, date, source, thumbnailUrl, onClick, className, style },
+    ref
+  ) => {
+    const displaySource = source ? formatRegionSource(source) : undefined;
+
     return (
       <Card.Root
         ref={ref}
@@ -24,39 +39,45 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
         width="100%"
         maxH="200px"
         overflow="hidden"
-        cursor={onClick ? "pointer" : "default"}
+        cursor={onClick ? 'pointer' : 'default'}
         transition="all 0.2s ease"
-        _hover={
-          onClick
-            ? {
-                boxShadow: "lg",
-                transform: "translateY(-2px)",
-              }
-            : {}
-        }
         onClick={onClick}
         className={className}
         style={style}
       >
         <Card.Body gap={4} h="full">
           <HStack align="stretch" gap={4} w="full" h="full">
-            <VStack align="stretch" gap={3} flex={1} minW={0} justify="space-between">
+            <VStack align="stretch" gap={3} flex={1} minW={0}>
               <HStack align="center" gap={5} wrap="wrap">
-                <Card.Title as="h2" fontSize="lg" fontWeight="bold" color="black" lineHeight="shorter">
+                <Card.Title
+                  as="h2"
+                  fontSize="lg"
+                  fontWeight="bold"
+                  color="black"
+                  lineHeight="shorter"
+                  css={{
+                    display: '-webkit-box',
+                    WebkitLineClamp: 1,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
                   {title}
                 </Card.Title>
-                {source && (
+                {displaySource && (
                   <Tag.Root
                     size="sm"
-                    bg="#FF6600"
+                    bg="brand.500"
                     color="white"
                     borderRadius="full"
                     border="none"
                     flexShrink={0}
                     px="20px"
                     h="30px"
+                    boxShadow="none"
                   >
-                    {source}
+                    {displaySource}
                   </Tag.Root>
                 )}
               </HStack>
@@ -71,12 +92,11 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
                   color="gray.600"
                   lineHeight="relaxed"
                   css={{
-                    display: "-webkit-box",
-                    WebkitLineClamp: 3,
-                    WebkitBoxOrient: "vertical",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    "@media (max-width: 768px)": { WebkitLineClamp: 2 },
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
                   }}
                 >
                   {content}
@@ -85,19 +105,36 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
             </VStack>
 
             {thumbnailUrl && (
-              <Box flexShrink={0} w="120px" h="full" borderRadius="md" overflow="hidden" bg="gray.100">
-                <Image src={thumbnailUrl} alt={title} w="full" h="full" objectFit="cover" />
+              <Box
+                flexShrink={0}
+                w="120px"
+                h="120px"
+                borderRadius="md"
+                overflow="hidden"
+                bg="gray.100"
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
+              >
+                <Image
+                  src={thumbnailUrl}
+                  alt={title}
+                  w="full"
+                  h="full"
+                  objectFit="cover"
+                />
               </Box>
             )}
           </HStack>
         </Card.Body>
+        <Box px={6}>
+          <Separator borderColor="gray.200" />
+        </Box>
       </Card.Root>
     );
   }
 );
 
-AnnouncementCard.displayName = "AnnouncementCard";
+AnnouncementCard.displayName = 'AnnouncementCard';
 
 export default AnnouncementCard;
-
-

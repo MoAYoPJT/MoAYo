@@ -1,7 +1,7 @@
 /**
  * 사용자 프로필 API 서비스
  */
-import { getRequest } from './requests';
+import { getRequest, patchRequest } from './requests';
 
 /**
  * 사용자 프로필 응답 타입 (백엔드 /users/me 스펙 기준)
@@ -24,3 +24,47 @@ export const getUserProfile = async (): Promise<UserProfileResponse> => {
   return await getRequest<UserProfileResponse>('/users/me');
 };
 
+export interface UpdateProfilePayload {
+  username?: string | null;
+  bio?: string | null;
+  email_opt_in?: boolean | null;
+  location?: string | null;
+  delete_profile_image?: boolean;
+  image?: File | null;
+}
+
+/**
+ * 현재 사용자의 프로필 정보 수정
+ * 백엔드 API: PATCH /users/me
+ * @param data 수정할 프로필 정보
+ * @returns 업데이트된 프로필 정보
+ */
+export const updateUserProfile = async (
+  data: UpdateProfilePayload
+): Promise<UserProfileResponse> => {
+  const formData = new FormData();
+
+  if (data.username !== undefined) {
+    formData.append('username', data.username ?? '');
+  }
+  if (data.bio !== undefined) {
+    formData.append('bio', data.bio ?? '');
+  }
+  if (data.email_opt_in !== undefined) {
+    formData.append('email_opt_in', String(!!data.email_opt_in));
+  }
+  if (data.location !== undefined) {
+    formData.append('location', data.location ?? '');
+  }
+  if (data.delete_profile_image) {
+    formData.append('delete_profile_image', 'true');
+  }
+  if (data.image) {
+    formData.append('image', data.image);
+  }
+
+  return await patchRequest<UserProfileResponse, FormData>(
+    '/users/me',
+    formData
+  );
+};

@@ -4,7 +4,6 @@ import {
   HStack,
   Heading,
   Icon,
-  IconButton,
   Image,
   Link,
   Separator,
@@ -12,8 +11,8 @@ import {
   VStack,
 } from '@chakra-ui/react';
 import { ExternalLink } from 'lucide-react';
-import { FiBookmark } from 'react-icons/fi';
 import { processHtmlString, isHtmlContent } from '@/utils/htmlUtils';
+import BookmarkButton from './BookmarkButton';
 
 export interface DetailCardProps {
   // 기본 정보
@@ -41,6 +40,10 @@ export interface DetailCardProps {
   // 분류 및 상태
   category?: string;
   status?: string;
+
+  // 북마크
+  announcementId?: number; // 북마크용 공지사항 ID
+  isBookmarked?: boolean; // 북마크 상태 (상세조회 API에서 받아온 값)
 }
 
 const DetailCard = ({
@@ -52,24 +55,20 @@ const DetailCard = ({
   image,
   thumbnailUrl,
   children,
+  announcementId,
+  isBookmarked,
 }: DetailCardProps) => {
   return (
     <Card.Root variant="subtle" border="none" boxShadow="none" bg="transparent">
       <Card.Body p={{ base: 4, md: 8 }}>
         {/* 제목과 북마크 */}
         <HStack pb={4}>
-          <IconButton
-            aria-label="북마크"
-            variant="ghost"
-            size="lg"
-            color="gray.600"
-            bg="transparent"
-            _hover={{ color: 'brand.500', bg: 'transparent' }}
-            _active={{ color: 'brand.600' }}
-            padding={0}
-          >
-            <FiBookmark size={24} />
-          </IconButton>
+          {announcementId && (
+            <BookmarkButton
+              announcementId={announcementId}
+              initialIsBookmarked={isBookmarked}
+            />
+          )}
           <Heading
             as="h1"
             fontSize={{ base: 'xl', md: '2xl' }}
@@ -98,24 +97,27 @@ const DetailCard = ({
             <HStack gap={{ base: 4, md: 8 }} flexWrap="wrap">
               {/* 작성일 */}
               <HStack gap="65px">
-                <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                <Text color="gray.400" fontWeight="medium" minW="fit-content">
                   작성일
                 </Text>
-                <Text color="gray.700">{date}</Text>
+                <Text color="gray.600">{date}</Text>
               </HStack>
 
               {/* 출처 */}
               {source && (
                 <HStack gap="65px">
-                  <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                  <Text color="gray.400" fontWeight="medium" minW="fit-content">
                     출처
                   </Text>
                   <Link
                     href={source.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    color="blue.500"
-                    _hover={{ textDecoration: 'underline' }}
+                    color="gray.600"
+                    _hover={{
+                      textDecoration: 'underline',
+                      color: 'brand.500',
+                    }}
                   >
                     <HStack gap={1}>
                       <Text>{source.name}</Text>
@@ -129,10 +131,10 @@ const DetailCard = ({
             {/* 오른쪽: 조회수 */}
             {views && (
               <HStack gap="65px">
-                <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                <Text color="gray.400" fontWeight="medium" minW="fit-content">
                   조회수
                 </Text>
-                <Text color="gray.700">{views.toLocaleString()}회</Text>
+                <Text color="gray.600">{views.toLocaleString()}회</Text>
               </HStack>
             )}
           </HStack>

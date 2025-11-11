@@ -54,7 +54,7 @@ class Image(Base):
     )
 
     # Relationship
-    user: Mapped[Optional[DBUser]] = relationship("User", back_populates="images")
+    user: Mapped[Optional[DBUser]] = relationship("User", back_populates="images", foreign_keys=[user_id])
 
 # User는 auth/models.py에서 import
 User = DBUser

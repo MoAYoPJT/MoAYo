@@ -2,10 +2,12 @@
 인증 관련 설정
 """
 import os
+
 from pwdlib import PasswordHash
 
 # JWT 비밀 키
 SECRET_KEY = os.getenv("SECRET_KEY")
+
 # JWT 알고리즘
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 # 액세스 토큰 만료 시간 (분)

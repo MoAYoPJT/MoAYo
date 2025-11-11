@@ -24,15 +24,40 @@ import SignupHeader from '@/components/features/signup/SignupHeader';
 import SignupLayout from '@/components/features/signup/SignupLayout';
 
 interface SignupStep2Props {
-  onNext: (data: { bio: string; emailAlarm: boolean }) => void;
+  onNext: (data: {
+    bio: string;
+    emailAlarm: boolean;
+    profileImageFile: File | null;
+    profileImagePreview: string | null;
+  }) => void;
   onPrevious: () => void;
   onSkip: () => void;
+  initialData?: {
+    bio: string;
+    emailAlarm: boolean;
+    profileImageFile: File | null;
+    profileImagePreview: string | null;
+  };
 }
 
-const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
-  const [profileImage, setProfileImage] = useState<string | null>(null);
-  const [introduction, setIntroduction] = useState('');
-  const [emailNotification, setEmailNotification] = useState(true);
+const SignupStep2 = ({
+  onNext,
+  onPrevious,
+  onSkip,
+  initialData,
+}: SignupStep2Props) => {
+  // 프로필 이미지 미리보기용 (Base64 문자열)
+  const [profileImage, setProfileImage] = useState<string | null>(
+    initialData?.profileImagePreview ?? null
+  );
+  // 서버 전송용 파일 객체
+  const [profileImageFile, setProfileImageFile] = useState<File | null>(
+    initialData?.profileImageFile ?? null
+  );
+  const [introduction, setIntroduction] = useState(initialData?.bio ?? '');
+  const [emailNotification, setEmailNotification] = useState(
+    initialData?.emailAlarm ?? true
+  );
   const [isUploading, setIsUploading] = useState(false);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -50,6 +75,10 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
         return;
       }
 
+      // 파일 객체 저장
+      setProfileImageFile(file);
+
+      // 미리보기용 Base64 변환
       setIsUploading(true);
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -57,7 +86,7 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
         setIsUploading(false);
       };
       reader.onerror = () => {
-        alert('이미지 업로드에 실패했습니다.');
+        alert('이미지 미리보기 생성에 실패했습니다.');
         setIsUploading(false);
       };
       reader.readAsDataURL(file);
@@ -66,6 +95,7 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
 
   const handleRemoveImage = () => {
     setProfileImage(null);
+    setProfileImageFile(null);
     // 파일 입력 초기화
     const fileInput = document.getElementById(
       'profile-image-upload'
@@ -86,14 +116,16 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
 
   const handleNext = () => {
     console.log('Step2 데이터 전달:', {
-      profileimg: null, // 현재 상태에서는 파일 객체를 전달하지 않음
       bio: introduction,
       emailAlarm: emailNotification,
+      profileImageFile: profileImageFile,
     });
     // ✅ 데이터를 부모에 전달
     onNext({
       bio: introduction,
       emailAlarm: emailNotification,
+      profileImageFile: profileImageFile,
+      profileImagePreview: profileImage,
     });
   };
 

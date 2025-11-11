@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
 import logging
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
 
 from . import service, schemas, exceptions
 from .dependencies import (
@@ -25,18 +27,25 @@ async def create_site(
     admin_user: User = Depends(get_admin_user)
 ):
     """
-    크롤링 사이트 생성
+    **역할**: 새로운 크롤링 사이트를 생성합니다.\n
+    **사용처**: 관리자가 새로운 정보 소스를 시스템에 추가할 때 사용됩니다.\n
+    **권한**: 관리자 전용\n
 
-    Args:
-        site_data: 사이트 생성 요청 데이터
-        db: 데이터베이스 세션
+    **Args**:
+    - `site_data` (schemas.SiteCreateRequest): 생성할 사이트의 데이터.
+      - `name` (str): 사이트의 표시 이름.
+      - `base_url` (str): 사이트의 기본 URL.
+      - `region_code` (Optional[str]): 사이트와 연관된 지역 코드.
+      - `crawl_rule_json` (Optional[Dict]): 크롤링 규칙을 정의하는 JSON 객체.
+      - `crawling_sites` (Optional[List[CrawlingSiteCreateItem]]): 하위 크롤링 대상 목록.
 
-    Returns:
-        schemas.SiteResponse: 생성된 사이트 정보
+    **Returns**:
+    - `schemas.SiteResponse`: 성공적으로 생성된 사이트의 상세 정보.
 
-    Raises:
-        DuplicateSiteUrlException: 중복 URL 시
-        SiteValidationException: 데이터 검증 실패 시
+    **Raises**:
+    - `DuplicateSiteUrlException`: 제공된 `base_url`이 이미 존재하는 경우 (HTTP 409 Conflict).
+    - `SiteValidationException`: `site_data`의 유효성 검사에 실패한 경우 (HTTP 422 Unprocessable Entity).
+    - `HTTPException` (500): 데이터베이스 오류 등 예상치 못한 서버 오류 발생 시.
     """
     logger.info(f"사이트 생성 API 호출: admin_user={admin_user.username}, site_name={site_data.name}")
     new_site = await service.create_site(db, site_data)
@@ -51,17 +60,30 @@ async def get_sites(
     admin_user: User = Depends(get_admin_user)
 ):
     """
-    크롤링 사이트 목록 조회
+    **역할**: 등록된 크롤링 사이트 목록을 조회합니다.\n
+    **사용처**: 관리자 페이지에서 전체 또는 필터링된 사이트 목록을 확인할 때 사용됩니다.\n
+    **권한**: 관리자 전용\n
 
-    Args:
-        pagination: 페이지네이션 파라미터
-        filters: 필터 파라미터
-        db: 데이터베이스 세션
+    **Args**:
+    - `pagination` (dict): 페이지네이션 관련 파라미터.
+      - `page` (int): 건너뛸 항목의 수 (기본값: 0).
+      - `page_size` (int): 한 페이지에 반환할 항목의 최대 수 (기본값: 10, 최대: 100).
+    - `filters` (dict): 사이트 목록 필터링 관련 파라미터.
+      - `is_active` (Optional[bool]): 사이트의 활성 상태로 필터링 (True: 활성, False: 비활성, None: 전체).
 
-    Returns:
-        schemas.SiteListResponse: 사이트 목록과 페이징 정보
+    **Returns**:
+    - `schemas.SiteListResponse`: 조회된 사이트 목록과 페이지네이션 메타데이터.
+      - `sites` (List[schemas.SiteResponse]): 사이트 정보 리스트.
+      - `total` (int): 전체 사이트 수.
+      - `page` (int): 현재 페이지 번호.
+      - `size` (int): 페이지당 항목 수.
+
+    **Raises**:
+    - `HTTPException` (403): 관리자 권한이 없는 경우.
+    - `HTTPException` (500): 데이터베이스 오류 등 예상치 못한 서버 오류 발생 시.
     """
-    logger.info(f"사이트 목록 조회 API 호출: admin_user={admin_user.username}, skip={pagination['skip']}, limit={pagination['limit']}, is_active={filters['is_active']}")
+    page = (pagination['skip'] // pagination['limit']) + 1
+    logger.info(f"사이트 목록 조회 API 호출: admin_user={admin_user.username}, page={page}, page_size={pagination['limit']}, is_active={filters['is_active']}")
 
     skip = pagination["skip"]
     limit = pagination["limit"]
@@ -91,13 +113,20 @@ async def get_site(
     admin_user: User = Depends(get_admin_user)
 ):
     """
-    특정 크롤링 사이트 조회
+    **역할**: 특정 ID를 가진 크롤링 사이트의 상세 정보를 조회합니다.\n
+    **사용처**: 관리자 페이지에서 특정 사이트의 상세 정보를 확인할 때 사용됩니다.\n
+    **권한**: 관리자 전용\n
 
-    Args:
-        site: 의존성 주입으로 받은 사이트 정보
+    **Args**:
+    - `site_id` (int): 조회할 사이트의 고유 ID (경로 파라미터).
 
-    Returns:
-        schemas.SiteResponse: 사이트 정보
+    **Returns**:
+    - `SiteResponse`: 요청된 사이트의 상세 정보.
+
+    **Raises**:
+    - `SiteNotFoundException`: 지정된 `site_id`에 해당하는 사이트를 찾을 수 없는 경우 (HTTP 404 Not Found).
+    - `HTTPException` (403): 관리자 권한이 없는 경우.
+    - `HTTPException` (500): 데이터베이스 오류 등 예상치 못한 서버 오류 발생 시.
     """
     logger.info(f"사이트 단일 조회 API 호출: admin_user={admin_user.username}, site_id={site.id}")
     logger.info(f"사이트 단일 조회 API 완료: site_name={site.name}")
@@ -111,20 +140,28 @@ async def update_site(
     admin_user: User = Depends(get_admin_user)
 ):
     """
-    크롤링 사이트 수정
+    **역할**: 특정 ID를 가진 크롤링 사이트의 정보를 수정합니다.\n
+    **사용처**: 관리자 페이지에서 기존 사이트의 정보를 업데이트할 때 사용됩니다.\n
+    **권한**: 관리자 전용\n
 
-    Args:
-        site_id: 사이트 ID
-        site_data: 사이트 수정 요청 데이터
-        db: 데이터베이스 세션
+    **Args**:
+    - `site_id` (int): 수정할 사이트의 고유 ID (경로 파라미터).
+    - `site_data` (schemas.SiteUpdateRequest): 업데이트할 사이트의 데이터. 부분 업데이트를 지원합니다.
+      - `name` (Optional[str]): 사이트의 표시 이름.
+      - `base_url` (Optional[str]): 사이트의 기본 URL.
+      - `region_name` (Optional[str]): 사이트와 연관된 지역명.
+      - `crawl_rule_json` (Optional[Dict]): 크롤링 규칙을 정의하는 JSON 객체.
+      - `crawling_sites` (Optional[List[CrawlingSiteUpsertItem]]): 하위 크롤링 대상 목록 (upsert 및 삭제 반영).
 
-    Returns:
-        schemas.SiteResponse: 수정된 사이트 정보
+    **Returns**:
+    - `SiteResponse`: 성공적으로 수정된 사이트의 상세 정보.
 
-    Raises:
-        SiteNotFoundException: 사이트를 찾을 수 없을 때
-        DuplicateSiteUrlException: 중복 URL일 때
-        SiteValidationException: 데이터 검증 실패 시
+    **Raises**:
+    - `SiteNotFoundException`: 지정된 `site_id`에 해당하는 사이트를 찾을 수 없는 경우 (HTTP 404 Not Found).
+    - `DuplicateSiteUrlException`: 제공된 `base_url`이 이미 다른 사이트에 의해 사용 중인 경우 (HTTP 409 Conflict).
+    - `SiteValidationException`: `site_data`의 유효성 검사에 실패한 경우 (HTTP 422 Unprocessable Entity).
+    - `HTTPException` (403): 관리자 권한이 없는 경우.
+    - `HTTPException` (500): 데이터베이스 오류 등 예상치 못한 서버 오류 발생 시.
     """
     logger.info(f"사이트 수정 API 호출: admin_user={admin_user.username}, site_id={site_id}")
     updated_site = await service.update_site(db, site_id, site_data)
@@ -138,18 +175,22 @@ async def delete_site(
     admin_user: User = Depends(get_admin_user)
 ):
     """
-    크롤링 사이트 삭제
+    **역할**: 특정 ID를 가진 크롤링 사이트를 삭제합니다.\n
+    **사용처**: 관리자 페이지에서 더 이상 필요 없는 사이트 정보를 제거할 때 사용됩니다.\n
+    **권한**: 관리자 전용\n
 
-    Args:
-        site_id: 사이트 ID
-        db: 데이터베이스 세션
+    **Args**:
+    - `site_id` (int): 삭제할 사이트의 고유 ID (경로 파라미터).
 
-    Returns:
-        dict: 삭제 성공 메시지
+    **Returns**:
+    - `dict`: 삭제 성공 메시지와 삭제된 사이트의 ID를 포함하는 딕셔너리.
+      - `message` (str): "사이트가 성공적으로 삭제되었습니다".
+      - `id` (int): 삭제된 사이트의 ID.
 
-    Raises:
-        SiteNotFoundException: 사이트를 찾을 수 없을 때
-        SiteValidationException: 삭제 실패 시
+    **Raises**:
+    - `SiteNotFoundException`: 지정된 `site_id`에 해당하는 사이트를 찾을 수 없는 경우 (HTTP 404 Not Found).
+    - `HTTPException` (403): 관리자 권한이 없는 경우.
+    - `HTTPException` (500): 데이터베이스 오류 등 예상치 못한 서버 오류 발생 시.
     """
     logger.info(f"사이트 삭제 API 호출: admin_user={admin_user.username}, site_id={site_id}")
     await service.delete_site(db, site_id)

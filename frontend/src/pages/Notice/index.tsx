@@ -1,6 +1,6 @@
-import { Box, Text, Stack, VStack, Separator, Flex } from '@chakra-ui/react';
+import { Box, Text, Stack, VStack, Flex } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import {
   getAllNotices as getAllNoticesMock,
@@ -12,16 +12,23 @@ import {
 } from '@/api/announcements';
 import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
+import { useRegionStore } from '@/stores/regionStore';
+import { LIST_PAGE_SIZE } from '@/constants/pagination';
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 10;
+
+  // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
+  const currentPage = Number(searchParams.get('page')) || 1;
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
+
+  // 지역 전역 상태 구독
+  const region = useRegionStore((s) => s.region);
 
   useEffect(() => {
     const fetchNotices = async () => {
@@ -33,14 +40,16 @@ const NoticeListPage = () => {
           setTotalCount(allData.length);
 
           // 클라이언트 사이드 페이지네이션
-          const startIndex = (currentPage - 1) * pageSize;
-          const endIndex = startIndex + pageSize;
+          const startIndex = (currentPage - 1) * LIST_PAGE_SIZE;
+          const endIndex = startIndex + LIST_PAGE_SIZE;
           const paginatedData = allData.slice(startIndex, endIndex);
           setNotices(paginatedData);
         } else {
+          // region 파라미터 전달
           const response: NoticeSearchResponse = await getAllNoticesAPI(
             currentPage,
-            pageSize
+            LIST_PAGE_SIZE,
+            region
           );
           setTotalCount(response.meta.total);
 
@@ -68,7 +77,7 @@ const NoticeListPage = () => {
     };
 
     fetchNotices();
-  }, [useMockAPI, currentPage]);
+  }, [useMockAPI, currentPage, region]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
@@ -98,8 +107,8 @@ const NoticeListPage = () => {
         </Box>
 
         {/* 공지사항 목록 */}
-        <Stack gap={4}>
-          {notices.map((notice, index) => (
+        <Stack>
+          {notices.map((notice) => (
             <Box key={notice.id}>
               <AnnouncementCard
                 title={notice.title}
@@ -109,9 +118,6 @@ const NoticeListPage = () => {
                 thumbnailUrl={notice.thumbnail_url || ''}
                 onClick={() => navigate(`/notice/${notice.id}`)}
               />
-              {index !== notices.length - 1 && (
-                <Separator my={4} borderColor="gray.200" />
-              )}
             </Box>
           ))}
         </Stack>
@@ -129,9 +135,11 @@ const NoticeListPage = () => {
           <Flex justify="center" py={6}>
             <CommonPagination
               count={totalCount}
-              pageSize={pageSize}
+              pageSize={LIST_PAGE_SIZE}
               page={currentPage}
-              onPageChange={(page) => setCurrentPage(page)}
+              onPageChange={(page) => {
+                setSearchParams({ page: String(page) });
+              }}
             />
           </Flex>
         )}

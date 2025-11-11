@@ -1,3 +1,4 @@
+import { Heading, VStack } from "@chakra-ui/react";
 import type { Meta, StoryObj } from "@storybook/react";
 import AnnouncementCard from "./AnnouncementCard";
 
@@ -108,7 +109,7 @@ export const MinimalContent: Story = {
 export const Clickable: Story = {
   args: {
     title: "클릭 가능한 카드",
-    content: "이 카드는 클릭할 수 있습니다. 호버 시 효과를 확인하세요.",
+    content: "이 카드는 클릭할 수 있습니다.",
     date: "2025.10.31",
     source: "서울특별시 강남구",
     thumbnailUrl:
@@ -125,5 +126,36 @@ export const WithoutContent: Story = {
     thumbnailUrl:
       "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=400&h=300&fit=crop",
   },
+};
+
+export const ContentLengthComparison: Story = {
+  args: {
+    title: "",
+    date: "",
+  },
+  render: () => (
+    <VStack align="stretch" gap={6} maxW="560px">
+      <VStack align="stretch" gap={3}>
+        <Heading size="sm">한 줄 내용</Heading>
+        <AnnouncementCard
+          title="한 줄 요약 공지"
+          content="간단한 안내 문구입니다."
+          date="2025.11.01"
+          source="서울특별시 강남구"
+          thumbnailUrl="https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=400&h=300&fit=crop"
+        />
+      </VStack>
+      <VStack align="stretch" gap={3}>
+        <Heading size="sm">두 줄 내용</Heading>
+        <AnnouncementCard
+          title="두 줄 안내 공지"
+          content="이 공지는 안내 문구가 조금 더 길어서 두 줄로 표시됩니다. 카드의 제목과 날짜 간격은 동일하게 유지됩니다."
+          date="2025.11.01"
+          source="서울특별시 강남구"
+          thumbnailUrl="https://images.unsplash.com/photo-1522199710521-72d69614c702?w=400&h=300&fit=crop"
+        />
+      </VStack>
+    </VStack>
+  ),
 };
 

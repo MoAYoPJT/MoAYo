@@ -1,16 +1,18 @@
 ﻿import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import {
-  Button,
   Container,
   HStack,
   VStack,
   Heading,
   Text,
   Box,
+  Breadcrumb,
+  Separator,
 } from '@chakra-ui/react';
 import DetailCard from '@/components/features/detail/DetailCard';
 import ImageCarousel from '@/components/features/detail/ImageCarousel';
+import BaseButton from '@/components/common/basebutton/BaseButton';
 import { getAnnouncementDetailMock, type MainItem } from '@/mocks/api';
 import { getAnnouncementDetail } from '@/api/announcements';
 import { getSourceNameFromUrl } from '@/utils/sourceUtils';
@@ -85,6 +87,7 @@ const FestivalDetailPage = () => {
               end_at: data.end_at,
               thumbnail_url: data.thumbnail_url || '',
               images: data.images,
+              is_bookmarked: data.is_bookmarked,
             });
           }
         }
@@ -109,9 +112,9 @@ const FestivalDetailPage = () => {
           <Text textStyle="body-md" color="gray.600" mb={4}>
             요청하신 축제가 존재하지 않습니다.
           </Text>
-          <Button onClick={() => navigate('/festival')}>
+          <BaseButton w="auto" onClick={() => navigate('/festival')}>
             목록으로 돌아가기
-          </Button>
+          </BaseButton>
         </Box>
       </Container>
     );
@@ -149,8 +152,44 @@ const FestivalDetailPage = () => {
   const sourceUrl = detailProps.source?.url;
 
   return (
-    <Container maxW="4xl" py={8}>
-      <VStack gap={6} align="stretch">
+    <Container maxW="4xl" pt={10} pb={28}>
+      <VStack gap={0} align="stretch">
+        {/* Breadcrumb */}
+        <Box px={{ base: 4, md: 8 }}>
+          <Breadcrumb.Root>
+            <Breadcrumb.List>
+              <Breadcrumb.Item>
+                <Breadcrumb.Link
+                  href="/"
+                  color="gray.500"
+                  _hover={{ color: 'brand.500' }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/');
+                  }}
+                >
+                  홈
+                </Breadcrumb.Link>
+              </Breadcrumb.Item>
+              <Breadcrumb.Separator color="gray.700">
+                {'>'}
+              </Breadcrumb.Separator>
+              <Breadcrumb.Item>
+                <Breadcrumb.Link
+                  href="/festival"
+                  color="gray.500"
+                  _hover={{ color: 'brand.500' }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/festival');
+                  }}
+                >
+                  행사 및 축제
+                </Breadcrumb.Link>
+              </Breadcrumb.Item>
+            </Breadcrumb.List>
+          </Breadcrumb.Root>
+        </Box>
         <DetailCard
           title={detailProps.title}
           content={detailProps.content}
@@ -161,6 +200,8 @@ const FestivalDetailPage = () => {
           thumbnailUrl={detailProps.thumbnailUrl}
           category={detailProps.category}
           status={detailProps.status}
+          announcementId={festivalData.id}
+          isBookmarked={festivalData.is_bookmarked}
         >
           {detailProps.images && detailProps.images.length > 0 && (
             <ImageCarousel
@@ -169,25 +210,50 @@ const FestivalDetailPage = () => {
             />
           )}
         </DetailCard>
+
+        {/* 하단 구분선 - 첨부파일이 없을 때만 표시 */}
+        {(!festivalData.attachments ||
+          festivalData.attachments.length === 0) && (
+          <Separator borderColor="gray.300" />
+        )}
+
         {(detailProps.onViewAllPosts || sourceUrl) && (
-          <HStack gap={3} justify="center">
-            {detailProps.onViewAllPosts && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={detailProps.onViewAllPosts}
-              >
-                전체 게시글 보기
-              </Button>
-            )}
+          <HStack gap={10} justify="center" mt={6}>
             {sourceUrl && (
-              <Button
+              <BaseButton
                 variant="outline"
-                size="sm"
+                colorPalette="gray"
+                size="md"
+                w="auto"
+                px="44px"
+                color="gray.600"
+                _hover={{
+                  color: 'brand.500',
+                  borderColor: 'brand.500',
+                  bg: 'transparent',
+                }}
                 onClick={() => window.open(sourceUrl, '_blank')}
               >
-                원본 공지글 보러가기
-              </Button>
+                원본 보러가기
+              </BaseButton>
+            )}
+            {detailProps.onViewAllPosts && (
+              <BaseButton
+                variant="outline"
+                colorPalette="gray"
+                size="md"
+                w="auto"
+                px="44px"
+                color="gray.600"
+                _hover={{
+                  color: 'brand.500',
+                  borderColor: 'brand.500',
+                  bg: 'transparent',
+                }}
+                onClick={detailProps.onViewAllPosts}
+              >
+                전체 행사 보기
+              </BaseButton>
             )}
           </HStack>
         )}

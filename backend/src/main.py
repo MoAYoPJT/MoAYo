@@ -3,12 +3,12 @@
 """
 import asyncio
 import logging
+
 from fastapi import FastAPI, Depends
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-import os
 from dotenv import load_dotenv
 
 from .auth.service import cleanup_expired_blacklist_tokens
@@ -17,10 +17,9 @@ from .db.base import Base
 from .auth.router import router as auth
 from .users.router import router as users
 from .admin.router import router as admin
-from .admin import models as admin_models
-from .users import models as user_models
 from .announcements.router import router as announcements
 from .bookmark.router import router as bookmark
+from .keyword.router import router as keyword
 
 # .env 파일에서 환경 변수 로드
 load_dotenv()
@@ -36,6 +35,7 @@ app = FastAPI(
     redoc_url="/api/redoc",
     servers=[
         {"url": "http://127.0.0.1:8000", "description": "Local development server"},
+        {"url": "https://k13s301.p.ssafy.io", "description": "Production server"},
     ]
 )
 
@@ -44,10 +44,12 @@ bearer_scheme = HTTPBearer()
 origins = [
     "http://localhost",
     "http://localhost:80",
+    "http://localhost:3000",
     "http://localhost:5173",
     "http://localhost:8000",
     "http://127.0.0.1",
     "http://127.0.0.1:80",
+    "http://127.0.0.1:3000",
     "http://127.0.0.1:5173",
     "http://127.0.0.1:8000",
     "https://k13s301.p.ssafy.io"
@@ -95,7 +97,8 @@ app.include_router(auth, prefix="/api/auth", tags=["auth"])
 app.include_router(users, prefix="/api/users", tags=["users"])
 app.include_router(admin, prefix="/api/admin", tags=["admin"])
 app.include_router(announcements, prefix="/api/announcements", tags=["announcements"])
-app.include_router(bookmark, prefix="/api/notifications", tags=["bookmark"])
+app.include_router(bookmark, prefix="/api/bookmark", tags=["bookmark"])
+app.include_router(keyword, prefix="/api/notifications", tags=["keywords"])
 
 @app.get("/api")
 def read_root():

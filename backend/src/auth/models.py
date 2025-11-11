@@ -2,12 +2,15 @@
 데이터베이스 모델
 """
 from typing import Optional, TYPE_CHECKING
-from sqlalchemy import Integer, String, DateTime, func, Boolean, ForeignKey
+
+from sqlalchemy import Integer, String, DateTime, func, Boolean, ForeignKey, BigInteger
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from src.db.base import Base
 
 if TYPE_CHECKING:
     from src.bookmark.models import Bookmark
+    from src.keyword.models import Notification, Subscription
     from src.users.models import Image
 
 class User(Base):
@@ -17,7 +20,7 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    profile_url: Mapped[Optional[str]] = mapped_column(String(255))
+    profile_image_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey('images.id'))
     email: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     username: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
@@ -32,11 +35,25 @@ class User(Base):
     # Token relationships
     refresh_tokens: Mapped[list["RefreshToken"]] = relationship("RefreshToken", back_populates="user", cascade="all, delete-orphan")
 
-    # Bookmark relationships
+# Bookmark relationships
     bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="user", cascade="all, delete-orphan")
-    
+
+    # Subscription relationships
+    subscriptions: Mapped[list["Subscription"]] = relationship("Subscription", back_populates="user", cascade="all, delete-orphan")
+
     # Image relationships
-    images: Mapped[list["Image"]] = relationship("Image", back_populates="user", cascade="all, delete-orphan")
+    images: Mapped[list["Image"]] = relationship("Image", back_populates="user", cascade="all, delete-orphan", foreign_keys="Image.user_id")
+    profile_image: Mapped[Optional["Image"]] = relationship("Image", foreign_keys=[profile_image_id])
+
+    # Keyword subscription relationships
+    subscriptions: Mapped[list["Subscription"]] = relationship(
+        "Subscription", back_populates="user", cascade="all, delete-orphan"
+    )
+
+    # Notification relationships
+    notifications: Mapped[list["Notification"]] = relationship(
+        "Notification", back_populates="user", cascade="all, delete-orphan"
+    )
 
 class RefreshToken(Base):
     """

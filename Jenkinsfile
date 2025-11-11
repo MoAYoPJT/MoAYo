@@ -4,7 +4,7 @@ pipeline {
     stages {
         stage('Clone') {
             steps {
-                git branch: 'develop', // will be updated
+                git branch: 'master', // will be updated
                 credentialsId: 'jeonghyunheo',
                 url: 'https://lab.ssafy.com/s13-final/S13P31S301.git'
             }
