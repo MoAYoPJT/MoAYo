@@ -13,6 +13,7 @@ import {
 import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { useRegionStore } from '@/stores/regionStore';
+import { LIST_PAGE_SIZE } from '@/constants/pagination';
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
@@ -20,7 +21,6 @@ const NoticeListPage = () => {
   const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 10;
 
   // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -40,15 +40,15 @@ const NoticeListPage = () => {
           setTotalCount(allData.length);
 
           // 클라이언트 사이드 페이지네이션
-          const startIndex = (currentPage - 1) * pageSize;
-          const endIndex = startIndex + pageSize;
+          const startIndex = (currentPage - 1) * LIST_PAGE_SIZE;
+          const endIndex = startIndex + LIST_PAGE_SIZE;
           const paginatedData = allData.slice(startIndex, endIndex);
           setNotices(paginatedData);
         } else {
           // region 파라미터 전달
           const response: NoticeSearchResponse = await getAllNoticesAPI(
             currentPage,
-            pageSize,
+            LIST_PAGE_SIZE,
             region
           );
           setTotalCount(response.meta.total);
@@ -135,7 +135,7 @@ const NoticeListPage = () => {
           <Flex justify="center" py={6}>
             <CommonPagination
               count={totalCount}
-              pageSize={pageSize}
+              pageSize={LIST_PAGE_SIZE}
               page={currentPage}
               onPageChange={(page) => {
                 setSearchParams({ page: String(page) });

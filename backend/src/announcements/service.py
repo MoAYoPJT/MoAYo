@@ -160,7 +160,7 @@ async def search_notice(
     offset = (page - 1) * page_size
 
     # 지역 필터링
-    region_name = None
+    region_code = None
     if region_name:
         region_code = await get_region_code_by_name(db, region_name)
         if not region_code:
@@ -256,11 +256,11 @@ async def search_festival(
     offset = (page - 1) * page_size
 
     # 지역 필터링
-    # region_code = None
-    # if region_name:
-    #     # region_code = await get_region_code_by_name(db, region_name)
-    #     if not region_code:
-    #         logger.warning("지역명을 찾을 수 없어 전체 조회로 진행: %s", region_name)
+    region_code = None
+    if region_name:
+        region_code = await get_region_code_by_name(db, region_name)
+        if not region_code:
+            logger.warning("지역명을 찾을 수 없어 전체 조회로 진행: %s", region_name)
 
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.FESTIVAL.value

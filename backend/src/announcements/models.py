@@ -1,10 +1,16 @@
 from __future__ import annotations
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import BigInteger, Text, String, DateTime, text, Index, Integer, ForeignKey, CHAR
 
 from src.db.base import Base
+
+if TYPE_CHECKING:
+    from src.admin.models import CrawlingSite
+    from src.bookmark.models import Bookmark
+    from src.keyword.models import Notification
 
 class RegionCode(Base):
     __tablename__ = "region_codes"
@@ -77,6 +83,9 @@ class Announcement(Base):
 
     # Attachment relationships
     attachments: Mapped[list["Attachment"]] = relationship("Attachment", back_populates="announcement", cascade="all, delete-orphan")
+
+    # Notification relationships
+    notifications: Mapped[list["Notification"]] = relationship("Notification", back_populates="announcement", cascade="all, delete-orphan")
 
     region = relationship("RegionCode", lazy="joined", viewonly=True)
 
