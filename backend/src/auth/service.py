@@ -226,7 +226,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
     if not user.location or not user.location.strip():
         logger.warning("지역(location)이 입력되지 않음: username=%s", user.username)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="지역을 선택해주세요.")
-    
+
     region_result = await db.execute(
         select(RegionCode).where(RegionCode.region_name == user.location)
     )
@@ -353,20 +353,78 @@ async def send_email_verification_code(db: AsyncSession, email: str, base_url: s
     # 이메일 내용 구성 (인증 링크 포함)
     confirmation_url = f"{base_url}/api/auth/email/confirm/{token}"
     subject = "[서비스] 이메일 인증 완료하기"
-    body = (
-        f"안녕하세요. 회원가입을 완료하기 위해 아래 버튼을 눌러주세요.\n\n"
-        f"인증 링크: {confirmation_url}\n\n"
-        f"또는 위 링크를 직접 방문해주세요.\n"
-        f"해당 링크는 {VERIFICATION_CODE_EXPIRE_MINUTES}분간 유효합니다.\n"
-        f"다른 사람과 링크를 공유하지 마세요.\n"
-    )
+
+    # HTML 형식의 이메일 본문 (주황색 버튼 포함)
+    html_body = f"""
+    <html>
+        <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <!-- Header -->
+                <div style="text-align: center; padding-bottom: 30px; border-bottom: 2px solid #f0f0f0;">
+                    <h1 style="color: #333; margin: 0; font-size: 28px;">이메일 인증</h1>
+                </div>
+
+                <!-- Main Content -->
+                <div style="padding: 30px 0;">
+                    <p style="font-size: 16px; margin-bottom: 10px;">안녕하세요!</p>
+                    <p style="font-size: 16px; margin-bottom: 30px;">
+                        회원가입을 완료하기 위해 아래 버튼을 클릭해주세요.
+                    </p>
+
+                    <!-- Button -->
+                    <div style="text-align: center; margin: 40px 0;">
+                        <a href="{confirmation_url}" style="
+                            display: inline-block;
+                            background-color: #FF8C00;
+                            color: white;
+                            padding: 16px 40px;
+                            text-decoration: none;
+                            border-radius: 8px;
+                            font-size: 18px;
+                            font-weight: bold;
+                            transition: background-color 0.3s ease;
+                            box-shadow: 0 4px 6px rgba(255, 140, 0, 0.3);
+                        " onmouseover="this.style.backgroundColor='#E67E00'" onmouseout="this.style.backgroundColor='#FF8C00'">
+                            인증 완료하기
+                        </a>
+                    </div>
+
+                    <!-- Link -->
+                    <p style="font-size: 14px; color: #666; margin: 30px 0;">
+                        버튼이 작동하지 않으면 아래 링크를 복사하여 주소창에 붙여넣으세요:
+                    </p>
+                    <p style="font-size: 12px; color: #0066cc; word-break: break-all; background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 30px;">
+                        {confirmation_url}
+                    </p>
+
+                    <!-- Info -->
+                    <div style="background-color: #fff3e0; border-left: 4px solid #FF8C00; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                        <p style="font-size: 14px; margin: 0; color: #333;">
+                            <strong>⏰ 유효 기간:</strong> 이 링크는 <strong>{VERIFICATION_CODE_EXPIRE_MINUTES}분</strong>간 유효합니다.
+                        </p>
+                        <p style="font-size: 14px; margin: 10px 0 0 0; color: #333;">
+                            <strong>🔒 보안:</strong> 이 링크를 다른 사람과 공유하지 마세요.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div style="padding-top: 30px; border-top: 2px solid #f0f0f0; text-align: center; color: #999; font-size: 12px;">
+                    <p style="margin: 10px 0;">이 메일은 자동 발송되었습니다. 회신하지 않으셔도 됩니다.</p>
+                    <p style="margin: 5px 0;">© 2025 서비스. 모든 권리 보유.</p>
+                </div>
+            </div>
+        </body>
+    </html>
+    """
 
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
         logger.warning("SMTP 설정이 되어있지 않습니다. 이메일 전송을 스킵합니다. email=%s token=%s", email, token)
         return
 
     msg = EmailMessage()
-    msg.set_content(body)
+    msg.set_content("이메일 클라이언트가 HTML을 지원하지 않습니다. 위 링크를 방문해주세요.")
+    msg.add_alternative(html_body, subtype='html')
     msg["Subject"] = subject
     msg["From"] = FROM_EMAIL or SMTP_USER
     msg["To"] = email
