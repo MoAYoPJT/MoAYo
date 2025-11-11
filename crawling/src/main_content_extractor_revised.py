@@ -841,11 +841,17 @@ class ContentExtractor:
             local_path = os.path.join(DOWNLOAD_DIR, sanitized_filename_base)
 
             # Handle potential filename collisions (e.g., two "Download.do")
-            counter = 1
-            base, ext = os.path.splitext(local_path)
-            while os.path.exists(local_path):
-                local_path = f"{base}_{counter}{ext}"
-                counter += 1
+            # 덮어쓰기 옵션: overwrite=True면 기존 파일 덮어쓰기, False면 새 파일명 생성
+            # 기본값: True (덮어쓰기)
+            overwrite = os.environ.get('ATTACHMENT_OVERWRITE', 'true').lower() == 'true'
+            
+            if not overwrite:
+                counter = 1
+                base, ext = os.path.splitext(local_path)
+                while os.path.exists(local_path):
+                    local_path = f"{base}_{counter}{ext}"
+                    counter += 1
+            # overwrite=True면 기존 파일이 있어도 그대로 덮어쓰기
                 
             with open(local_path, 'wb') as f:
                 for chunk in response.iter_content(chunk_size=8192):

@@ -79,35 +79,47 @@ def get_location_code(office_name):
     return location_map.get(office_name, '1100000000')  # 기본값: 서울시
 
 def get_crawling_site_subquery(office_name, url):
-    """crawling_site_id를 가져오는 서브쿼리 생성 (행사소식용)"""
+    """crawling_site_id를 가져오는 서브쿼리 생성 (공지사항용)"""
     if not office_name or not url:
         return "NULL"
     
     parsed = urlparse(url)
     netloc = parsed.netloc
     path = parsed.path
+    query = parsed.query
     
-    # 행사소식 URL 패턴 매칭
-    if 'www.sd.go.kr' in netloc:
-        # 성동구청 행사: selectTnOnlineRceptListU.do?key=4169
-        if 'selectTnOnlineRceptListU' in path or 'key=4169' in url:
-            return "(SELECT id FROM crawling_sites WHERE site_id = (SELECT id FROM source_sites WHERE name = '성동구청') AND (crawlsite_url LIKE '%selectTnOnlineRceptListU%' OR crawlsite_url LIKE '%key=4169%') LIMIT 1)"
+    # 공지사항 URL 패턴 매칭
+    if 'sd.go.kr' in netloc:
+        # 성동구청 공지사항: selectBbsNttList.do?bbsNo=183&key=1472
+        if 'selectBbsNttList' in path or ('bbsNo=183' in query and 'key=1472' in query):
+            return "(SELECT id FROM crawling_sites WHERE site_id = (SELECT id FROM source_sites WHERE name = '성동구청') AND (crawlsite_url LIKE '%selectBbsNttList%' OR (crawlsite_url LIKE '%bbsNo=183%' AND crawlsite_url LIKE '%key=1472%')) LIMIT 1)"
         else:
-            return "(SELECT id FROM crawling_sites WHERE site_id = (SELECT id FROM source_sites WHERE name = '성동구청') AND LOWER(crawlsite_url) LIKE '%sd.go.kr%' LIMIT 1)"
+            # 기본 공지사항 매칭
+            return "(SELECT id FROM crawling_sites WHERE site_id = (SELECT id FROM source_sites WHERE name = '성동구청') AND LOWER(crawlsite_url) LIKE '%sd.go.kr%' AND crawlsite_name LIKE '%공지사항%' LIMIT 1)"
     elif 'gangnam.go.kr' in netloc:
-        # 강남구청 행사: board/B_000045/list.do?mid=ID05_040103
-        if 'B_000045' in path or 'ID05_040103' in url:
-            return "(SELECT id FROM crawling_sites WHERE site_id = (SELECT id FROM source_sites WHERE name = '강남구청') AND (crawlsite_url LIKE '%B_000045%' OR crawlsite_url LIKE '%ID05_040103%') LIMIT 1)"
+        # 강남구청 공지사항: board/B_000001/list.do?mid=FM040101
+        if 'B_000001' in path or 'mid=FM040101' in query:
+            return "(SELECT id FROM crawling_sites WHERE site_id = (SELECT id FROM source_sites WHERE name = '강남구청') AND (crawlsite_url LIKE '%B_000001%' OR crawlsite_url LIKE '%mid=FM040101%') LIMIT 1)"
         else:
-            return "(SELECT id FROM crawling_sites WHERE site_id = (SELECT id FROM source_sites WHERE name = '강남구청') AND LOWER(crawlsite_url) LIKE '%gangnam.go.kr%' LIMIT 1)"
-    elif 'seoul.go.kr' in netloc:
-        return "(SELECT id FROM crawling_sites WHERE site_id = (SELECT id FROM source_sites WHERE name = '서울시청') AND LOWER(crawlsite_url) LIKE '%seoul.go.kr%' LIMIT 1)"
+            # 기본 공지사항 매칭
+            return "(SELECT id FROM crawling_sites WHERE site_id = (SELECT id FROM source_sites WHERE name = '강남구청') AND LOWER(crawlsite_url) LIKE '%gangnam.go.kr%' AND crawlsite_name LIKE '%공지사항%' LIMIT 1)"
+    elif 'seoul.go.kr' in netloc or 'news.seoul.go.kr' in netloc:
+        # 서울시청 공지사항: 여러 URL 패턴 지원
+        # 1. news.seoul.go.kr/welfare/archives/ (크롤링된 URL)
+        # 2. www.seoul.go.kr/realmnews/in/list.do (DB에 저장된 URL)
+        # 3. www.seoul.go.kr/v2012/news/list.html
+        # office_name이 '서울특별시청' 또는 '서울시청'이고 category가 'NOTICE'인 경우 매칭
+        # source_sites에서 먼저 찾고, 그 site_id로 crawling_sites에서 찾기
+        return "(SELECT id FROM crawling_sites WHERE site_id IN (SELECT id FROM source_sites WHERE name IN ('서울특별시청', '서울시청')) AND category = 'NOTICE' AND is_active = true LIMIT 1)"
     
     return "NULL"
 
 def escape_sql_string(value):
     """SQL 문자열 이스케이프 처리"""
     if value is None:
+        return "NULL"
+    # 빈 문자열도 NULL로 처리
+    if value == "":
         return "NULL"
     # 작은따옴표를 두 개로 변경
     escaped = str(value).replace("'", "''")
@@ -218,7 +230,10 @@ def generate_announcements_sql():
         if idx < len(values_list) - 1:
             sql_lines.append(value_str + ",")
         else:
-            sql_lines.append(value_str + ";")
+            sql_lines.append(value_str)
+    
+    # ON CONFLICT 절 추가 (중복 URL 처리)
+    sql_lines.append("ON CONFLICT (origin_url) DO NOTHING;")
     
     # 출력 파일에 저장
     output_file = "insert_announcements.sql"
