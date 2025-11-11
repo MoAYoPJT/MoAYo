@@ -14,6 +14,7 @@ from src.auth.models import User
 from src.database import get_db
 
 from . import schemas, service
+from .service import get_user_notifications, mark_notifications_as_read
 
 logger = logging.getLogger(__name__)
 
@@ -76,5 +77,48 @@ async def subscribe_keywords(
     return await service.subscribe_keywords(
         db=db, user_id=current_user.id, payload=request
     )
+
+
+@router.get(
+    "/notifications",
+    response_model=schemas.NotificationListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="사용자 알림 목록 조회",
+)
+async def list_notifications(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    현재 로그인한 사용자의 알림 목록을 조회합니다.
+    """
+    return await service.get_user_notifications(db=db, user_id=current_user.id)
+
+
+@router.post(
+    "/notifications/mark-read",
+    response_model=schemas.NotificationMarkReadResult,
+    status_code=status.HTTP_200_OK,
+    summary="알림 읽음 처리",
+)
+async def mark_notifications_read(
+    request: schemas.NotificationMarkReadRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    사용자의 알림을 읽음 처리합니다.
+    요청에 포함된 알림 ID는 사용자의 알림이어야 하며, 중복 ID는 무시됩니다.
+    """
+    logger.info(
+        "알림 읽음 처리 시도: user_id=%d, notification_ids=%s",
+        current_user.id,
+        request.notification_ids,
+    )
+
+    return await service.mark_notifications_as_read(
+        db=db, user_id=current_user.id, payload=request
+    )
+
 
 

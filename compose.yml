@@ -16,7 +16,7 @@ services:
       - .env
     depends_on:
       postgres:
-        condition: service_healthy
+        condition: service_started
       redis:
         condition: service_healthy
 
@@ -34,10 +34,11 @@ services:
       - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
       - ./postgres:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U karrot"]
+      test: ["CMD-SHELL", "pg_isready -U karrot -d karrot_app"]
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 30s
 
   redis:
     image: redis:7-alpine
@@ -73,7 +74,7 @@ services:
       - "5678:5678"
     depends_on:
       postgres:
-        condition: service_healthy
+        condition: service_started
     env_file:
       - .env
     environment:
