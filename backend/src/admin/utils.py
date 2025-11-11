@@ -143,8 +143,6 @@ def format_site_response_data(site_data: Dict[str, Any]) -> Dict[str, Any]:
     if 'base_url' in site_data:
         site_data['base_url'] = normalize_url(site_data['base_url'])
 
-    # 크롤링 규칙 JSON 정리
-    if 'crawl_rule_json' in site_data:
-        site_data['crawl_rule_json'] = validate_crawl_rule_json(site_data['crawl_rule_json'])
+
 
     return site_data
