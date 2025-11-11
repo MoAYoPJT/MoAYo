@@ -20,6 +20,7 @@ from .admin.router import router as admin
 from .announcements.router import router as announcements
 from .bookmark.router import router as bookmark
 from .keyword.router import router as keyword
+from .community import models
 
 # .env 파일에서 환경 변수 로드
 load_dotenv()
