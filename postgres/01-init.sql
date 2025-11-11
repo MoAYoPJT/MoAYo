@@ -107,7 +107,6 @@ CREATE TABLE IF NOT EXISTS source_sites (
     base_url TEXT NOT NULL,
     region_name VARCHAR(100) NOT NULL REFERENCES region_codes(region_name) ON UPDATE CASCADE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    crawl_rule_json JSONB,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -131,6 +130,7 @@ CREATE TABLE crawling_sites (
     crawlsite_url TEXT NOT NULL,
     crawlsite_name TEXT NOT NULL,
     category VARCHAR(128),
+    crawl_rule_json JSONB,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
