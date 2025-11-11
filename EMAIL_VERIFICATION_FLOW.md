@@ -46,12 +46,8 @@ Response (200):
 ```
 GET /api/auth/email/confirm/{token}
 
-Response (200):
-{
-  "confirmed": true,
-  "email": "user@example.com",
-  "message": "Email verified successfully"
-}
+Response (302 - 리다이렉트):
+Location: /email-verified?email=user@example.com
 ```
 
 **동작:**
@@ -60,12 +56,61 @@ Response (200):
 - 토큰 키 삭제
 - Redis에 인증 완료 플래그 저장: `verified_email:{email}` = `1` (5분 유효)
 - SSE를 통해 연결 중인 모든 클라이언트에 알림
+- 프론트엔드의 `/email-verified` 페이지로 리다이렉트 (쿼리 파라미터로 이메일 전달)
 
 **에러 응답 (400):**
-```json
-{
-  "detail": "Invalid or expired token"
+```html
+<!DOCTYPE html>
+...
+<h1>⚠️ 이메일 인증 실패</h1>
+<div class="error-message">
+  <strong>오류:</strong> Invalid or expired token
+</div>
+```
+
+### 1-2-1. 인증 완료 페이지 (/email-verified)
+리다이렉트 후 사용자는 인증 완료 페이지를 봅니다:
+
+```
+┌─────────────────────────────────┐
+│   ✓ 이메일 인증 완료!            │
+│                                 │
+│   user@example.com의 인증이     │
+│   완료되었습니다.                 │
+│                                 │
+│  [회원가입 페이지로 이동]          │
+└─────────────────────────────────┘
+```
+
+**동작:**
+- URL 쿼리 파라미터에서 이메일 추출
+- 로컬스토리지에 `verified_email` 저장
+- 사용자가 "회원가입 페이지로 이동" 버튼 클릭 시 `/register` 페이지로 이동
+- `/register` 페이지의 Step1에서 로컬스토리지의 이메일이 자동으로 채워짐
+
+**프론트엔드 처리 (React):**
+```tsx
+// /email-verified 페이지
+const params = new URLSearchParams(location.search);
+const email = params.get('email');
+
+if (email) {
+  // 로컬스토리지에 저장
+  localStorage.setItem('verified_email', email);
+  // "이메일 인증이 완료되었어요!" 메시지 표시
+  // "회원가입 페이지로 이동" 버튼 제공
 }
+```
+
+```tsx
+// /register/step1 페이지
+useEffect(() => {
+  const verifiedEmail = localStorage.getItem('verified_email');
+  if (verifiedEmail) {
+    // 이메일 필드에 자동 입력
+    setEmail(verifiedEmail);
+  }
+}, []);
 ```
 
 ---
@@ -358,19 +403,44 @@ curl -X GET http://localhost:8000/api/auth/email/confirm/expired-token
 
 ## 환경변수 설정
 
+### 백엔드 (.env)
 ```bash
 # Redis
 REDIS_URL=redis://localhost:6379/0
 
 # SMTP (이메일 전송용)
-SMTP_SERVER=smtp.gmail.com
+SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
-SENDER_EMAIL=your-email@gmail.com
-SENDER_PASSWORD=your-app-password
+SMTP_USER=your-email@gmail.com
+SMTP_PASSWORD=your-app-password
+FROM_EMAIL=noreply@example.com
 
 # 인증 설정
 VERIFICATION_CODE_EXPIRE_MINUTES=5
 
-# 참고: base_url은 요청 헤더로부터 자동으로 추출되므로, 환경변수로 설정할 필요가 없습니다.
-# 예: http://localhost:3000, https://example.com, https://app.example.com 등 자동 감지
+# 프론트엔드 URL (리다이렉트용)
+# 개발 환경
+FRONTEND_URL=http://127.0.0.1:5173
+
+# 프로덕션 환경
+# FRONTEND_URL=https://example.com
 ```
+
+### 프론트엔드 (.env)
+```bash
+# 개발 환경
+VITE_APP_ENV=development
+VITE_BASE_URL=http://127.0.0.1:8000
+VITE_USE_MOCK_API=false
+
+# 프로덕션 환경
+# VITE_APP_ENV=production
+# VITE_BASE_URL=https://api.example.com
+# VITE_USE_MOCK_API=false
+```
+
+**참고:**
+- 프론트엔드의 `VITE_BASE_URL`은 API 서버 주소 (백엔드)
+- 백엔드의 `FRONTEND_URL`은 프론트엔드 주소 (리다이렉트용)
+- 백엔드 기본값: `http://127.0.0.1:5173` (Vite 개발 서버)
+- 프론트엔드 기본값: 환경 자동 감지 (프로덕션에서는 `window.location.origin` 사용)

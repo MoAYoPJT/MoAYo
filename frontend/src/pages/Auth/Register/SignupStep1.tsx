@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { VStack } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import TextInput from '@/components/common/input/TextInput';
@@ -22,7 +22,13 @@ interface SignupStep1Props {
 }
 
 const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
-  const [email, setEmail] = useState(initialData?.email ?? '');
+  // 로컬스토리지에서 인증된 이메일 확인
+  const [email, setEmail] = useState(() => {
+    if (initialData?.email) return initialData.email;
+    const verifiedEmail = localStorage.getItem('verified_email');
+    return verifiedEmail || '';
+  });
+
   const [password, setPassword] = useState(initialData?.password ?? '');
   const [confirmPassword, setConfirmPassword] = useState(
     initialData?.password ?? ''
@@ -36,6 +42,14 @@ const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
     initialData?.isNicknameChecked ?? false
   );
   const [isCheckingNickname, setIsCheckingNickname] = useState(false);
+
+  // 초기화 시 인증된 이메일을 로컬스토리지에서 불러오기
+  useEffect(() => {
+    const verifiedEmail = localStorage.getItem('verified_email');
+    if (verifiedEmail && !email) {
+      setEmail(verifiedEmail);
+    }
+  }, []);
 
   const validateEmail = (email: string) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -75,7 +89,6 @@ const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
       setPasswordError('');
     }
 
-    // 비밀번호 확인도 다시 검증
     if (confirmPassword && value !== confirmPassword) {
       setConfirmPasswordError('비밀번호가 일치하지 않습니다');
     } else {
@@ -100,7 +113,7 @@ const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
     const value = e.target.value;
     setNickname(value);
     setNicknameError('');
-    setIsNicknameChecked(false); // 닉네임 변경 시 중복확인 초기화
+    setIsNicknameChecked(false);
   };
 
   const handleNicknameCheck = async () => {
@@ -144,7 +157,6 @@ const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
 
   const handleNext = () => {
     console.log('Step1 데이터 전달:', { email, password, username: nickname });
-    // ✅ 데이터를 부모에 전달
     onNext({
       email,
       password,
@@ -157,9 +169,7 @@ const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
     <SignupLayout>
       <SignupHeader currentStep={1} />
 
-      {/* 입력 폼 */}
       <VStack gap={4} align="stretch">
-        {/* 이메일 입력 */}
         <TextInput
           label="이메일"
           type="email"
@@ -170,7 +180,6 @@ const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
           required
         />
 
-        {/* 비밀번호 입력 */}
         <TextInput
           label="비밀번호"
           type="password"
@@ -181,7 +190,6 @@ const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
           required
         />
 
-        {/* 비밀번호 확인 */}
         <TextInput
           label="비밀번호 확인"
           type="password"
@@ -192,7 +200,6 @@ const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
           required
         />
 
-        {/* 닉네임 입력 */}
         <TextInput
           label="닉네임"
           value={nickname}
@@ -209,7 +216,6 @@ const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
         />
       </VStack>
 
-      {/* 다음 버튼 */}
       <BaseButton onClick={handleNext} disabled={!isFormValid()}>
         다음 →
       </BaseButton>

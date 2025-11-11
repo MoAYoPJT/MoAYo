@@ -29,3 +29,9 @@ FROM_EMAIL = os.getenv("FROM_EMAIL", SMTP_USER)
 VERIFICATION_CODE_EXPIRE_MINUTES = int(os.getenv("VERIFICATION_CODE_EXPIRE_MINUTES", "5"))
 # Redis URL for storing verification codes (e.g. redis://localhost:6379/0)
 REDIS_URL = os.getenv("REDIS_URL")
+
+# 프론트엔드 URL (리다이렉트용)
+# 개발: http://127.0.0.1:5173
+# 프로덕션: https://example.com
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://127.0.0.1:5173")
+

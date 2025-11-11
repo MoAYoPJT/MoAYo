@@ -4,7 +4,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Form, File, UploadFile, status, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
@@ -32,6 +32,7 @@ from .service import (
     is_email_verified,
     email_verification_sse_stream,
 )
+from .config import FRONTEND_URL
 from ..auth.dependencies import get_current_user
 
 # 로거 설정
@@ -181,7 +182,7 @@ async def send_email_code(
         raise HTTPException(status_code=500, detail="서버 오류")
 
 
-@router.get("/email/confirm/{token}", response_model=ConfirmEmailTokenResponse, status_code=status.HTTP_200_OK)
+@router.get("/email/confirm/{token}")
 async def confirm_email_token_endpoint(token: str):
     """
     **역할**: 이메일에서 클릭한 인증 링크의 토큰을 확인합니다.\n
@@ -192,25 +193,187 @@ async def confirm_email_token_endpoint(token: str):
     - `token` (str): 이메일 인증 링크에 포함된 UUID 토큰.
 
     **Returns**:
-    - `ConfirmEmailTokenResponse`: 인증 확인 결과 (이메일, 성공 여부).
+    - 성공 시: 프론트엔드 인증 완료 페이지로 리다이렉트
+    - 실패 시: 오류 페이지 표시
 
     **Raises**:
-    - `HTTPException` (400): 유효하지 않거나 만료된 토큰인 경우.
-    - `HTTPException` (500): 서버 오류 발생 시.
+    - HTTPException (400): 유효하지 않거나 만료된 토큰인 경우.
+    - HTTPException (500): 서버 오류 발생 시.
     """
     try:
         logger.info("이메일 인증 토큰 확인 요청: %s", token)
         email = await confirm_email_token(token)
-        return ConfirmEmailTokenResponse(
-            confirmed=True,
-            email=email,
-            message="Email verified successfully"
+
+        # ✅ 성공 시: 프론트엔드 인증 완료 페이지로 리다이렉트
+        logger.info("이메일 인증 완료: %s", email)
+        return RedirectResponse(
+            url=f"{FRONTEND_URL}/email-verified?email={email}",
+            status_code=302
         )
-    except HTTPException:
-        raise
-    except Exception as e:
+
+    except HTTPException as e:
+        error_message = e.detail if hasattr(e, 'detail') else "인증 처리 중 오류가 발생했습니다."
         logger.exception("이메일 인증 토큰 확인 중 오류: %s", str(e))
-        raise HTTPException(status_code=400, detail="Invalid or expired token")
+
+        error_html = f"""
+        <!DOCTYPE html>
+        <html lang="ko">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>이메일 인증 실패</title>
+            <style>
+                body {{
+                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                    min-height: 100vh;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 20px;
+                }}
+                .container {{
+                    background: white;
+                    border-radius: 12px;
+                    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+                    max-width: 500px;
+                    width: 100%;
+                    padding: 50px 30px;
+                    text-align: center;
+                }}
+                .error-icon {{
+                    width: 80px;
+                    height: 80px;
+                    background-color: #f44336;
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    margin: 0 auto 30px;
+                    animation: shake 0.5s ease-in-out;
+                    font-size: 48px;
+                    color: white;
+                    font-weight: bold;
+                }}
+                @keyframes shake {{
+                    0%, 100% {{ transform: translateX(0); }}
+                    25% {{ transform: translateX(-10px); }}
+                    75% {{ transform: translateX(10px); }}
+                }}
+                h1 {{
+                    color: #333;
+                    font-size: 28px;
+                    margin-bottom: 15px;
+                }}
+                .error-message {{
+                    color: #666;
+                    font-size: 16px;
+                    line-height: 1.6;
+                    margin: 20px 0;
+                    background-color: #ffebee;
+                    border-left: 4px solid #f44336;
+                    padding: 15px;
+                    border-radius: 4px;
+                    text-align: left;
+                }}
+                .button {{
+                    display: inline-block;
+                    background-color: #FF8C00;
+                    color: white;
+                    padding: 14px 40px;
+                    border-radius: 8px;
+                    font-size: 16px;
+                    font-weight: bold;
+                    margin-top: 20px;
+                    border: none;
+                    cursor: pointer;
+                }}
+                .button:hover {{
+                    background-color: #E67E00;
+                }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="error-icon">✕</div>
+                <h1>⚠️ 이메일 인증 실패</h1>
+                <div class="error-message">
+                    <strong>오류:</strong> {error_message}
+                </div>
+                <button class="button" onclick="window.location.href='/signup'">다시 인증하기</button>
+            </div>
+        </body>
+        </html>
+        """
+        return HTMLResponse(content=error_html, status_code=400)
+
+    except Exception as e:
+        logger.exception("이메일 인증 토큰 확인 중 예상치 못한 오류: %s", str(e))
+        error_html = """
+        <!DOCTYPE html>
+        <html lang="ko">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>서버 오류</title>
+            <style>
+                body {
+                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                    min-height: 100vh;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 20px;
+                }
+                .container {
+                    background: white;
+                    border-radius: 12px;
+                    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+                    max-width: 500px;
+                    width: 100%;
+                    padding: 50px 30px;
+                    text-align: center;
+                }
+                h1 {
+                    color: #333;
+                    font-size: 28px;
+                    margin-bottom: 15px;
+                }
+                p {
+                    color: #666;
+                    font-size: 16px;
+                    line-height: 1.6;
+                    margin: 20px 0;
+                }
+                .button {
+                    display: inline-block;
+                    background-color: #FF8C00;
+                    color: white;
+                    padding: 14px 40px;
+                    border-radius: 8px;
+                    font-size: 16px;
+                    font-weight: bold;
+                    margin-top: 20px;
+                    border: none;
+                    cursor: pointer;
+                }
+                .button:hover {
+                    background-color: #E67E00;
+                }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>🔧 서버 오류</h1>
+                <p>죄송합니다. 인증 처리 중 서버 오류가 발생했습니다.</p>
+                <p>잠시 후 다시 시도해주세요.</p>
+                <button class="button" onclick="window.history.back()">뒤로가기</button>
+            </div>
+        </body>
+        </html>
+        """
+        return HTMLResponse(content=error_html, status_code=500)
 
 
 @router.get("/email/status/{email}", response_model=EmailVerificationStatusResponse, status_code=status.HTTP_200_OK)

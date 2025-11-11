@@ -45,6 +45,7 @@ const AppRouter = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/register/success" element={<SignupSuccessPage />} />
+      <Route path="/email-verified" element={<SignupSuccessPage />} />
 
       {/* Main Route */}
       <Route path="/" element={<MainPage />} />
