@@ -48,7 +48,7 @@ export const refreshAccessToken = async (
   refreshToken: string
 ): Promise<RefreshResponseBody> => {
   return await postRequest<RefreshResponseBody, RefreshRequestBody>(
-    '/users/refresh',
+    '/auth/refresh',
     { refresh_token: refreshToken }
   );
 };
