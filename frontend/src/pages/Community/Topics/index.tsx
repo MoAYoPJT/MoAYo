@@ -142,6 +142,8 @@ const CommunityTopicsPage = () => {
                   rounded="full"
                   bg={isSelected ? 'orange.400' : 'gray.100'}
                   transition="all 0.2s"
+                  filter={isSelected ? 'none' : 'brightness(0.95)'}
+                  opacity={isSelected ? 1 : 0.7}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                   }}
@@ -150,11 +152,14 @@ const CommunityTopicsPage = () => {
                   <Text
                     textStyle="body-md"
                     fontWeight="600"
-                    color={isSelected ? 'orange.500' : 'gray.700'}
+                    color={isSelected ? 'gray.700' : 'gray.400'}
                   >
                     {topic.name}
                   </Text>
-                  <Text textStyle="body-sm" color="gray.400">
+                  <Text
+                    textStyle="body-sm"
+                    color={isSelected ? 'gray.500' : 'gray.400'}
+                  >
                     게시글 {topic.postCount.toLocaleString()}개
                   </Text>
                 </VStack>
