@@ -1,0 +1,75 @@
+{
+  "list_page": {
+    "structure_type": "table",
+    "container_selector": "table",
+    "item_selector": "tbody tr",
+    "title": {
+      "selector": "td:nth-child(2) a",
+      "td_index": 1,
+      "attribute": "text",
+      "clean_patterns": ["NEW"]
+    },
+    "date": {
+      "selector": "td:last-child",
+      "td_index": -1,
+      "attribute": "text"
+    },
+    "url": {
+      "selector": "td:nth-child(2) a",
+      "td_index": 1,
+      "attribute": "href",
+      "is_absolute": false
+    },
+    "pagination": {
+      "type": "url_param",
+      "param_name": "page",
+      "max_pages": null
+    },
+    "special_handling": {
+      "min_td_count": 5
+    }
+  },
+  "detail_page": {
+    "content_container": {
+      "selectors": [
+        ".board-view .post-content",
+        "article",
+        ".content"
+      ],
+      "fallback_strategy": "largest_text"
+    },
+    "title": {
+      "selector": ".board-view .post-title, h1",
+      "attribute": "text",
+      "required": true
+    },
+    "posted_at": {
+      "selector": ".board-view .post-date",
+      "attribute": "text",
+      "format": "YYYY.MM.DD",
+      "required": false
+    },
+    "content": {
+      "selector": ".board-view .post-content",
+      "include_html": true,
+      "exclude_selectors": [".post-meta", ".tags"]
+    },
+    "attachments": {
+      "link_selector": "a[href*='download'], a[href$='.pdf']",
+      "file_extensions": [".pdf", ".hwp", ".doc", ".xls"]
+    },
+    "images": {
+      "selector": "img",
+      "src_attribute": "src"
+    },
+    "special_handling": {
+      "use_selenium": false,
+      "remove_iframes": true
+    }
+  },
+  "site_specific": {
+    "office_name_patterns": ["강남구청"],
+    "url_patterns": ["gangnam.go.kr"]
+  }
+}
+

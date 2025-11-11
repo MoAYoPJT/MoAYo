@@ -1,0 +1,63 @@
+{
+    "list_page": {
+        "structure_type": "list",
+        "container_selector": "div.news-lst",
+        "item_selector": "div.item",
+        "title": {
+            "selector": "em.subject",
+            "attribute": "text",
+            "clean_patterns": ["NEW", "N"]
+        },
+        "date": {
+            "selector": "em.date",
+            "attribute": "text",
+            "remove_tags": ["i"]
+        },
+        "url": {
+            "selector": "a",
+            "attribute": "href",
+            "is_absolute": false
+        },
+        "pagination": {
+            "type": "link",
+            "next_link_selector": ".pagination a.next",
+            "max_pages": null
+        },
+        "special_handling": {
+            "custom_extractor": "extract_seoul_list"
+        }
+    },
+    "detail_page": {
+        "content_container": {
+            "selectors": ["#post_content", "#view_ct", "article", ".content"],
+            "fallback_strategy": "largest_text"
+        },
+        "title": {
+            "selector": "h1, .post-title",
+            "attribute": "text",
+            "required": true
+        },
+        "posted_at": {
+            "selector": ".post-date, time",
+            "attribute": "datetime",
+            "required": false
+        },
+        "content": {
+            "selector": "#post_content",
+            "include_html": true,
+            "exclude_selectors": [".post-meta", ".tags"]
+        },
+        "attachments": {
+            "link_selector": "a[href$='.pdf'], a[href$='.hwp'], a[href$='.doc']",
+            "file_extensions": [".pdf", ".hwp", ".doc", ".docx"]
+        },
+        "images": {
+            "selector": "img",
+            "src_attribute": "src"
+        },
+        "special_handling": {
+            "use_selenium": false,
+            "remove_iframes": true
+        }
+    }
+}
