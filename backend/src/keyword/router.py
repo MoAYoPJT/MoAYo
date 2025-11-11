@@ -20,20 +20,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-
-@router.get(
-    "/keywords",
-    response_model=schemas.KeywordListResponse,
-    status_code=status.HTTP_200_OK,
-    summary="등록 가능한 키워드 목록 조회",
-)
-async def list_keywords(db: AsyncSession = Depends(get_db)):
-    """
-    등록 가능한 키워드 목록을 조회합니다.
-    """
-    return await service.get_keyword_list_response(db)
-
-
 @router.get(
     "/keywords/subscriptions",
     response_model=schemas.KeywordListResponse,
@@ -52,29 +38,28 @@ async def list_my_keywords(
     )
 
 
-@router.post(
+@router.patch(
     "/keywords/subscriptions",
-    response_model=schemas.KeywordSubscribeResult,
-    status_code=status.HTTP_201_CREATED,
-    summary="사용자 키워드 구독 등록",
+    response_model=schemas.KeywordSubscriptionSyncResponse,
+    status_code=status.HTTP_200_OK,
+    summary="사용자 키워드 구독 상태 동기화",
 )
-async def subscribe_keywords(
-    request: schemas.KeywordSubscribeRequest,
+async def update_keyword_subscriptions(
+    request: schemas.KeywordSubscriptionSyncRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """
-    사용자 키워드 구독을 등록합니다.
-    요청에 포함된 키워드 ID는 키워드 테이블에 존재해야 하며, 중복 ID는 무시됩니다.
-    이미 구독 중인 키워드는 별도 목록으로 반환합니다.
+    요청으로 전달된 키워드 ID만 활성 상태로 유지하고 나머지는 자동으로 비활성화합니다.
+    존재하지 않는 키워드 ID가 포함된 경우 요청은 실패합니다.
     """
     logger.info(
-        "키워드 구독 등록 시도: user_id=%d, keyword_ids=%s",
+        "키워드 구독 상태 동기화 시도: user_id=%d, keyword_ids=%s",
         current_user.id,
         request.keyword_ids,
     )
 
-    return await service.subscribe_keywords(
+    return await service.update_keyword_subscriptions(
         db=db, user_id=current_user.id, payload=request
     )
 
