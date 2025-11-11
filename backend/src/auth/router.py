@@ -3,7 +3,8 @@
 """
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Form, File, UploadFile, status, Depends
+from fastapi import APIRouter, Depends, HTTPException, Form, File, UploadFile, status, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
@@ -17,8 +18,8 @@ from .schemas import (
     RefreshTokenRequest,
     SendEmailCodeRequest,
     SendEmailCodeResponse,
-    VerifyEmailCodeRequest,
-    VerifyEmailCodeResponse,
+    ConfirmEmailTokenResponse,
+    EmailVerificationStatusResponse,
 )
 from .service import (
     create_user,
@@ -27,7 +28,9 @@ from .service import (
     change_user_password,
     refresh_access_token,
     send_email_verification_code,
-    verify_email_code,
+    confirm_email_token,
+    is_email_verified,
+    email_verification_sse_stream,
 )
 from ..auth.dependencies import get_current_user
 
@@ -44,27 +47,33 @@ async def register(
     confirmPassword: str = Form(...),
     email_opt_in: bool = Form(True),
     bio: str = Form(None),
-    region: str = Form(...),
+    location: str = Form(...),
     profile_image: UploadFile = File(None),
     db: AsyncSession = Depends(get_db)
 ):
     """
     **역할**: 새로운 사용자를 시스템에 등록합니다.\n
     **사용처**: 사용자가 회원가입을 요청할 때 호출됩니다.\n
-    **권한**: 없음 (인증 불필요)\n
+    **권한**: 없음 (인증 불필요, 하지만 이메일 사전 인증 필수)\n
 
     **Args**:
-    - `username` (str): 사용자 이름.
-    - `email` (str): 이메일 주소.
-    - `password` (str): 비밀번호.
-    - `confirmPassword` (str): 비밀번호 확인.
-    - `email_opt_in` (bool): 이메일 수신 동의 여부.
+    - `username` (str): 사용자 이름 (필수, 중복 불가).
+    - `email` (str): 이메일 주소 (필수, 사전 인증 필수, 중복 불가).
+    - `password` (str): 비밀번호 (필수).
+    - `confirmPassword` (str): 비밀번호 확인 (필수, password와 일치해야 함).
+    - `email_opt_in` (bool): 이메일 수신 동의 여부 (기본값: True).
     - `bio` (str, optional): 자기소개 (선택 사항).
-    - `region` (str): 사용자 지역.
+    - `location` (str): 사용자 지역 (필수, 유효한 지역명이어야 함).
     - `profile_image` (UploadFile, optional): 프로필 이미지 파일 (선택 사항).
 
     **Returns**:
-    - `User`: 생성된 사용자 정보 (비밀번호 제외).
+    - `User`: 생성된 사용자 정보 (비밀번호 제외) - HTTP 201 Created.
+
+    **Raises**:
+    - `HTTPException` (400): 비밀번호 불일치, 지역이 없거나 유효하지 않음, 필수 필드 누락.
+    - `HTTPException` (403): 이메일이 인증되지 않았을 때.
+    - `HTTPException` (409): 사용자 이름 또는 이메일 중복.
+    - `HTTPException` (500): 서버 오류 (프로필 이미지 업로드 실패는 무시되고 계속 진행).
     """
     logger.info("사용자 등록 요청: %s", email)
 
@@ -76,12 +85,20 @@ async def register(
         confirmPassword=confirmPassword,
         email_opt_in=email_opt_in,
         bio=bio,
-        region=region,
+        location=location,
         profile_image=profile_image if profile_image else None
     )
 
-    db_user = await create_user(db=db, user=user_data)
-    return db_user
+    try:
+        db_user = await create_user(db=db, user=user_data)
+        logger.info("사용자 등록 성공: user_id=%d, email=%s", db_user.id, db_user.email)
+        return db_user
+    except HTTPException:
+        # HTTPException은 그대로 전파 (400, 403, 409 등)
+        raise
+    except Exception as e:
+        logger.exception("사용자 등록 중 예상치 못한 오류: email=%s, error=%s", email, str(e))
+        raise HTTPException(status_code=500, detail="사용자 등록에 실패했습니다.")
 
 @router.get("/username/check", status_code=status.HTTP_200_OK)
 async def check_username(username: str, db: AsyncSession = Depends(get_db)):
@@ -126,29 +143,126 @@ async def check_email(email: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/email/send-code", response_model=SendEmailCodeResponse, status_code=status.HTTP_200_OK)
-async def send_email_code(body: SendEmailCodeRequest, db: AsyncSession = Depends(get_db)):
-    """이메일로 6자리 인증 코드를 전송합니다. (회원가입/인증용)"""
+async def send_email_code(
+    body: SendEmailCodeRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    **역할**: 이메일로 인증 확인 링크를 전송합니다.\n
+    **사용처**: 회원가입 시 이메일 인증을 시작할 때 호출됩니다.\n
+    **권한**: 없음 (인증 불필요)\n
+
+    **Args**:
+    - `body` (SendEmailCodeRequest): 이메일을 포함하는 요청 바디.
+        - `email` (str): 인증 링크를 받을 이메일 주소.
+
+    **Notes**:
+    - base_url은 요청 헤더로부터 자동으로 추출됩니다 (예: http://localhost:3000).
+    - 개발/프로덕션 환경에 상관없이 현재 접속한 도메인을 기반으로 링크가 생성됩니다.
+
+    **Returns**:
+    - `SendEmailCodeResponse`: 성공 메시지.
+
+    **Raises**:
+    - `HTTPException` (400): 유효하지 않은 이메일 주소인 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
+    """
     try:
-        await send_email_verification_code(db=db, email=body.email)
-        return SendEmailCodeResponse(message="Verification code sent")
+        logger.info("이메일 인증 링크 전송 요청: %s", body.email)
+        # 요청 헤더로부터 base_url 자동 추출 (프로토콜 + 도메인 + 포트)
+        base_url = str(request.base_url).rstrip("/")
+        await send_email_verification_code(db=db, email=body.email, base_url=base_url)
+        return SendEmailCodeResponse(message="Verification link sent")
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception("인증 코드 전송 중 오류: %s", str(e))
+        logger.exception("인증 링크 전송 중 오류: %s", str(e))
         raise HTTPException(status_code=500, detail="서버 오류")
 
 
-@router.post("/email/verify", response_model=VerifyEmailCodeResponse, status_code=status.HTTP_200_OK)
-async def verify_email_code_endpoint(body: VerifyEmailCodeRequest, db: AsyncSession = Depends(get_db)):
-    """이메일에 발송된 코드를 검증합니다."""
+@router.get("/email/confirm/{token}", response_model=ConfirmEmailTokenResponse, status_code=status.HTTP_200_OK)
+async def confirm_email_token_endpoint(token: str):
+    """
+    **역할**: 이메일에서 클릭한 인증 링크의 토큰을 확인합니다.\n
+    **사용처**: 사용자가 이메일의 인증 링크를 클릭할 때 호출됩니다.\n
+    **권한**: 없음 (토큰 기반 인증)\n
+
+    **Args**:
+    - `token` (str): 이메일 인증 링크에 포함된 UUID 토큰.
+
+    **Returns**:
+    - `ConfirmEmailTokenResponse`: 인증 확인 결과 (이메일, 성공 여부).
+
+    **Raises**:
+    - `HTTPException` (400): 유효하지 않거나 만료된 토큰인 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
+    """
     try:
-        await verify_email_code(db=db, email=body.email, code=body.code)
-        return VerifyEmailCodeResponse(verified=True, message="Email verified")
+        logger.info("이메일 인증 토큰 확인 요청: %s", token)
+        email = await confirm_email_token(token)
+        return ConfirmEmailTokenResponse(
+            confirmed=True,
+            email=email,
+            message="Email verified successfully"
+        )
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception("인증 코드 검증 중 오류: %s", str(e))
+        logger.exception("이메일 인증 토큰 확인 중 오류: %s", str(e))
+        raise HTTPException(status_code=400, detail="Invalid or expired token")
+
+
+@router.get("/email/status/{email}", response_model=EmailVerificationStatusResponse, status_code=status.HTTP_200_OK)
+async def check_email_verification_status(email: str):
+    """
+    **역할**: 특정 이메일의 인증 상태를 조회합니다.\n
+    **사용처**: 프론트엔드에서 이메일 인증 완료 여부를 확인할 때 사용됩니다.\n
+    **권한**: 없음 (인증 불필요)\n
+
+    **Args**:
+    - `email` (str): 확인할 이메일 주소.
+
+    **Returns**:
+    - `EmailVerificationStatusResponse`: 이메일 인증 상태 정보.
+    """
+    try:
+        verified = await is_email_verified(email)
+        if verified:
+            return EmailVerificationStatusResponse(
+                email=email,
+                verified=True,
+                message="이메일이 인증되었습니다."
+            )
+        else:
+            return EmailVerificationStatusResponse(
+                email=email,
+                verified=False,
+                message="이메일이 아직 인증되지 않았습니다."
+            )
+    except Exception as e:
+        logger.exception("이메일 인증 상태 조회 중 오류: %s", str(e))
         raise HTTPException(status_code=500, detail="서버 오류")
+
+
+@router.get("/email/verify-sse/{email}")
+async def email_verification_sse(email: str):
+    """
+    **역할**: SSE(Server-Sent Events)를 통해 이메일 인증 완료를 실시간으로 프론트엔드에 알립니다.\n
+    **사용처**: 프론트엔드가 이 엔드포인트에 연결하면, 이메일 인증이 완료될 때까지 기다렸다가\n
+              인증 완료 시 이벤트를 보냅니다.\n
+    **권한**: 없음 (인증 불필요)\n
+
+    **Args**:
+    - `email` (str): 모니터링할 이메일 주소.
+
+    **Returns**:
+    - SSE 스트림 (인증 완료 시 이벤트 발송).
+    """
+    return StreamingResponse(
+        email_verification_sse_stream(email),
+        media_type="text/event-stream"
+    )
 
 
 @router.patch("/password", response_model=SimpleMessage, status_code=status.HTTP_200_OK)

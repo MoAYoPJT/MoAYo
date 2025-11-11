@@ -31,7 +31,7 @@ class User(UserBase):
     """
     id: int
     is_email_verified: bool
-    profile_image_id: Optional[str] = None
+    profile_image_id: Optional[int] = None
     email_opt_in: bool
     role: str
     created_at: datetime
@@ -58,23 +58,25 @@ class RefreshTokenRequest(BaseModel):
 
 
 class SendEmailCodeRequest(BaseModel):
-    """이메일로 인증 코드를 전송할 때 사용할 요청 스키마"""
+    """이메일로 인증 링크를 전송할 때 사용할 요청 스키마"""
     email: EmailStr
 
 
 class SendEmailCodeResponse(BaseModel):
-    """인증 코드 전송 성공 응답"""
+    """인증 링크 전송 성공 응답"""
     message: str
 
 
-class VerifyEmailCodeRequest(BaseModel):
-    """인증 코드 검증 요청"""
+class ConfirmEmailTokenResponse(BaseModel):
+    """이메일 인증 링크 확인 결과"""
+    confirmed: bool
+    email: str
+    message: str
+
+
+class EmailVerificationStatusResponse(BaseModel):
+    """이메일 인증 상태 응답"""
     email: EmailStr
-    code: str
-
-
-class VerifyEmailCodeResponse(BaseModel):
-    """인증 코드 검증 결과"""
     verified: bool
     message: str
 
