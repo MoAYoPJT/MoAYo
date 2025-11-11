@@ -2,12 +2,7 @@
 -- 목적: 지역 소식/행사 모음집 서비스 핵심 테이블 정의 + 인덱스/제약조건 + 트리거
 
 -- Initialize database with UTF-8 encoding for Korean support
--- Database is created by entrypoint
-CREATE DATABASE karrot_app
-    ENCODING 'UTF8'
-    LC_COLLATE 'en_US.UTF-8'
-    LC_CTYPE 'en_US.UTF-8'
-    TEMPLATE template0;
+-- Database is created by entrypoint (POSTGRES_DB env var)
 
 \c karrot_app;
 
@@ -112,7 +107,6 @@ CREATE TABLE IF NOT EXISTS source_sites (
     base_url TEXT NOT NULL,
     region_name VARCHAR(100) NOT NULL REFERENCES region_codes(region_name) ON UPDATE CASCADE,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    crawl_rule_json JSONB,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -136,6 +130,7 @@ CREATE TABLE crawling_sites (
     crawlsite_url TEXT NOT NULL,
     crawlsite_name TEXT NOT NULL,
     category VARCHAR(128),
+    crawl_rule_json JSONB,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP

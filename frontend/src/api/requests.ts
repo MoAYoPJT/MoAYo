@@ -6,9 +6,14 @@
  * @returns 응답 데이터
  */
 
-import axios from 'axios';
-import type { AxiosRequestConfig } from 'axios';
+import axios, { AxiosHeaders } from 'axios';
+import type {
+  AxiosError,
+  AxiosRequestConfig,
+  AxiosRequestHeaders,
+} from 'axios';
 import { useAuthStore } from '@/stores/authStore';
+import { refreshAccessToken } from './login';
 
 // 독립적인 API 클라이언트
 const api = axios.create({
@@ -108,16 +113,17 @@ api.interceptors.response.use(
     }
     return response;
   },
-  (error) => {
+  async (error: AxiosError) => {
+    const originalRequest = error.config;
+
     // 개발 모드에서만 에러 로깅
     if (import.meta.env.DEV) {
       console.group(
-        `❌ API Error: ${error.config?.method?.toUpperCase()} ${
-          error.config?.url
+        `❌ API Error: ${originalRequest?.method?.toUpperCase()} ${
+          originalRequest?.url
         }`
       );
       if (error.response) {
-        // 서버가 응답을 반환했지만 에러 상태 코드
         console.log(
           'Status:',
           error.response.status,
@@ -126,15 +132,85 @@ api.interceptors.response.use(
         console.log('Headers:', error.response.headers);
         console.log('Data:', error.response.data);
       } else if (error.request) {
-        // 요청은 보냈지만 응답을 받지 못함
         console.log('Request:', error.request);
         console.log('No response received');
       } else {
-        // 요청 설정 중 에러 발생
         console.log('Error:', error.message);
       }
       console.groupEnd();
     }
+
+    if (error.response?.status === 401 && originalRequest) {
+      type RetryableRequest = AxiosRequestConfig & { _retry?: boolean };
+      const retryableRequest = originalRequest as RetryableRequest;
+
+      if (retryableRequest._retry) {
+        return Promise.reject(error);
+      }
+
+      retryableRequest._retry = true;
+
+      try {
+        const authState = useAuthStore.getState();
+        const refreshToken =
+          authState.refreshToken ?? localStorage.getItem('refreshToken');
+
+        if (!refreshToken) {
+          return Promise.reject(error);
+        }
+
+        const currentUser =
+          authState.user ??
+          (() => {
+            const storedUser = localStorage.getItem('user');
+            if (!storedUser) return null;
+            try {
+              return JSON.parse(storedUser);
+            } catch (parseError) {
+              console.error('사용자 정보 파싱 실패:', parseError);
+              return null;
+            }
+          })();
+
+        if (!currentUser) {
+          return Promise.reject(error);
+        }
+
+        const response = await refreshAccessToken(refreshToken);
+
+        useAuthStore
+          .getState()
+          .setAuth(
+            response.access_token,
+            response.refresh_token ?? refreshToken,
+            currentUser
+          );
+
+        if (retryableRequest.headers instanceof AxiosHeaders) {
+          retryableRequest.headers.set(
+            'Authorization',
+            `Bearer ${response.access_token}`
+          );
+        } else {
+          const headers: Record<string, unknown> =
+            retryableRequest.headers &&
+            typeof retryableRequest.headers === 'object'
+              ? {
+                  ...(retryableRequest.headers as Record<string, unknown>),
+                }
+              : {};
+
+          headers.Authorization = `Bearer ${response.access_token}`;
+          retryableRequest.headers = headers as AxiosRequestHeaders;
+        }
+
+        return api(retryableRequest);
+      } catch (refreshError) {
+        useAuthStore.getState().logout();
+        return Promise.reject(refreshError);
+      }
+    }
+
     return Promise.reject(error);
   }
 );

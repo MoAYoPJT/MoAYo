@@ -119,8 +119,7 @@ async def create_site(db: AsyncSession, site_data: schemas.SiteCreateRequest) ->
         db_site = models.SourceSite(
             name=validated_data['name'],
             base_url=validated_data['base_url'],
-            region_code=validated_data.get('region_code'),
-            crawl_rule_json=validated_data.get('crawl_rule_json')
+            region_code=validated_data.get('region_code')
         )
 
         db.add(db_site)
@@ -135,6 +134,8 @@ async def create_site(db: AsyncSession, site_data: schemas.SiteCreateRequest) ->
                         site_id=db_site.id,
                         crawlsite_name=item['crawlsite_name'],
                         crawlsite_url=utils.normalize_url(item['crawlsite_url']),
+                        category=item.get('category'),
+                        crawl_rule_json=item.get('crawl_rule_json'),
                         is_active=item.get('is_active', True)
                     )
                 )
@@ -235,6 +236,10 @@ async def update_site(
                         raise exceptions.SiteValidationException(f"존재하지 않는 하위 대상 id: {child_id}")
                     child.crawlsite_name = item['crawlsite_name']
                     child.crawlsite_url = utils.normalize_url(item['crawlsite_url'])
+                    if 'category' in item:
+                        child.category = item['category']
+                    if 'crawl_rule_json' in item:
+                        child.crawl_rule_json = item['crawl_rule_json']
                     if 'is_active' in item:
                         child.is_active = item['is_active']
                     seen_ids.add(child_id)
@@ -244,6 +249,8 @@ async def update_site(
                         site_id=site_id,
                         crawlsite_name=item['crawlsite_name'],
                         crawlsite_url=utils.normalize_url(item['crawlsite_url']),
+                        category=item.get('category'),
+                        crawl_rule_json=item.get('crawl_rule_json'),
                         is_active=item.get('is_active', True)
                     )
                     db.add(new_child)
