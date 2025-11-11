@@ -142,7 +142,7 @@ const CommunityTopicsPage = () => {
                   rounded="full"
                   bg={isSelected ? 'orange.400' : 'gray.100'}
                   transition="all 0.2s"
-                  filter={isSelected ? 'none' : 'brightness(0.95)'}
+                  filter={isSelected ? 'none' : 'opacity(0.3)'}
                   opacity={isSelected ? 1 : 0.7}
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
