@@ -24,7 +24,7 @@ interface ImageFile {
 const CommunityPostNewPage = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [category, setCategory] = useState<string[]>(['general-info']);
+  const [category, setCategory] = useState<string[]>(['GENERAL_INFO']);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [images, setImages] = useState<ImageFile[]>([]);
