@@ -4,6 +4,12 @@ class AnnouncementType(str, Enum):
     NOTICE = "NOTICE"
     FESTIVAL = "FESTIVAL"
 
+class AnnouncementSearchType(str, Enum):
+    TITLE = "title"
+    CONTENT = "content"
+    TITLE_AND_CONTENT = "title_content"
+
+
 ALLOWED_TYPES = {AnnouncementType.NOTICE.value, AnnouncementType.FESTIVAL.value}
 
 # 메인 페이지 노출 개수(각 타입별 N개)

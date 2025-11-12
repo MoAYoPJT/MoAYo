@@ -1,6 +1,13 @@
 from datetime import datetime
+from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, constr
+
+from .constants import (
+    AnnouncementSearchType,
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+)
 
 #메인 페이지 공지사항/행사 응답 스키마
 class AnnouncementItemResponse(BaseModel):
@@ -77,3 +84,23 @@ class AnnouncementDetailResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class AnnouncementSearchRequest(BaseModel):
+    keyword: constr(min_length=0, max_length=100)
+    search_type: AnnouncementSearchType = AnnouncementSearchType.TITLE_AND_CONTENT
+    page: int = Field(1, ge=1)
+    page_size: int = Field(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+    keyword_ids: Optional[List[int]] = Field(
+        default=None, description="필터링할 키워드 ID 목록"
+    )
+
+
+class AnnouncementSearchResponse(BaseModel):
+    keyword: str
+    search_type: AnnouncementSearchType
+    keyword_ids: Optional[List[int]] = Field(
+        default=None, description="선택된 키워드 ID 목록"
+    )
+    meta: PaginationMeta
+    items: List[AnnouncementItemResponse]

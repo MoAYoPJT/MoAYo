@@ -7,9 +7,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.database import get_db
 from src.auth.dependencies import get_optional_user
 from src.auth.models import User
-from .schemas import MainAnnouncementsResponse, NoticeSearchResponse, AnnouncementDetailResponse
-from .service import fetch_latest_by_type, search_notice, search_festival, get_announcement_detail
-from .constants import AnnouncementType, MAIN_LIMIT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from .schemas import (
+    MainAnnouncementsResponse,
+    NoticeSearchResponse,
+    AnnouncementDetailResponse,
+    AnnouncementSearchResponse,
+)
+from .service import (
+    fetch_latest_by_type,
+    search_notice,
+    search_festival,
+    get_announcement_detail,
+    search_announcements,
+)
+from .constants import (
+    AnnouncementType,
+    AnnouncementSearchType,
+    MAIN_LIMIT,
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +133,31 @@ async def search_festival_endpoint(
 
 
 @router.get(
+    "/search",
+    response_model=AnnouncementSearchResponse,
+    summary="공지·행사 검색",
+)
+async def search_announcements_endpoint(
+    keyword: str = Query(..., min_length=0, max_length=100),
+    search_type: AnnouncementSearchType = AnnouncementSearchType.TITLE_AND_CONTENT,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    keyword_ids: list[int] | None = Query(
+        None, description="필터링할 키워드 ID. 여러 개 선택 시 반복 지정"
+    ),
+    db: AsyncSession = Depends(get_db),
+):
+    return await search_announcements(
+        db=db,
+        keyword=keyword.strip(),
+        search_type=search_type,
+        page=page,
+        page_size=page_size,
+        keyword_ids=keyword_ids,
+    )
+
+
+@router.get(
     "/{announcement_id}",
     response_model=AnnouncementDetailResponse,
     status_code=status.HTTP_200_OK,
@@ -147,3 +189,4 @@ async def get_announcement_detail_endpoint(
     user_id = current_user.id if current_user else None
     logger.info("[API 호출] GET /announcements/%s, user_id=%s", announcement_id, user_id)
     return await get_announcement_detail(db=db, announcement_id=announcement_id, user_id=user_id)
+
