@@ -12,32 +12,62 @@ interface Topic {
 
 const topics: Topic[] = [
   {
-    id: 'sports',
-    name: '스포츠',
-    icon: '/images/topic_temp.png',
-    postCount: 512,
-  },
-  {
-    id: 'culture',
-    name: '문화예술',
-    icon: '/images/topic_temp.png',
-    postCount: 1086,
-  },
-  {
-    id: 'policy',
-    name: '정책',
-    icon: '/images/topic_temp.png',
-    postCount: 164,
-  },
-  {
-    id: 'self-improvement',
-    name: '자기계발',
+    id: 'youth-job',
+    name: '청년·취업',
     icon: '/images/topic_temp.png',
     postCount: 512,
   },
   {
     id: 'family',
-    name: '가족/육아',
+    name: '가족·육아',
+    icon: '/images/topic_temp.png',
+    postCount: 1086,
+  },
+  {
+    id: 'health',
+    name: '건강',
+    icon: '/images/topic_temp.png',
+    postCount: 164,
+  },
+  {
+    id: 'culture-festival',
+    name: '문화·여가',
+    icon: '/images/topic_temp.png',
+    postCount: 512,
+  },
+  {
+    id: 'housing',
+    name: '주거·부동산',
+    icon: '/images/topic_temp.png',
+    postCount: 1086,
+  },
+  {
+    id: 'traffic',
+    name: '교통·주차',
+    icon: '/images/topic_temp.png',
+    postCount: 164,
+  },
+  {
+    id: 'environment',
+    name: '환경',
+    icon: '/images/topic_temp.png',
+    postCount: 164,
+  },
+  {
+    id: 'small-business',
+    name: '소상공인',
+    icon: '/images/topic_temp.png',
+    postCount: 164,
+  },
+  {
+    id: 'volunteer',
+    name: '봉사·나눔',
+    icon: '/images/topic_temp.png',
+    postCount: 512,
+  },
+  {
+    id: 'general-info',
+    name: '일상·소통',
     icon: '/images/topic_temp.png',
     postCount: 1086,
   },
@@ -48,28 +78,10 @@ const topics: Topic[] = [
     postCount: 164,
   },
   {
-    id: 'food',
-    name: '음식/음료',
-    icon: '/images/topic_temp.png',
-    postCount: 164,
-  },
-  {
-    id: 'hobby',
-    name: '취미/오락',
-    icon: '/images/topic_temp.png',
-    postCount: 164,
-  },
-  {
-    id: 'reading',
-    name: '독서/인문학',
+    id: 'sports',
+    name: '스포츠',
     icon: '/images/topic_temp.png',
     postCount: 512,
-  },
-  {
-    id: 'music',
-    name: '음악/악기',
-    icon: '/images/topic_temp.png',
-    postCount: 1086,
   },
 ];
 
