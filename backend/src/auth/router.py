@@ -4,7 +4,7 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Form, File, UploadFile, status, Request
-from fastapi.responses import StreamingResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import StreamingResponse, HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
@@ -182,7 +182,7 @@ async def send_email_code(
         raise HTTPException(status_code=500, detail="서버 오류")
 
 
-@router.get("/email/confirm/{token}")
+@router.get("/email/confirm/{token}", response_class=HTMLResponse, status_code=status.HTTP_200_OK)
 async def confirm_email_token_endpoint(token: str):
     """
     **역할**: 이메일에서 클릭한 인증 링크의 토큰을 확인합니다.\n
@@ -193,29 +193,143 @@ async def confirm_email_token_endpoint(token: str):
     - `token` (str): 이메일 인증 링크에 포함된 UUID 토큰.
 
     **Returns**:
-    - 성공 시: 프론트엔드 인증 완료 페이지로 리다이렉트
-    - 실패 시: 오류 페이지 표시
+    - HTML 페이지: 인증 성공 또는 실패 메시지.
 
     **Raises**:
-    - HTTPException (400): 유효하지 않거나 만료된 토큰인 경우.
-    - HTTPException (500): 서버 오류 발생 시.
+    - `HTTPException` (400): 유효하지 않거나 만료된 토큰인 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
     """
     try:
         logger.info("이메일 인증 토큰 확인 요청: %s", token)
         email = await confirm_email_token(token)
 
-        # ✅ 성공 시: 프론트엔드 인증 완료 페이지로 리다이렉트
-        logger.info("이메일 인증 완료: %s", email)
-        return RedirectResponse(
-            url=f"{FRONTEND_URL}/email-verified?email={email}",
-            status_code=302
-        )
+        # 인증 성공 시 HTML 응답
+        success_html = f"""
+        <!DOCTYPE html>
+        <html lang="ko">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>이메일 인증 완료</title>
+            <style>
+                * {{
+                    margin: 0;
+                    padding: 0;
+                    box-sizing: border-box;
+                }}
+
+                body {{
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    min-height: 100vh;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                }}
+
+                .container {{
+                    background: white;
+                    border-radius: 16px;
+                    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+                    padding: 60px 40px;
+                    max-width: 500px;
+                    text-align: center;
+                    animation: slideUp 0.5s ease-out;
+                }}
+
+                @keyframes slideUp {{
+                    from {{
+                        opacity: 0;
+                        transform: translateY(30px);
+                    }}
+                    to {{
+                        opacity: 1;
+                        transform: translateY(0);
+                    }}
+                }}
+
+                .success-icon {{
+                    width: 80px;
+                    height: 80px;
+                    margin: 0 auto 30px;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    border-radius: 50%;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    font-size: 40px;
+                    animation: scaleUp 0.5s ease-out;
+                }}
+
+                @keyframes scaleUp {{
+                    from {{
+                        transform: scale(0);
+                    }}
+                    to {{
+                        transform: scale(1);
+                    }}
+                }}
+
+                h1 {{
+                    color: #333;
+                    font-size: 28px;
+                    margin-bottom: 15px;
+                    font-weight: 700;
+                }}
+
+                .message {{
+                    color: #666;
+                    font-size: 16px;
+                    line-height: 1.6;
+                    margin-bottom: 10px;
+                }}
+
+                .email-display {{
+                    color: #667eea;
+                    font-weight: 600;
+                    font-size: 16px;
+                    margin: 20px 0;
+                    padding: 15px;
+                    background: #f8f9ff;
+                    border-radius: 8px;
+                    word-break: break-all;
+                }}
+
+                .instruction {{
+                    color: #999;
+                    font-size: 14px;
+                    margin-top: 25px;
+                    padding-top: 25px;
+                    border-top: 1px solid #eee;
+                }}
+
+                .footer {{
+                    margin-top: 40px;
+                    font-size: 12px;
+                    color: #aaa;
+                }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="success-icon">✓</div>
+                <h1>이메일 인증 완료!</h1>
+                <p class="message">이메일 인증이 성공적으로 완료되었습니다.</p>
+                <div class="email-display">{email}</div>
+                <p class="instruction">회원가입 페이지가 자동으로 업데이트됩니다.</p>
+
+                <div class="footer">
+                    <p>이 창을 닫고 회원가입을 계속 진행해주세요.</p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        return HTMLResponse(content=success_html)
 
     except HTTPException as e:
-        error_message = e.detail if hasattr(e, 'detail') else "인증 처리 중 오류가 발생했습니다."
-        logger.exception("이메일 인증 토큰 확인 중 오류: %s", str(e))
-
-        error_html = f"""
+        # 인증 실패 시 HTML 응답
+        error_html = """
         <!DOCTYPE html>
         <html lang="ko">
         <head>
@@ -223,92 +337,125 @@ async def confirm_email_token_endpoint(token: str):
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title>이메일 인증 실패</title>
             <style>
-                body {{
-                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                * {
+                    margin: 0;
+                    padding: 0;
+                    box-sizing: border-box;
+                }
+
+                body {
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
                     background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
                     min-height: 100vh;
                     display: flex;
-                    align-items: center;
                     justify-content: center;
-                    padding: 20px;
-                }}
-                .container {{
+                    align-items: center;
+                }
+
+                .container {
                     background: white;
-                    border-radius: 12px;
-                    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+                    border-radius: 16px;
+                    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+                    padding: 60px 40px;
                     max-width: 500px;
-                    width: 100%;
-                    padding: 50px 30px;
                     text-align: center;
-                }}
-                .error-icon {{
+                    animation: slideUp 0.5s ease-out;
+                }
+
+                @keyframes slideUp {
+                    from {
+                        opacity: 0;
+                        transform: translateY(30px);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0);
+                    }
+                }
+
+                .error-icon {
                     width: 80px;
                     height: 80px;
-                    background-color: #f44336;
+                    margin: 0 auto 30px;
+                    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
                     border-radius: 50%;
                     display: flex;
-                    align-items: center;
                     justify-content: center;
-                    margin: 0 auto 30px;
-                    animation: shake 0.5s ease-in-out;
-                    font-size: 48px;
+                    align-items: center;
+                    font-size: 40px;
                     color: white;
-                    font-weight: bold;
-                }}
-                @keyframes shake {{
-                    0%, 100% {{ transform: translateX(0); }}
-                    25% {{ transform: translateX(-10px); }}
-                    75% {{ transform: translateX(10px); }}
-                }}
-                h1 {{
+                    animation: scaleUp 0.5s ease-out;
+                }
+
+                @keyframes scaleUp {
+                    from {
+                        transform: scale(0);
+                    }
+                    to {
+                        transform: scale(1);
+                    }
+                }
+
+                h1 {
                     color: #333;
                     font-size: 28px;
                     margin-bottom: 15px;
-                }}
-                .error-message {{
+                    font-weight: 700;
+                }
+
+                .message {
                     color: #666;
                     font-size: 16px;
                     line-height: 1.6;
+                    margin-bottom: 10px;
+                }
+
+                .error-details {
+                    color: #f5576c;
+                    font-size: 14px;
                     margin: 20px 0;
-                    background-color: #ffebee;
-                    border-left: 4px solid #f44336;
                     padding: 15px;
-                    border-radius: 4px;
-                    text-align: left;
-                }}
-                .button {{
-                    display: inline-block;
-                    background-color: #FF8C00;
-                    color: white;
-                    padding: 14px 40px;
+                    background: #ffe8ec;
                     border-radius: 8px;
-                    font-size: 16px;
-                    font-weight: bold;
-                    margin-top: 20px;
-                    border: none;
-                    cursor: pointer;
-                }}
-                .button:hover {{
-                    background-color: #E67E00;
-                }}
+                    border-left: 4px solid #f5576c;
+                }
+
+                .instruction {
+                    color: #999;
+                    font-size: 14px;
+                    margin-top: 25px;
+                }
+
+                .footer {
+                    margin-top: 40px;
+                    font-size: 12px;
+                    color: #aaa;
+                }
             </style>
         </head>
         <body>
             <div class="container">
                 <div class="error-icon">✕</div>
-                <h1>⚠️ 이메일 인증 실패</h1>
-                <div class="error-message">
-                    <strong>오류:</strong> {error_message}
+                <h1>이메일 인증 실패</h1>
+                <p class="message">죄송합니다. 이메일 인증에 실패했습니다.</p>
+                <div class="error-details">
+                    <strong>오류 정보:</strong><br>
+                    토큰이 유효하지 않거나 만료되었을 수 있습니다.<br>
+                    다시 인증 메일을 요청해주세요.
                 </div>
-                <button class="button" onclick="window.location.href='/signup'">다시 인증하기</button>
+                <p class="instruction">회원가입 페이지로 돌아가서 다시 시도해주세요.</p>
+
+                <div class="footer">
+                    <p>이 창을 닫고 회원가입 페이지로 돌아가주세요.</p>
+                </div>
             </div>
         </body>
         </html>
         """
-        return HTMLResponse(content=error_html, status_code=400)
+        return HTMLResponse(content=error_html, status_code=e.status_code)
 
     except Exception as e:
-        logger.exception("이메일 인증 토큰 확인 중 예상치 못한 오류: %s", str(e))
+        logger.exception("이메일 인증 토큰 확인 중 오류: %s", str(e))
         error_html = """
         <!DOCTYPE html>
         <html lang="ko">
@@ -317,58 +464,72 @@ async def confirm_email_token_endpoint(token: str):
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title>서버 오류</title>
             <style>
+                * {
+                    margin: 0;
+                    padding: 0;
+                    box-sizing: border-box;
+                }
+
                 body {
-                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+                    background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
                     min-height: 100vh;
                     display: flex;
-                    align-items: center;
                     justify-content: center;
-                    padding: 20px;
+                    align-items: center;
                 }
+
                 .container {
                     background: white;
-                    border-radius: 12px;
-                    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+                    border-radius: 16px;
+                    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+                    padding: 60px 40px;
                     max-width: 500px;
-                    width: 100%;
-                    padding: 50px 30px;
                     text-align: center;
                 }
+
+                .error-icon {
+                    width: 80px;
+                    height: 80px;
+                    margin: 0 auto 30px;
+                    background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+                    border-radius: 50%;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    font-size: 40px;
+                    color: white;
+                }
+
                 h1 {
                     color: #333;
                     font-size: 28px;
                     margin-bottom: 15px;
+                    font-weight: 700;
                 }
-                p {
+
+                .message {
                     color: #666;
                     font-size: 16px;
                     line-height: 1.6;
-                    margin: 20px 0;
                 }
-                .button {
-                    display: inline-block;
-                    background-color: #FF8C00;
-                    color: white;
-                    padding: 14px 40px;
-                    border-radius: 8px;
-                    font-size: 16px;
-                    font-weight: bold;
-                    margin-top: 20px;
-                    border: none;
-                    cursor: pointer;
-                }
-                .button:hover {
-                    background-color: #E67E00;
+
+                .footer {
+                    margin-top: 40px;
+                    font-size: 12px;
+                    color: #aaa;
                 }
             </style>
         </head>
         <body>
             <div class="container">
-                <h1>🔧 서버 오류</h1>
-                <p>죄송합니다. 인증 처리 중 서버 오류가 발생했습니다.</p>
-                <p>잠시 후 다시 시도해주세요.</p>
-                <button class="button" onclick="window.history.back()">뒤로가기</button>
+                <div class="error-icon">⚠</div>
+                <h1>서버 오류 발생</h1>
+                <p class="message">죄송합니다. 요청을 처리하는 과정에서 오류가 발생했습니다.<br>나중에 다시 시도해주세요.</p>
+
+                <div class="footer">
+                    <p>이 창을 닫고 회원가입 페이지로 돌아가주세요.</p>
+                </div>
             </div>
         </body>
         </html>

@@ -343,6 +343,14 @@ async def send_email_verification_code(db: AsyncSession, email: str, base_url: s
         logger.error("REDIS_URL이 설정되어 있지 않아 인증 토큰을 저장할 수 없습니다.")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 준비가 되어있지 않습니다.")
 
+    # 이전 인증 상태 제거 (새로운 인증 세션 시작)
+    verified_email_key = f"verified_email:{email}"
+    try:
+        await redis_client.delete(verified_email_key)
+        logger.info("이전 인증 상태 제거: %s", email)
+    except Exception as e:
+        logger.exception("이전 인증 상태 제거 실패: %s", str(e))
+
     redis_token_key = f"email_verif_token:{token}"
     try:
         await redis_client.set(redis_token_key, email, ex=VERIFICATION_CODE_EXPIRE_MINUTES * 60)
@@ -559,13 +567,13 @@ async def email_verification_sse_stream(email: str):
                     "email": email,
                     "message": "이메일 인증이 완료되었습니다."
                 }
+                # SSE 표준 형식: data: {json}\n\n
                 yield f"data: {json.dumps(event_data)}\n\n"
                 break
 
-            # 하트비트 (연결 유지)
-            if elapsed % 30 == 0:
-                heartbeat = {"type": "heartbeat", "timestamp": elapsed}
-                yield f": {json.dumps(heartbeat)}\n\n"
+            # 30초마다 하트비트 (연결 유지)
+            if elapsed % 30 == 0 and elapsed > 0:
+                yield f": heartbeat\n\n"
 
             await asyncio.sleep(check_interval)
             elapsed += check_interval
@@ -578,6 +586,14 @@ async def email_verification_sse_stream(email: str):
                 "message": "인증 대기 시간이 초과되었습니다. 다시 시도해주세요."
             }
             yield f"data: {json.dumps(timeout_data)}\n\n"
+    except Exception as e:
+        logger.exception("SSE 스트림 오류: %s", str(e))
+        error_data = {
+            "type": "error",
+            "email": email,
+            "message": "서버 오류가 발생했습니다."
+        }
+        yield f"data: {json.dumps(error_data)}\n\n"
     except Exception as e:
         logger.exception("SSE 이벤트 생성 중 오류: %s", str(e))
         error_data = {
