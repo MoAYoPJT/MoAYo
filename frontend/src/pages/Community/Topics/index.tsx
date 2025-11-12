@@ -2,88 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Text, VStack, Container, HStack, Image } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
-
-interface Topic {
-  id: string;
-  name: string;
-  icon: string;
-  postCount: number;
-}
-
-const topics: Topic[] = [
-  {
-    id: 'youth-job',
-    name: '청년·취업',
-    icon: '/images/topic_temp.png',
-    postCount: 512,
-  },
-  {
-    id: 'family',
-    name: '가족·육아',
-    icon: '/images/topic_temp.png',
-    postCount: 1086,
-  },
-  {
-    id: 'health',
-    name: '건강',
-    icon: '/images/topic_temp.png',
-    postCount: 164,
-  },
-  {
-    id: 'culture-festival',
-    name: '문화·여가',
-    icon: '/images/topic_temp.png',
-    postCount: 512,
-  },
-  {
-    id: 'housing',
-    name: '주거·부동산',
-    icon: '/images/topic_temp.png',
-    postCount: 1086,
-  },
-  {
-    id: 'traffic',
-    name: '교통·주차',
-    icon: '/images/topic_temp.png',
-    postCount: 164,
-  },
-  {
-    id: 'environment',
-    name: '환경',
-    icon: '/images/topic_temp.png',
-    postCount: 164,
-  },
-  {
-    id: 'small-business',
-    name: '소상공인',
-    icon: '/images/topic_temp.png',
-    postCount: 164,
-  },
-  {
-    id: 'volunteer',
-    name: '봉사·나눔',
-    icon: '/images/topic_temp.png',
-    postCount: 512,
-  },
-  {
-    id: 'general-info',
-    name: '일상·소통',
-    icon: '/images/topic_temp.png',
-    postCount: 1086,
-  },
-  {
-    id: 'pets',
-    name: '반려동물',
-    icon: '/images/topic_temp.png',
-    postCount: 164,
-  },
-  {
-    id: 'sports',
-    name: '스포츠',
-    icon: '/images/topic_temp.png',
-    postCount: 512,
-  },
-];
+import { COMMUNITY_TOPICS } from '@/constants/topics';
 
 const CommunityTopicsPage = () => {
   const navigate = useNavigate();
@@ -132,7 +51,7 @@ const CommunityTopicsPage = () => {
           columnGap="80px"
           rowGap="50px"
         >
-          {topics.map((topic) => {
+          {COMMUNITY_TOPICS.map((topic) => {
             const isSelected = selectedTopics.has(topic.id);
             return (
               <VStack
