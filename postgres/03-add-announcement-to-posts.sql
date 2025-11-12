@@ -118,18 +118,30 @@ CREATE TRIGGER update_comments_updated_at BEFORE UPDATE ON comments
 \c karrot_app;
 
 INSERT INTO topics (name) VALUES
-('청년/취업'),
-('가족/육아'),
-('건강'),
-('문화/여가'),
-('주거/부동산'),
-('교통/주차'),
-('환경'),
-('소상공인'),
-('봉사/나눔'),
-('일상/소통'),
-('반려동물'),
-('스포츠');
+('YOUTH_JOB'),
+('FAMILY'),
+('HEALTH'),
+('CULTURE_FESTIVAL'),
+('HOUSING'),
+('TRAFFIC'),
+('ENVIRONMENT'),
+('SMALL_BUSINESS'),
+('VOLUNTEER'),
+('GENERAL_INFO'),
+('PETS'),
+('SPORTS');
+-- ('청년/취업'),
+-- ('가족/육아'),
+-- ('건강'),
+-- ('문화/여가'),
+-- ('주거/부동산'),
+-- ('교통/주차'),
+-- ('환경'),
+-- ('소상공인'),
+-- ('봉사/나눔'),
+-- ('일상/소통'),
+-- ('반려동물'),
+-- ('스포츠');
 
 INSERT INTO keywords (keyword) VALUES
 ('행사/이벤트'),
