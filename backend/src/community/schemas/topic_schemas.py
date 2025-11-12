@@ -2,8 +2,9 @@
 커뮤니티 스키마 - 주제 관련
 """
 from pydantic import BaseModel, Field
+from typing import List
 
-__all__ = ["TopicResponse"]
+__all__ = ["TopicResponse", "TopicInterestSyncRequest", "TopicInterestSyncResponse"]
 
 
 class TopicResponse(BaseModel):
@@ -14,3 +15,14 @@ class TopicResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class TopicInterestSyncRequest(BaseModel):
+    """주제 관심 동기화 요청 스키마"""
+    topic_ids: List[int] = Field(..., description="관심 주제 ID 목록")
+
+
+class TopicInterestSyncResponse(BaseModel):
+    """주제 관심 동기화 응답 스키마"""
+    user_id: int = Field(..., description="사용자 ID")
+    synced_topic_ids: List[int] = Field(..., description="현재 관심 주제 ID 목록")
