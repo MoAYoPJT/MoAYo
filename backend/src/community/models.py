@@ -10,6 +10,7 @@ from src.db.base import Base
 
 if TYPE_CHECKING:
     from src.auth.models import User
+    from src.announcements.models import Announcement
 
 __all__ = ["Topic", "Post", "Comment", "PostLike", "CommentLike"]
 
@@ -45,10 +46,18 @@ class Post(Base):
     views_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="조회 수")
     is_notice: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, comment="공지글 여부")
     is_edited: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, comment="수정 여부")
+    announcement_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("announcements.id"),
+        nullable=True,
+        index=True,
+        comment="연결된 공지사항 ID"
+    )
 
     # Relationships
     topic: Mapped["Topic"] = relationship("Topic", back_populates="posts")
     user: Mapped["User"] = relationship("User", back_populates="posts")
+    announcement: Mapped[Optional["Announcement"]] = relationship("Announcement", back_populates="posts")
     comments: Mapped[list["Comment"]] = relationship("Comment", back_populates="post", cascade="all, delete-orphan")
     likes: Mapped[list["PostLike"]] = relationship("PostLike", back_populates="post", cascade="all, delete-orphan")
 
