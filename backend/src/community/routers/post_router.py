@@ -1,0 +1,153 @@
+"""
+커뮤니티 라우터 - 게시글 관련
+"""
+import logging
+from typing import List
+
+from fastapi import APIRouter, Depends, status, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ...database import get_db
+from ...auth.models import User
+from ...auth.dependencies import get_current_user
+from ..schemas import (
+    PostCreate, PostUpdate, PostResponse, PostListResponse, SimpleMessage
+)
+from ..services.post_service import (
+    create_post, get_post, get_posts_paginated, update_post, delete_post
+)
+
+# 로거 설정
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+# Post Endpoints
+
+@router.post("/posts", status_code=status.HTTP_201_CREATED, response_model=PostResponse)
+async def create_post_endpoint(
+    post_data: PostCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    **역할**: 새로운 게시글을 생성합니다.\n
+    **사용처**: 커뮤니티 게시글 작성 페이지에서 사용자가 게시글을 작성할 때 호출됩니다.\n
+    **권한**: 로그인된 사용자 (Bearer Token 필요)\n
+
+    **Args**:
+    - `post_data` (PostCreate): 게시글 생성 데이터.
+
+    **Returns**:
+    - `PostResponse`: 생성된 게시글 정보.
+
+    **Raises**:
+    - `HTTPException` (404): 존재하지 않는 주제 ID인 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    """
+    logger.info(f"게시글 생성 API 호출: user_id={current_user.id}")
+    return await create_post(db, current_user.id, post_data)
+
+
+@router.get("/posts", status_code=status.HTTP_200_OK, response_model=PostListResponse)
+async def get_posts(
+    page: int = Query(1, ge=1, description="조회할 페이지(1부터)"),
+    page_size: int = Query(10, ge=1, le=50, description="페이지 크기"),
+    topic_id: int = Query(None, description="주제 ID로 필터링"),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    **역할**: 게시글 목록을 페이지네이션하여 조회합니다.\n
+    **사용처**: 커뮤니티 메인 페이지에서 게시글 목록을 표시할 때 사용됩니다.\n
+    **권한**: 없음 (공개)\n
+
+    **Args**:
+    - `page` (int, optional): 조회할 페이지 번호 (1부터 시작). 기본값은 1입니다.
+    - `page_size` (int, optional): 페이지당 반환할 항목의 수. 기본값은 10이며, 최대 50까지 가능합니다.
+    - `topic_id` (int, optional): 특정 주제의 게시글만 조회할 때 사용.
+
+    **Returns**:
+    - `PostListResponse`: 게시글 목록과 페이지네이션 메타데이터.
+
+    **Raises**:
+    - `HTTPException` (422): 파라미터가 유효하지 않은 경우.
+    """
+    logger.info(f"게시글 목록 조회 API 호출: page={page}, page_size={page_size}, topic_id={topic_id}")
+    return await get_posts_paginated(db, page, page_size, topic_id)
+
+
+@router.get("/posts/{post_id}", status_code=status.HTTP_200_OK, response_model=PostResponse)
+async def get_post_endpoint(
+    post_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    **역할**: 특정 게시글을 조회합니다. (조회수가 증가합니다)\n
+    **사용처**: 게시글 상세 페이지에서 게시글 내용을 표시할 때 사용됩니다.\n
+    **권한**: 없음 (공개)\n
+
+    **Args**:
+    - `post_id` (int): 조회할 게시글 ID.
+
+    **Returns**:
+    - `PostResponse`: 게시글 상세 정보.
+
+    **Raises**:
+    - `HTTPException` (404): 해당 ID의 게시글을 찾을 수 없는 경우.
+    """
+    logger.info(f"게시글 조회 API 호출: post_id={post_id}")
+    return await get_post(db, post_id)
+
+
+@router.patch("/posts/{post_id}", status_code=status.HTTP_200_OK, response_model=PostResponse)
+async def update_post_endpoint(
+    post_id: int,
+    post_data: PostUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    **역할**: 특정 게시글을 수정합니다.\n
+    **사용처**: 게시글 수정 페이지에서 사용자가 게시글을 수정할 때 호출됩니다.\n
+    **권한**: 게시글 작성자만 (Bearer Token 필요)\n
+
+    **Args**:
+    - `post_id` (int): 수정할 게시글 ID.
+    - `post_data` (PostUpdate): 수정할 게시글 데이터.
+
+    **Returns**:
+    - `PostResponse`: 수정된 게시글 정보.
+
+    **Raises**:
+    - `HTTPException` (404): 해당 ID의 게시글을 찾을 수 없는 경우.
+    - `HTTPException` (403): 게시글 작성자가 아닌 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    """
+    logger.info(f"게시글 수정 API 호출: post_id={post_id}, user_id={current_user.id}")
+    return await update_post(db, post_id, current_user.id, post_data)
+
+
+@router.delete("/posts/{post_id}", status_code=status.HTTP_200_OK, response_model=SimpleMessage)
+async def delete_post_endpoint(
+    post_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    **역할**: 특정 게시글을 삭제합니다.\n
+    **사용처**: 게시글 상세 페이지에서 작성자가 게시글을 삭제할 때 호출됩니다.\n
+    **권한**: 게시글 작성자만 (Bearer Token 필요)\n
+
+    **Args**:
+    - `post_id` (int): 삭제할 게시글 ID.
+
+    **Returns**:
+    - `SimpleMessage`: 삭제 결과 메시지.
+
+    **Raises**:
+    - `HTTPException` (404): 해당 ID의 게시글을 찾을 수 없는 경우.
+    - `HTTPException` (403): 게시글 작성자가 아닌 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    """
+    logger.info(f"게시글 삭제 API 호출: post_id={post_id}, user_id={current_user.id}")
+    return await delete_post(db, post_id, current_user.id)

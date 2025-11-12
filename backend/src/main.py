@@ -20,6 +20,8 @@ from .admin.router import router as admin
 from .announcements.router import router as announcements
 from .bookmark.router import router as bookmark
 from .keyword.router import router as keyword
+from .community.router import router as community
+from .community import models
 
 # .env 파일에서 환경 변수 로드
 load_dotenv()
@@ -100,6 +102,7 @@ app.include_router(admin, prefix="/api/admin", tags=["admin"])
 app.include_router(announcements, prefix="/api/announcements", tags=["announcements"])
 app.include_router(bookmark, prefix="/api/bookmark", tags=["bookmark"])
 app.include_router(keyword, prefix="/api/notifications", tags=["keywords"])
+app.include_router(community, prefix="/api/community", tags=["community"])
 
 @app.get("/api")
 def read_root():
