@@ -68,6 +68,20 @@ COMMENT ON COLUMN comments.content IS '댓글 내용 (500자)';
 COMMENT ON COLUMN comments.likes_count IS '좋아요 수';
 COMMENT ON COLUMN comments.parent_comment_id IS '답글일 경우 부모 댓글 ID';
 
+-- Create topic_interests table
+CREATE TABLE IF NOT EXISTS topic_interests (
+    topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (topic_id, user_id)
+);
+
+COMMENT ON TABLE topic_interests IS '유저 관심 주제 테이블';
+
+-- Create indexes for topic_interests
+CREATE INDEX IF NOT EXISTS ix_topic_interests_topic_id ON topic_interests(topic_id);
+CREATE INDEX IF NOT EXISTS ix_topic_interests_user_id ON topic_interests(user_id);
+
 -- Create post_likes table
 CREATE TABLE IF NOT EXISTS post_likes (
     post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
