@@ -46,6 +46,16 @@ export const Default: Story = {
   },
 };
 
+export const WithAnnouncement: Story = {
+  args: {
+    ...Default.args,
+    announcementId: 42,
+    announcementTitle: '2025 물산업 일자리 박람회 개최',
+    announcementContent:
+      '2025년 10월 31일 서울하수도과학관에서 물산업 일자리 박람회가 열립니다. 채용 상담과 설명회, 부대행사가 진행됩니다.',
+  },
+};
+
 export const WithoutThumbnail: Story = {
   args: {
     ...Default.args,

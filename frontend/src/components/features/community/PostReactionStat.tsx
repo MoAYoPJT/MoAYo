@@ -25,7 +25,7 @@ const PostReactionStatComponent = ({
   isDisabled = false,
   className,
   activeIconColor = 'brand.solid',
-  inactiveIconColor = 'gray.400',
+  inactiveIconColor = 'gray.300',
 }: PostReactionStatProps) => {
   const isInteractive = Boolean(onClick) && !isDisabled;
   const iconColor = isActive ? activeIconColor : inactiveIconColor;
@@ -80,7 +80,7 @@ export const PostLikeStat = ({
     label={label}
     isActive={isActive}
     activeIconColor="brand.solid"
-    inactiveIconColor="gray.400"
+    inactiveIconColor="gray.300"
     {...rest}
   />
 );
@@ -92,8 +92,8 @@ export const PostCommentStat = ({
   <PostReactionStat
     icon={FaCommentDots}
     label={label}
-    activeIconColor="gray.400"
-    inactiveIconColor="gray.400"
+    activeIconColor="gray.300"
+    inactiveIconColor="gray.300"
     {...rest}
   />
 );
