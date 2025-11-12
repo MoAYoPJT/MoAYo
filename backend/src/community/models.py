@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from src.auth.models import User
     from src.announcements.models import Announcement
 
-__all__ = ["Topic", "Post", "Comment", "PostLike", "CommentLike"]
+__all__ = ["Topic", "Post", "Comment", "PostLike", "CommentLike", "TopicInterest"]
 
 
 class Topic(Base):
@@ -26,6 +26,7 @@ class Topic(Base):
 
     # Relationships
     posts: Mapped[list["Post"]] = relationship("Post", back_populates="topic", cascade="all, delete-orphan")
+    interests: Mapped[list["TopicInterest"]] = relationship("TopicInterest", back_populates="topic", cascade="all, delete-orphan")
 
 
 class Post(Base):
@@ -116,3 +117,21 @@ class CommentLike(Base):
     user: Mapped["User"] = relationship("User", back_populates="comment_likes")
 
     __table_args__ = (PrimaryKeyConstraint('comment_id', 'user_id'),)
+
+
+class TopicInterest(Base):
+    """
+    주제 관심 모델 (사용자가 관심있는 주제)
+    """
+    __tablename__ = "topic_interests"
+
+    topic_id: Mapped[int] = mapped_column(Integer, ForeignKey("topics.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), primary_key=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, comment="활성화 여부")
+    created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    # Relationships
+    topic: Mapped["Topic"] = relationship("Topic", back_populates="interests")
+    user: Mapped["User"] = relationship("User", back_populates="topic_interests")
+
+    __table_args__ = (PrimaryKeyConstraint('topic_id', 'user_id'),)

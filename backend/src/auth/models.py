@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from src.bookmark.models import Bookmark
     from src.keyword.models import Notification, Subscription
     from src.users.models import Image
-    from src.community.models import Post, Comment, PostLike, CommentLike
+    from src.community.models import Post, Comment, PostLike, CommentLike, TopicInterest
 
 class User(Base):
     """
@@ -63,6 +63,7 @@ class User(Base):
     comments: Mapped[list["Comment"]] = relationship("Comment", back_populates="user", cascade="all, delete-orphan")
     post_likes: Mapped[list["PostLike"]] = relationship("PostLike", back_populates="user", cascade="all, delete-orphan")
     comment_likes: Mapped[list["CommentLike"]] = relationship("CommentLike", back_populates="user", cascade="all, delete-orphan")
+    topic_interests: Mapped[list["TopicInterest"]] = relationship("TopicInterest", back_populates="user", cascade="all, delete-orphan")
 
 class RefreshToken(Base):
     """
