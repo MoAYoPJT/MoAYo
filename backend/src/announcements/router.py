@@ -23,6 +23,7 @@ from .service import (
 from .constants import (
     AnnouncementType,
     AnnouncementSearchType,
+    AnnouncementSortType,
     MAIN_LIMIT,
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
@@ -136,10 +137,14 @@ async def search_festival_endpoint(
     "/search",
     response_model=AnnouncementSearchResponse,
     summary="공지·행사 검색",
+    responses={
+        200: {"description": "검색 조건과 정렬 옵션을 적용한 공지·행사 목록을 반환합니다."}
+    },
 )
 async def search_announcements_endpoint(
-    keyword: str = Query(..., min_length=0, max_length=100),
+    keyword: str | None = Query(None, min_length=0, max_length=100),
     search_type: AnnouncementSearchType = AnnouncementSearchType.TITLE_AND_CONTENT,
+    sort_by: AnnouncementSortType = AnnouncementSortType.RECENT,
     page: int = Query(1, ge=1),
     page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     keyword_ids: list[int] | None = Query(
@@ -147,10 +152,20 @@ async def search_announcements_endpoint(
     ),
     db: AsyncSession = Depends(get_db),
 ):
+    """
+    검색어/키워드 필터와 정렬 옵션을 조합해 공지·행사 목록을 조회합니다.
+
+    - 검색어(`keyword`)를 비우면 전체 게시물 중 선택한 필터만 적용합니다.
+    - `sort_by = popular`를 선택하면 조회수 순으로 정렬하며, 이때 최근 1년 이내 게시글만 대상으로 합니다.
+    - `sort_by = recent`는 기본 최신순(게시일 내림차순)입니다.
+    - `keyword_ids`에 여러 키워드 ID를 지정하면 해당 키워드를 모두 포함하는 게시물만 반환합니다.
+    """
+    keyword_value = keyword.strip() if keyword else ""
     return await search_announcements(
         db=db,
-        keyword=keyword.strip(),
+        keyword=keyword_value,
         search_type=search_type,
+        sort_by=sort_by,
         page=page,
         page_size=page_size,
         keyword_ids=keyword_ids,

@@ -7,6 +7,7 @@ from sqlalchemy import (
     MetaData,
     Table,
     and_,
+    text,
     desc,
     func,
     or_,
@@ -27,7 +28,11 @@ from .schemas import (
     AnnouncementDetailResponse,
     AttachmentResponse,
 )
-from .constants import AnnouncementType, AnnouncementSearchType
+from .constants import (
+    AnnouncementType,
+    AnnouncementSearchType,
+    AnnouncementSortType,
+)
 from .exceptions import db_query_failed, announcement_not_found
 
 logger = logging.getLogger(__name__)
@@ -171,6 +176,7 @@ async def search_announcements(
     db: AsyncSession,
     keyword: str,
     search_type: AnnouncementSearchType,
+    sort_by: AnnouncementSortType,
     page: int,
     page_size: int,
     keyword_ids: Optional[Sequence[int]] = None,
@@ -186,15 +192,22 @@ async def search_announcements(
             normalized_keyword_ids = None
 
     logger.info(
-        "공지/행사 검색 요청: keyword=%s, search_type=%s, page=%d, size=%d, keyword_ids=%s",
+        "공지/행사 검색 요청: keyword=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s",
         keyword,
         search_type.value,
+        sort_by.value,
         page,
         page_size,
         normalized_keyword_ids,
     )
 
-    filter_conditions = [_build_search_filter(keyword, search_type)]
+    filter_conditions = []
+    if keyword:
+        filter_conditions.append(_build_search_filter(keyword, search_type))
+
+    if sort_by == AnnouncementSortType.POPULAR:
+        recent_year_filter = Announcement.posted_at >= func.now() - text("INTERVAL '1 year'")
+        filter_conditions.append(recent_year_filter)
 
     # 키워드 필터링 조건 추가
     if normalized_keyword_ids:
@@ -207,17 +220,22 @@ async def search_announcements(
         )
         filter_conditions.append(Announcement.id.in_(keyword_filtered_announcements))
 
-    combined_filter = and_(*filter_conditions)
+    combined_filter = and_(*filter_conditions) if filter_conditions else and_()
     offset = (page - 1) * page_size
 
     count_stmt = select(func.count()).select_from(Announcement).where(combined_filter)
+
+    if sort_by == AnnouncementSortType.POPULAR:
+        order_columns = [desc(Announcement.view_count), desc(Announcement.posted_at)]
+    else:
+        order_columns = [desc(Announcement.posted_at)]
 
     RC, SELECT_COLUMNS = select_columns_for_list()
     list_stmt = (
         select(*SELECT_COLUMNS)
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(combined_filter)
-        .order_by(desc(Announcement.posted_at))
+        .order_by(*order_columns)
         .offset(offset)
         .limit(page_size)
     )
@@ -259,6 +277,7 @@ async def search_announcements(
         keyword=keyword,
         search_type=search_type,
         keyword_ids=normalized_keyword_ids,
+        sort_by=sort_by,
         meta=PaginationMeta(page=page, page_size=page_size, total=total),
         items=items,
     )

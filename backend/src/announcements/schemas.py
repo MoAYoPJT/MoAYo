@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, constr
 
 from .constants import (
     AnnouncementSearchType,
+    AnnouncementSortType,
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
 )
@@ -91,6 +92,7 @@ class AnnouncementSearchRequest(BaseModel):
     search_type: AnnouncementSearchType = AnnouncementSearchType.TITLE_AND_CONTENT
     page: int = Field(1, ge=1)
     page_size: int = Field(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+    sort_by: AnnouncementSortType = AnnouncementSortType.RECENT
     keyword_ids: Optional[List[int]] = Field(
         default=None, description="필터링할 키워드 ID 목록"
     )
@@ -99,6 +101,7 @@ class AnnouncementSearchRequest(BaseModel):
 class AnnouncementSearchResponse(BaseModel):
     keyword: str
     search_type: AnnouncementSearchType
+    sort_by: AnnouncementSortType
     keyword_ids: Optional[List[int]] = Field(
         default=None, description="선택된 키워드 ID 목록"
     )

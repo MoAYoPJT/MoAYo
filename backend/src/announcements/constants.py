@@ -10,6 +10,11 @@ class AnnouncementSearchType(str, Enum):
     TITLE_AND_CONTENT = "title_content"
 
 
+class AnnouncementSortType(str, Enum):
+    RECENT = "recent"
+    POPULAR = "popular"
+
+
 ALLOWED_TYPES = {AnnouncementType.NOTICE.value, AnnouncementType.FESTIVAL.value}
 
 # 메인 페이지 노출 개수(각 타입별 N개)
