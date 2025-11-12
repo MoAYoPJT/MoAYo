@@ -21,7 +21,6 @@ export const API_ENDPOINTS = {
     LOGOUT: '/api/auth/logout',
     EMAIL_SEND_CODE: '/api/auth/email/send-code',
     EMAIL_CONFIRM: '/api/auth/email/confirm',
-    EMAIL_STATUS: '/api/auth/email/status',
     EMAIL_VERIFY_SSE: '/api/auth/email/verify-sse',
     USERNAME_CHECK: '/api/auth/username/check',
     EMAIL_CHECK: '/api/auth/email/check',
@@ -36,7 +35,6 @@ export const API_ENDPOINTS = {
 
 // 페이지 경로
 export const PAGE_PATHS = {
-  EMAIL_VERIFIED: '/email-verified',
   SIGNUP_SUCCESS: '/register/success',
   REGISTER: '/register',
   LOGIN: '/login',
