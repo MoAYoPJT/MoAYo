@@ -1,17 +1,49 @@
 import logging
-from typing import Optional
+from typing import Optional, Sequence
 
-from sqlalchemy import select, desc, func, update
+from sqlalchemy import (
+    BigInteger,
+    Column,
+    MetaData,
+    Table,
+    and_,
+    text,
+    desc,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.orm import aliased
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
 
 from .models import Announcement, RegionCode
-from .schemas import AnnouncementItemResponse, NoticeSearchItem, NoticeSearchResponse, PaginationMeta, AnnouncementDetailResponse, AttachmentResponse
-from .constants import AnnouncementType
+from .schemas import (
+    AnnouncementItemResponse,
+    AnnouncementSearchResponse,
+    NoticeSearchItem,
+    NoticeSearchResponse,
+    PaginationMeta,
+    AnnouncementDetailResponse,
+    AttachmentResponse,
+)
+from .constants import (
+    AnnouncementType,
+    AnnouncementSearchType,
+    AnnouncementSortType,
+)
 from .exceptions import db_query_failed, announcement_not_found
 
 logger = logging.getLogger(__name__)
+
+_metadata = MetaData()
+announcement_keywords_table = Table(
+    "announcement_keywords",
+    _metadata,
+    Column("announcement_id", BigInteger),
+    Column("keyword_id", BigInteger),
+)
 
 # ---- 지역명을 region_code로 변환하는 유틸리티 ----
 async def get_region_code_by_name(
@@ -59,6 +91,22 @@ def select_columns_for_list():
         Announcement.posted_at,
         Announcement.announcement_type,
         Announcement.thumbnail_url,
+    )
+
+
+def _build_search_filter(keyword: str, search_type: AnnouncementSearchType):
+    pattern = f"%{keyword}%"
+
+    if search_type == AnnouncementSearchType.TITLE:
+        return Announcement.title.ilike(pattern)
+
+    if search_type == AnnouncementSearchType.CONTENT:
+        return Announcement.content_text.ilike(pattern)
+
+    # 기본: 제목 + 본문 검색
+    return or_(
+        Announcement.title.ilike(pattern),
+        Announcement.content_text.ilike(pattern),
     )
 
 async def fetch_latest_by_type(
@@ -122,6 +170,117 @@ async def fetch_latest_by_type(
         "공지사항 조회 성공: type=%s, 반환 개수=%d", a_type.value, len(items)
     )
     return items
+
+
+async def search_announcements(
+    db: AsyncSession,
+    keyword: str,
+    search_type: AnnouncementSearchType,
+    sort_by: AnnouncementSortType,
+    page: int,
+    page_size: int,
+    keyword_ids: Optional[Sequence[int]] = None,
+) -> AnnouncementSearchResponse:
+    """
+    제목/본문/출처 조건에 따라 공지/행사 게시물을 검색한다.
+    """
+    keyword = keyword.strip()
+    normalized_keyword_ids: Optional[list[int]] = None
+    if keyword_ids:
+        normalized_keyword_ids = list(dict.fromkeys(int(kid) for kid in keyword_ids))
+        if not normalized_keyword_ids:
+            normalized_keyword_ids = None
+
+    logger.info(
+        "공지/행사 검색 요청: keyword=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s",
+        keyword,
+        search_type.value,
+        sort_by.value,
+        page,
+        page_size,
+        normalized_keyword_ids,
+    )
+
+    filter_conditions = []
+    if keyword:
+        filter_conditions.append(_build_search_filter(keyword, search_type))
+
+    if sort_by == AnnouncementSortType.POPULAR:
+        recent_year_filter = Announcement.posted_at >= func.now() - text("INTERVAL '1 year'")
+        filter_conditions.append(recent_year_filter)
+
+    # 키워드 필터링 조건 추가
+    if normalized_keyword_ids:
+        keyword_filtered_announcements = (
+            select(announcement_keywords_table.c.announcement_id)
+            .where(
+                announcement_keywords_table.c.keyword_id.in_(normalized_keyword_ids)
+            )
+            .distinct()
+        )
+        filter_conditions.append(Announcement.id.in_(keyword_filtered_announcements))
+
+    combined_filter = and_(*filter_conditions) if filter_conditions else and_()
+    offset = (page - 1) * page_size
+
+    count_stmt = select(func.count()).select_from(Announcement).where(combined_filter)
+
+    if sort_by == AnnouncementSortType.POPULAR:
+        order_columns = [desc(Announcement.view_count), desc(Announcement.posted_at)]
+    else:
+        order_columns = [desc(Announcement.posted_at)]
+
+    RC, SELECT_COLUMNS = select_columns_for_list()
+    list_stmt = (
+        select(*SELECT_COLUMNS)
+        .outerjoin(RC, RC.region_code == Announcement.location)
+        .where(combined_filter)
+        .order_by(*order_columns)
+        .offset(offset)
+        .limit(page_size)
+    )
+
+    try:
+        total = (await db.execute(count_stmt)).scalar_one()
+        rows = (await db.execute(list_stmt)).mappings().all()
+    except SQLAlchemyError as exc:
+        logger.exception(
+            "공지/행사 검색 중 DB 오류 발생: keyword=%s, search_type=%s",
+            keyword,
+            search_type.value,
+        )
+        raise db_query_failed("검색 중 데이터베이스 오류가 발생했습니다.") from exc
+
+    items = [
+        AnnouncementItemResponse(
+            id=row.get("id"),
+            title=row.get("title"),
+            summary=row.get("summary"),
+            location=row.get("location"),
+            region_name=row.get("location"),
+            posted_at=row.get("posted_at"),
+            announcement_type=row.get("announcement_type"),
+            thumbnail_url=row.get("thumbnail_url"),
+        )
+        for row in rows
+    ]
+
+    logger.info(
+        "공지/행사 검색 성공: keyword=%s, type=%s, returned=%d, total=%d",
+        keyword,
+        search_type.value,
+        len(items),
+        total,
+    )
+
+    return AnnouncementSearchResponse(
+        keyword=keyword,
+        search_type=search_type,
+        keyword_ids=normalized_keyword_ids,
+        sort_by=sort_by,
+        meta=PaginationMeta(page=page, page_size=page_size, total=total),
+        items=items,
+    )
 
 
 # ---- 공지 검색(NOTICE) ----
