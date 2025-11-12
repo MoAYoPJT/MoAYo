@@ -72,6 +72,7 @@ COMMENT ON COLUMN comments.parent_comment_id IS '답글일 경우 부모 댓글 
 CREATE TABLE IF NOT EXISTS topic_interests (
     topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (topic_id, user_id)
 );

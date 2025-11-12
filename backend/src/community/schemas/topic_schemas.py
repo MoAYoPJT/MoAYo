@@ -4,7 +4,16 @@
 from pydantic import BaseModel, Field
 from typing import List
 
-__all__ = ["TopicResponse", "TopicInterestSyncRequest", "TopicInterestSyncResponse"]
+__all__ = ["TopicResponse", "TopicInterestSyncRequest", "TopicInterestSyncResponse", "TopicSimpleResponse"]
+
+
+class TopicSimpleResponse(BaseModel):
+    """주제 단순 응답 스키마 (ID, 이름만 포함)"""
+    id: int = Field(..., description="주제 ID")
+    name: str = Field(..., description="주제명")
+
+    class Config:
+        from_attributes = True
 
 
 class TopicResponse(BaseModel):

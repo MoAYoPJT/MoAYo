@@ -127,6 +127,7 @@ class TopicInterest(Base):
 
     topic_id: Mapped[int] = mapped_column(Integer, ForeignKey("topics.id"), primary_key=True)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), primary_key=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, comment="활성화 여부")
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships

@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.dependencies import get_current_user
 from src.auth.models import User
 from ...database import get_db
-from ..schemas import TopicResponse, TopicInterestSyncRequest, TopicInterestSyncResponse
-from ..services.topic_service import get_topics, get_topics_with_interest_count, update_topic_interests
+from ..schemas import TopicResponse, TopicInterestSyncRequest, TopicInterestSyncResponse, TopicSimpleResponse
+from ..services.topic_service import get_topics, get_topics_with_interest_count, update_topic_interests, get_user_topic_interests
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -20,7 +20,7 @@ router = APIRouter()
 
 # Topic Endpoints
 
-@router.get("/topics", status_code=status.HTTP_200_OK, response_model=List[TopicResponse])
+@router.get("/topics", status_code=status.HTTP_200_OK, response_model=List[TopicSimpleResponse])
 async def get_topics_endpoint(db: AsyncSession = Depends(get_db)):
     """
     **역할**: 모든 주제 목록을 조회합니다.\n
@@ -28,7 +28,7 @@ async def get_topics_endpoint(db: AsyncSession = Depends(get_db)):
     **권한**: 없음 (공개)\n
 
     **Returns**:
-    - `List[TopicResponse]`: 주제 목록.
+    - `List[TopicSimpleResponse]`: 주제 목록.
 
     **Raises**:
     - 없음
@@ -52,6 +52,27 @@ async def get_topics_interest_endpoint(db: AsyncSession = Depends(get_db)):
     """
     logger.info("주제별 관심 사용자 수 포함 목록 조회 API 호출")
     return await get_topics_with_interest_count(db)
+
+
+@router.get(
+    "/my-interest",
+    response_model=List[TopicResponse],
+    status_code=status.HTTP_200_OK,
+    summary="사용자 관심 주제 목록 조회",
+)
+async def list_my_topic_interests(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    **역할**: 현재 로그인한 사용자가 관심있는 주제 목록을 조회합니다.\n
+    **권한**: 로그인 필요\n
+
+    **Returns**:
+    - `List[TopicResponse]`: 관심 주제 목록.
+    """
+    logger.info("사용자 관심 주제 목록 조회 시도: user_id=%d", current_user.id)
+    return await get_user_topic_interests(db=db, user_id=current_user.id)
 
 
 @router.patch(
