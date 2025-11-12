@@ -1,5 +1,6 @@
 -- Migration: Add announcement linking to posts and create community tables
 -- This migration creates the community module tables and links posts to announcements
+\c karrot_app;
 
 -- Add missing columns to users table
 ALTER TABLE users ADD COLUMN IF NOT EXISTS experience_level INTEGER DEFAULT 0 NOT NULL;
@@ -7,8 +8,6 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS reliability_score INTEGER DEFAULT 100
 COMMENT ON COLUMN users.experience_level IS '경험치/레벨';
 COMMENT ON COLUMN users.reliability_score IS '신뢰도/매너온도';
 
--- Add missing columns to comments table
-ALTER TABLE comments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
 
 -- Create topics table
 CREATE TABLE IF NOT EXISTS topics (
@@ -59,6 +58,10 @@ CREATE TABLE IF NOT EXISTS comments (
     likes_count INTEGER NOT NULL DEFAULT 0,
     parent_comment_id BIGINT REFERENCES comments(id) ON DELETE CASCADE
 );
+
+
+-- Add missing columns to comments table
+ALTER TABLE comments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
 
 COMMENT ON TABLE comments IS '커뮤니티 댓글 테이블';
 COMMENT ON COLUMN comments.content IS '댓글 내용 (500자)';
