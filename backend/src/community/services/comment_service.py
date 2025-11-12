@@ -64,8 +64,17 @@ async def create_comment(db: AsyncSession, user_id: int, comment_data: CommentCr
     )
     await db.commit()
 
+    # 관계를 포함해서 댓글 다시 조회 (lazy loading 방지)
+    query = select(Comment).options(
+        joinedload(Comment.user),
+        selectinload(Comment.replies).joinedload(Comment.user)
+    ).where(Comment.id == new_comment.id)
+
+    result = await db.execute(query)
+    comment_with_relations = result.scalar_one()
+
     logger.info(f"댓글 생성 성공: comment_id={new_comment.id}")
-    return await _build_comment_response(new_comment)
+    return await _build_comment_response(comment_with_relations)
 
 
 async def get_comments_by_post(db: AsyncSession, post_id: int) -> CommentListResponse:
@@ -79,16 +88,19 @@ async def get_comments_by_post(db: AsyncSession, post_id: int) -> CommentListRes
         raise PostNotFoundException(post_id)
 
     # 댓글 조회 (계층 구조로)
-    query = select(Comment).options(
+    # 모든 댓글을 조회하고 관계를 미리 로드 (lazy loading 방지)
+    all_comments_query = select(Comment).options(
         joinedload(Comment.user),
         selectinload(Comment.replies).joinedload(Comment.user)
     ).where(
-        Comment.post_id == post_id,
-        Comment.parent_comment_id.is_(None)  # 최상위 댓글만
+        Comment.post_id == post_id
     ).order_by(Comment.created_at.asc())
 
-    result = await db.execute(query)
-    comments = result.scalars().all()
+    all_comments_result = await db.execute(all_comments_query)
+    all_comments = all_comments_result.scalars().unique().all()
+    
+    # 최상위 댓글만 필터링 (Python에서 필터링)
+    comments = [c for c in all_comments if c.parent_comment_id is None]
 
     comment_responses = []
     for comment in comments:
@@ -123,12 +135,30 @@ async def update_comment(db: AsyncSession, comment_id: int, user_id: int, commen
     )
     await db.commit()
 
-    # 업데이트된 댓글 다시 조회
-    result = await db.execute(query)
-    comment = result.scalar_one_or_none()
+    # 업데이트된 댓글의 post_id를 가져와서 해당 게시글의 모든 댓글을 조회
+    # (lazy loading 방지를 위해 모든 관련 댓글을 미리 로드)
+    post_id_query = select(Comment.post_id).where(Comment.id == comment_id)
+    post_id_result = await db.execute(post_id_query)
+    post_id = post_id_result.scalar_one()
+    
+    # 해당 게시글의 모든 댓글을 조회하고 관계를 미리 로드
+    all_comments_query = select(Comment).options(
+        joinedload(Comment.user),
+        selectinload(Comment.replies).joinedload(Comment.user)
+    ).where(
+        Comment.post_id == post_id
+    ).order_by(Comment.created_at.asc())
+    
+    all_comments_result = await db.execute(all_comments_query)
+    all_comments = all_comments_result.scalars().unique().all()
+    
+    # 업데이트된 댓글 찾기
+    updated_comment = next((c for c in all_comments if c.id == comment_id), None)
+    if not updated_comment:
+        raise CommentNotFoundException(comment_id)
 
     logger.info(f"댓글 수정 성공: comment_id={comment_id}")
-    return await _build_comment_response(comment)
+    return await _build_comment_response(updated_comment)
 
 
 async def delete_comment(db: AsyncSession, comment_id: int, user_id: int) -> SimpleMessage:
