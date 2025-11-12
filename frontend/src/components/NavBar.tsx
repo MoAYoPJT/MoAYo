@@ -165,6 +165,26 @@ const NavBar = () => {
                   축제
                 </Text>
               </Link>
+              <Link to="/community" style={{ textDecoration: 'none' }}>
+                <Text
+                  fontSize="md"
+                  fontWeight={
+                    location.pathname.startsWith('/community')
+                      ? 'bold'
+                      : 'medium'
+                  }
+                  color={
+                    location.pathname.startsWith('/community')
+                      ? 'gray.800'
+                      : 'gray.500'
+                  }
+                  cursor="pointer"
+                  _hover={{ color: 'gray.700' }}
+                  transition="color 0.2s"
+                >
+                  커뮤니티
+                </Text>
+              </Link>
             </HStack>
           )}
         </HStack>
