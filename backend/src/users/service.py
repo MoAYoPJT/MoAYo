@@ -53,7 +53,7 @@ async def authenticate_user(user: UserLogin, db: AsyncSession) -> LoginResponse:
 
         logger.info("로그인 성공: %s", db_user.username)
 
-        return LoginResponse(access_token=access_token, refresh_token=refresh_token, username=db_user.username, region=db_user.location)
+        return LoginResponse(access_token=access_token, refresh_token=refresh_token, id=db_user.id, username=db_user.username, region=db_user.location)
     except Exception as e:
         logger.exception("사용자 %s 인증 중 예상치 못한 오류 발생: %s", user.email, str(e))
         raise
