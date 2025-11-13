@@ -3,6 +3,11 @@
 
 -- Initialize database with UTF-8 encoding for Korean support
 -- Database is created by entrypoint (POSTGRES_DB env var)
+CREATE DATABASE karrot_app
+    ENCODING 'UTF8'
+    LC_COLLATE 'en_US.UTF-8'
+    LC_CTYPE 'en_US.UTF-8'
+    TEMPLATE template0;
 
 \c karrot_app;
 
