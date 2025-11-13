@@ -407,7 +407,7 @@ async def upload_announcement_attachment(
 
 async def upload_post_attachment(
     file_obj: BinaryIO,
-    user_id: int,
+    prefix_id: int,
     filename: Optional[str] = None,
     content_type: Optional[str] = None,
 ) -> str:
@@ -416,7 +416,7 @@ async def upload_post_attachment(
 
     Args:
         file_obj: 파일 객체
-        user_id: 사용자 ID (폴더 구조용)
+        prefix_id: 폴더 구조용 ID (post_id 등)
         filename: 파일명
         content_type: 파일 MIME 타입
 
@@ -427,7 +427,7 @@ async def upload_post_attachment(
         file_obj=file_obj,
         folder='posts',
         filename=filename,
-        prefix=str(user_id),
+        prefix=str(prefix_id),
         content_type=content_type,
     )
 

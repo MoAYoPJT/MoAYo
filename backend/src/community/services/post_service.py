@@ -3,6 +3,7 @@
 """
 import logging
 from typing import Optional, List, Union
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update, delete, and_
@@ -60,9 +61,9 @@ async def create_post(db: AsyncSession, user_id: int, post_data: PostCreate, att
     await db.refresh(new_post)
 
     # 관계 로드
-    await db.refresh(new_post, ['topic', 'user'])
+    await db.refresh(new_post, ['topic', 'user', 'likes'])
 
-    # 첨부파일 생성
+    # 첨부파일 생성 (attachments_data가 제공된 경우에만)
     if attachments_data:
         for attachment_data in attachments_data:
             attachment = PostAttachment(
@@ -77,6 +78,9 @@ async def create_post(db: AsyncSession, user_id: int, post_data: PostCreate, att
         await db.commit()
         # 첨부파일 로드
         await db.refresh(new_post, ['attachments'])
+    else:
+        # 첨부파일이 없어도 관계를 로드하여 lazy load 방지
+        await db.refresh(new_post, ['attachments'])
 
     logger.info(f"게시글 생성 성공: post_id={new_post.id}")
     return await _build_post_response(new_post, user_id)
@@ -90,7 +94,8 @@ async def get_post(db: AsyncSession, post_id: int, current_user_id: Optional[int
         joinedload(Post.user).joinedload(User.profile_image),
         joinedload(Post.announcement),
         selectinload(Post.comments).joinedload(Comment.user).joinedload(User.profile_image),
-        selectinload(Post.attachments)
+        selectinload(Post.attachments),
+        selectinload(Post.likes)
     ).where(Post.id == post_id)
 
     result = await db.execute(query)
@@ -234,7 +239,8 @@ async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: P
         select(Post).options(
             joinedload(Post.topic),
             joinedload(Post.user),
-            selectinload(Post.attachments)
+            selectinload(Post.attachments),
+            selectinload(Post.likes)
         ).where(Post.id == post_id)
     )
     updated_post = result.scalar_one_or_none()
@@ -244,6 +250,24 @@ async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: P
 
     logger.info(f"게시글 수정 성공: post_id={post_id}")
     return await _build_post_response(updated_post, user_id)
+
+
+async def add_attachments_to_post(db: AsyncSession, post_id: int, attachments_data: List[dict]) -> None:
+    """기존 게시글에 첨부파일을 추가합니다."""
+    if not attachments_data:
+        return
+
+    for attachment_data in attachments_data:
+        attachment = PostAttachment(
+            post_id=post_id,
+            file_url=attachment_data['file_url'],
+            filename=attachment_data.get('filename'),
+            file_type=attachment_data.get('file_type', 'image'),
+            content_type=attachment_data.get('content_type'),
+            file_size=attachment_data.get('file_size')
+        )
+        db.add(attachment)
+    await db.commit()
 
 
 async def delete_post(db: AsyncSession, post_id: int, user_id: int) -> SimpleMessage:
@@ -291,7 +315,7 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
                 file_type=attachment.file_type,
                 content_type=attachment.content_type,
                 file_size=attachment.file_size,
-                created_at=attachment.created_at
+                created_at=attachment.created_at  # type: ignore
             )
             for attachment in post.attachments
         ]
@@ -308,7 +332,7 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
         title=post.title,
         content=post.content,
         attachments=attachments,
-        created_at=post.created_at,
+        created_at=post.created_at,  # type: ignore
         likes_count=post.likes_count,
         comments_count=post.comments_count,
         views_count=post.views_count,

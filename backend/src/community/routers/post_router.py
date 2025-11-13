@@ -15,7 +15,7 @@ from ..schemas import (
     PostCreate, PostUpdate, PostResponse, PostListResponse, SimpleMessage
 )
 from ..services.post_service import (
-    create_post, get_post, get_posts_paginated, update_post, delete_post
+    create_post, get_post, get_posts_paginated, update_post, delete_post, add_attachments_to_post
 )
 
 # 로거 설정
@@ -57,6 +57,18 @@ async def create_post_endpoint(
     """
     logger.info(f"게시글 생성 API 호출: user_id={current_user.id}, attachments_count={len(attachments)}")
 
+    # 게시글 데이터 생성
+    post_data = PostCreate(
+        topic_id=topic_id,
+        title=title,
+        content=content,
+        announcement_id=announcement_id
+    )
+
+    # 게시글 먼저 생성 (첨부파일 없이)
+    post_response = await create_post(db, current_user.id, post_data, None)
+    post_id = post_response.id
+
     # 파일 유효성 검사 및 업로드
     attachments_data = []
     for file in attachments:
@@ -74,11 +86,11 @@ async def create_post_endpoint(
             from fastapi import HTTPException
             raise HTTPException(status_code=400, detail=f"파일 크기가 너무 큽니다 (최대 100MB): {file.filename}")
 
-        # S3 업로드
+        # S3 업로드 (post_id를 prefix로 사용)
         try:
             file_url = await upload_post_attachment(
                 file_obj=file.file,
-                user_id=current_user.id,
+                prefix_id=post_id,  # post_id를 prefix로 사용
                 filename=file.filename,
                 content_type=file.content_type
             )
@@ -95,15 +107,13 @@ async def create_post_endpoint(
             from fastapi import HTTPException
             raise HTTPException(status_code=500, detail=f"파일 업로드 실패: {file.filename}")
 
-    # 게시글 데이터 생성
-    post_data = PostCreate(
-        topic_id=topic_id,
-        title=title,
-        content=content,
-        announcement_id=announcement_id
-    )
+    # 첨부파일을 게시글에 추가
+    if attachments_data:
+        await add_attachments_to_post(db, post_id, attachments_data)
+        # 첨부파일이 추가되었으므로 응답을 다시 조회하여 최신 상태 반영
+        post_response = await get_post(db, post_id, current_user.id)
 
-    return await create_post(db, current_user.id, post_data, attachments_data)
+    return post_response
 
 
 @router.get("/posts", status_code=status.HTTP_200_OK, response_model=PostListResponse)
@@ -216,7 +226,7 @@ async def update_post_endpoint(
         try:
             file_url = await upload_post_attachment(
                 file_obj=file.file,
-                user_id=current_user.id,
+                prefix_id=post_id,
                 filename=file.filename,
                 content_type=file.content_type
             )
