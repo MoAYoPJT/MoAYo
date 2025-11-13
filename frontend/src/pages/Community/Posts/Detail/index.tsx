@@ -20,18 +20,13 @@ import BaseButton from '@/components/common/basebutton/BaseButton';
 import {
   getPostDetail,
   deletePost,
+  createComment,
+  getCommentsByPost,
+  updateComment,
+  deleteComment,
   type PostDetailResponse,
+  type CommentResponse,
 } from '@/api/community';
-
-interface Comment {
-  id: number;
-  author: string;
-  authorImage?: string;
-  isAnonymous: boolean;
-  content: string;
-  likes: number;
-  date: string;
-}
 
 // TODO: JWT 토큰에서 user_id 추출 유틸리티 구현 필요
 // 임시로 수정 버튼이 항상 표시되도록 설정
@@ -42,11 +37,16 @@ const CommunityPostDetailPage = () => {
   const navigate = useNavigate();
   const [comment, setComment] = useState('');
   const [postData, setPostData] = useState<PostDetailResponse | null>(null);
+  const [comments, setComments] = useState<CommentResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [editingCommentContent, setEditingCommentContent] = useState('');
   // TODO: 실제 user_id 비교 로직 구현 필요
-  // const currentUserId = getUserIdFromToken();
+  // 임시로 항상 수정/삭제 버튼이 보이도록 설정
+  const currentUserId = 1; // 임시 하드코딩
 
   useEffect(() => {
     const fetchPostDetail = async () => {
@@ -54,11 +54,16 @@ const CommunityPostDetailPage = () => {
 
       try {
         setIsLoading(true);
-        const data = await getPostDetail(Number(postId));
-        setPostData(data);
+        const [postData, commentsData] = await Promise.all([
+          getPostDetail(Number(postId)),
+          getCommentsByPost(Number(postId)),
+        ]);
+        setPostData(postData);
+        setComments(commentsData.comments);
       } catch (error) {
         console.error('게시글 상세 로드 실패:', error);
         setPostData(null);
+        setComments([]);
       } finally {
         setIsLoading(false);
       }
@@ -74,6 +79,22 @@ const CommunityPostDetailPage = () => {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}.${month}.${day}`;
+  };
+
+  // 댓글 날짜 포맷팅 함수 (상대 시간 또는 절대 시간)
+  const formatCommentDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return '방금 전';
+    if (diffMins < 60) return `${diffMins}분 전`;
+    if (diffHours < 24) return `${diffHours}시간 전`;
+    if (diffDays < 7) return `${diffDays}일 전`;
+    return formatDate(dateString);
   };
 
   if (isLoading) {
@@ -100,33 +121,30 @@ const CommunityPostDetailPage = () => {
     );
   }
 
-  const comments: Comment[] = [
-    {
-      id: 1,
-      author: '싸피대 물리학과 길교수',
-      authorImage: '/images/profile_temp.png',
-      isAnonymous: false,
-      content:
-        '오 좋은데?? 잘됐다. 이제부터 점심시간마다 30분씩 투자해보는거야 어때?',
-      likes: 15,
-      date: '2025-11-03',
-    },
-    {
-      id: 2,
-      author: '익명',
-      isAnonymous: true,
-      content:
-        '오 좋은데?? 잘됐다. 이제부터 점심시간마다 30분씩 투자해보는거야 어때?',
-      likes: 0,
-      date: '2025-11-03',
-    },
-  ];
+  const handleSubmitComment = async () => {
+    if (!comment.trim() || !postId || isSubmittingComment) return;
 
-  const handleSubmitComment = () => {
-    if (!comment.trim()) return;
-    // TODO: 댓글 작성 API 호출
-    console.log('댓글 작성:', { comment });
-    setComment('');
+    try {
+      setIsSubmittingComment(true);
+      const newComment = await createComment({
+        post_id: Number(postId),
+        content: comment.trim(),
+      });
+
+      // 댓글 목록에 새 댓글 추가
+      setComments((prev) => [...prev, newComment]);
+
+      // 게시글 상세 정보 새로고침 (댓글 수 업데이트)
+      const updatedPostData = await getPostDetail(Number(postId));
+      setPostData(updatedPostData);
+
+      setComment('');
+    } catch (error) {
+      console.error('댓글 작성 실패:', error);
+      alert('댓글 작성에 실패했습니다. 다시 시도해주세요.');
+    } finally {
+      setIsSubmittingComment(false);
+    }
   };
 
   const handleDeleteClick = () => {
@@ -151,6 +169,58 @@ const CommunityPostDetailPage = () => {
 
   const handleDeleteCancel = () => {
     setIsDeleteModalOpen(false);
+  };
+
+  const handleEditComment = (comment: CommentResponse) => {
+    setEditingCommentId(comment.id);
+    setEditingCommentContent(comment.content);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingCommentId(null);
+    setEditingCommentContent('');
+  };
+
+  const handleSaveEdit = async (commentId: number) => {
+    if (!editingCommentContent.trim()) return;
+
+    try {
+      const updatedComment = await updateComment(commentId, {
+        content: editingCommentContent.trim(),
+      });
+
+      // 댓글 목록 업데이트
+      setComments((prev) =>
+        prev.map((c) => (c.id === commentId ? updatedComment : c))
+      );
+
+      setEditingCommentId(null);
+      setEditingCommentContent('');
+    } catch (error) {
+      console.error('댓글 수정 실패:', error);
+      alert('댓글 수정에 실패했습니다. 다시 시도해주세요.');
+    }
+  };
+
+  const handleDeleteComment = async (commentId: number) => {
+    const confirmed = window.confirm('정말 이 댓글을 삭제하시겠습니까?');
+    if (!confirmed) return;
+
+    try {
+      await deleteComment(commentId);
+
+      // 댓글 목록에서 제거
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+
+      // 게시글 상세 정보 새로고침 (댓글 수 업데이트)
+      if (postId) {
+        const updatedPostData = await getPostDetail(Number(postId));
+        setPostData(updatedPostData);
+      }
+    } catch (error) {
+      console.error('댓글 삭제 실패:', error);
+      alert('댓글 삭제에 실패했습니다. 다시 시도해주세요.');
+    }
   };
 
   return (
@@ -307,9 +377,9 @@ const CommunityPostDetailPage = () => {
                 onClick={handleSubmitComment}
                 w="60px"
                 h="40px"
-                disabled={!comment.trim()}
+                disabled={!comment.trim() || isSubmittingComment}
               >
-                작성
+                {isSubmittingComment ? '작성 중...' : '작성'}
               </BaseButton>
             </HStack>
           </VStack>
@@ -318,52 +388,154 @@ const CommunityPostDetailPage = () => {
         {/* 댓글 목록 */}
         <Box px={{ base: 4, md: 8 }} py={6}>
           <VStack align="stretch" gap={0}>
-            {comments.map((comment, index) => (
-              <Box key={comment.id}>
-                <VStack align="stretch" gap={3} py={4}>
-                  <HStack gap={3} align="center">
-                    <Avatar.Root size="sm" bg="gray.100">
-                      {!comment.isAnonymous && comment.authorImage ? (
-                        <Avatar.Image
-                          src={comment.authorImage}
-                          alt={comment.author}
-                        />
-                      ) : null}
-                      <Avatar.Fallback name={comment.author} />
-                    </Avatar.Root>
-                    <Text textStyle="body-md" fontWeight="600" color="gray.700">
-                      {comment.author}
-                    </Text>
-                  </HStack>
-                  <Text
-                    textStyle="body-md"
-                    color="gray.800"
-                    whiteSpace="pre-wrap"
-                    lineHeight="1.8"
-                  >
-                    {comment.content}
-                  </Text>
-                  <HStack gap={4}>
-                    <HStack
-                      gap={2}
-                      cursor="pointer"
-                      _hover={{ color: 'red.500' }}
-                    >
-                      <FaHeart size={14} />
-                      <Text textStyle="body-sm" color="gray.500">
-                        {comment.likes}
-                      </Text>
-                    </HStack>
-                  </HStack>
-                </VStack>
-                {index < comments.length - 1 && <Separator />}
+            {comments.length === 0 ? (
+              <Box py={8} textAlign="center">
+                <Text textStyle="body-md" color="gray.500">
+                  아직 댓글이 없습니다.
+                </Text>
               </Box>
-            ))}
+            ) : (
+              comments.map((comment, index) => (
+                <Box key={comment.id}>
+                  <VStack align="stretch" gap={3} py={4}>
+                    <HStack gap={3} align="center" justify="space-between">
+                      <HStack gap={3} align="center">
+                        <Avatar.Root size="sm" bg="gray.100">
+                          {comment.profile_image_url ? (
+                            <Avatar.Image
+                              src={comment.profile_image_url}
+                              alt={comment.username}
+                            />
+                          ) : null}
+                          <Avatar.Fallback name={comment.username} />
+                        </Avatar.Root>
+                        <Text
+                          textStyle="body-md"
+                          fontWeight="600"
+                          color="gray.700"
+                        >
+                          {comment.username}
+                        </Text>
+                        <Text textStyle="body-sm" color="gray.500">
+                          {formatCommentDate(comment.created_at)}
+                        </Text>
+                      </HStack>
+                      {/* 본인 댓글인 경우 수정/삭제 버튼 표시 */}
+                      {currentUserId === comment.user_id && (
+                        <HStack gap={0}>
+                          {editingCommentId === comment.id ? (
+                            <>
+                              <BaseButton
+                                variant="ghost"
+                                colorPalette="gray"
+                                size="xs"
+                                w="auto"
+                                h="24px"
+                                px={2}
+                                onClick={handleCancelEdit}
+                              >
+                                <Text fontSize="xs">취소</Text>
+                              </BaseButton>
+                              <BaseButton
+                                variant="ghost"
+                                colorPalette="brand"
+                                size="xs"
+                                w="auto"
+                                h="24px"
+                                px={2}
+                                onClick={() => handleSaveEdit(comment.id)}
+                                disabled={!editingCommentContent.trim()}
+                              >
+                                <Text fontSize="xs">저장</Text>
+                              </BaseButton>
+                            </>
+                          ) : (
+                            <>
+                              <BaseButton
+                                variant="ghost"
+                                colorPalette="gray"
+                                size="xs"
+                                w="auto"
+                                h="24px"
+                                px={2}
+                                onClick={() => handleEditComment(comment)}
+                              >
+                                <HStack gap={1}>
+                                  <LuPencil size={10} />
+                                  {/* <Text fontSize="xs">수정</Text> */}
+                                </HStack>
+                              </BaseButton>
+                              <BaseButton
+                                variant="ghost"
+                                colorPalette="gray"
+                                size="xs"
+                                w="auto"
+                                h="24px"
+                                px={2}
+                                onClick={() => handleDeleteComment(comment.id)}
+                              >
+                                <HStack gap={1} color="red.500">
+                                  <LuTrash2 size={10} />
+                                  {/* <Text fontSize="xs">삭제</Text> */}
+                                </HStack>
+                              </BaseButton>
+                            </>
+                          )}
+                        </HStack>
+                      )}
+                    </HStack>
+                    {editingCommentId === comment.id ? (
+                      <Input
+                        value={editingCommentContent}
+                        onChange={(e) =>
+                          setEditingCommentContent(e.target.value)
+                        }
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSaveEdit(comment.id);
+                          }
+                        }}
+                        bg="white"
+                        borderColor="gray.300"
+                        rounded="3xl"
+                        _focus={{
+                          borderColor: 'blue.300',
+                          boxShadow: '0 0 0 1px #A4B8FB',
+                        }}
+                      />
+                    ) : (
+                      <Text
+                        textStyle="body-md"
+                        color="gray.800"
+                        whiteSpace="pre-wrap"
+                        lineHeight="1.8"
+                      >
+                        {comment.content}
+                      </Text>
+                    )}
+                    <HStack gap={4}>
+                      <HStack
+                        gap={2}
+                        cursor="pointer"
+                        _hover={{ color: 'red.500' }}
+                      >
+                        <FaHeart size={14} />
+                        <Text textStyle="body-sm" color="gray.500">
+                          {comment.likes_count}
+                        </Text>
+                      </HStack>
+                    </HStack>
+                  </VStack>
+                  {index < comments.length - 1 && <Separator />}
+                </Box>
+              ))
+            )}
           </VStack>
         </Box>
       </VStack>
 
-      {/* 삭제 확인 모달 */}
+      {/* 게시글 삭제 확인 모달 */}
       <Dialog.Root
         open={isDeleteModalOpen}
         onOpenChange={(e) => !e.open && handleDeleteCancel()}

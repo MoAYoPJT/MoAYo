@@ -1,5 +1,5 @@
 // Community API
-import { getRequest, postRequest, deleteRequest } from './requests';
+import { getRequest, postRequest, deleteRequest, patchRequest } from './requests';
 
 // 게시글 상세 응답 타입
 export type PostDetailResponse = {
@@ -77,5 +77,98 @@ export const deletePost = async (
   postId: number
 ): Promise<PostDeleteResponse> => {
   return deleteRequest<PostDeleteResponse>(`/community/posts/${postId}`);
+};
+
+// 댓글 생성 요청 타입
+export type CommentCreateRequest = {
+  post_id: number;
+  content: string;
+  parent_comment_id?: number;
+};
+
+// 댓글 응답 타입
+export type CommentResponse = {
+  id: number;
+  post_id: number;
+  user_id: number;
+  content: string;
+  created_at: string;
+  likes_count: number;
+  parent_comment_id: number | null;
+  username: string;
+  profile_image_url: string | null;
+  replies: CommentResponse[];
+};
+
+// 댓글 목록 응답 타입
+export type CommentListResponse = {
+  comments: CommentResponse[];
+  total: number;
+};
+
+/**
+ * 댓글 생성
+ *
+ * @param commentData - 댓글 생성 데이터
+ * @returns Promise<CommentResponse> - 생성된 댓글 정보
+ */
+export const createComment = async (
+  commentData: CommentCreateRequest
+): Promise<CommentResponse> => {
+  return postRequest<CommentResponse, CommentCreateRequest>(
+    '/community/comments',
+    commentData
+  );
+};
+
+/**
+ * 게시글의 댓글 목록 조회
+ *
+ * @param postId - 조회할 게시글 ID
+ * @returns Promise<CommentListResponse> - 댓글 목록
+ */
+export const getCommentsByPost = async (
+  postId: number
+): Promise<CommentListResponse> => {
+  return getRequest<CommentListResponse>(`/community/posts/${postId}/comments`);
+};
+
+// 댓글 수정 요청 타입
+export type CommentUpdateRequest = {
+  content: string;
+};
+
+// 댓글 삭제 응답 타입
+export type CommentDeleteResponse = {
+  message: string;
+};
+
+/**
+ * 댓글 수정
+ *
+ * @param commentId - 수정할 댓글 ID
+ * @param commentData - 댓글 수정 데이터
+ * @returns Promise<CommentResponse> - 수정된 댓글 정보
+ */
+export const updateComment = async (
+  commentId: number,
+  commentData: CommentUpdateRequest
+): Promise<CommentResponse> => {
+  return patchRequest<CommentResponse, CommentUpdateRequest>(
+    `/community/comments/${commentId}`,
+    commentData
+  );
+};
+
+/**
+ * 댓글 삭제
+ *
+ * @param commentId - 삭제할 댓글 ID
+ * @returns Promise<CommentDeleteResponse> - 삭제 결과 메시지
+ */
+export const deleteComment = async (
+  commentId: number
+): Promise<CommentDeleteResponse> => {
+  return deleteRequest<CommentDeleteResponse>(`/community/comments/${commentId}`);
 };
 
