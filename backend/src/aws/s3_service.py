@@ -404,3 +404,30 @@ async def upload_announcement_attachment(
         content_type=content_type,
     )
 
+
+async def upload_post_attachment(
+    file_obj: BinaryIO,
+    user_id: int,
+    filename: Optional[str] = None,
+    content_type: Optional[str] = None,
+) -> str:
+    """
+    게시글 첨부 파일을 업로드합니다.
+
+    Args:
+        file_obj: 파일 객체
+        user_id: 사용자 ID (폴더 구조용)
+        filename: 파일명
+        content_type: 파일 MIME 타입
+
+    Returns:
+        str: 업로드된 파일의 URL
+    """
+    return await upload_file(
+        file_obj=file_obj,
+        folder='posts',
+        filename=filename,
+        prefix=str(user_id),
+        content_type=content_type,
+    )
+
