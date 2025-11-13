@@ -10,11 +10,18 @@ import {
   Image,
   Input,
   Separator,
+  Dialog,
+  Portal,
+  Button,
 } from '@chakra-ui/react';
 import { FaHeart, FaCommentDots } from 'react-icons/fa';
-import { LuPencil } from 'react-icons/lu';
+import { LuPencil, LuTrash2 } from 'react-icons/lu';
 import BaseButton from '@/components/common/basebutton/BaseButton';
-import { getPostDetail, type PostDetailResponse } from '@/api/community';
+import {
+  getPostDetail,
+  deletePost,
+  type PostDetailResponse,
+} from '@/api/community';
 
 interface Comment {
   id: number;
@@ -36,6 +43,8 @@ const CommunityPostDetailPage = () => {
   const [comment, setComment] = useState('');
   const [postData, setPostData] = useState<PostDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   // TODO: 실제 user_id 비교 로직 구현 필요
   // const currentUserId = getUserIdFromToken();
 
@@ -120,6 +129,30 @@ const CommunityPostDetailPage = () => {
     setComment('');
   };
 
+  const handleDeleteClick = () => {
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!postId || !postData) return;
+
+    try {
+      setIsDeleting(true);
+      await deletePost(Number(postId));
+      setIsDeleteModalOpen(false);
+      navigate('/community');
+    } catch (error) {
+      console.error('게시글 삭제 실패:', error);
+      alert('게시글 삭제에 실패했습니다. 다시 시도해주세요.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setIsDeleteModalOpen(false);
+  };
+
   return (
     <Container maxW="4xl" pt={10} pb={28}>
       <VStack align="stretch" gap={0}>
@@ -137,20 +170,37 @@ const CommunityPostDetailPage = () => {
                 {postData.title}
               </Text>
               {/* TODO: 실제 user_id 비교 로직 구현 필요 - 임시로 항상 표시 */}
-              <BaseButton
-                variant="ghost"
-                colorPalette="gray"
-                onClick={() => navigate(`/community/posts/${postId}/edit`)}
-                size="xs"
-                w="auto"
-                h="28px"
-                px={2}
-              >
-                <HStack gap={1}>
-                  <LuPencil size={12} />
-                  <Text fontSize="xs">수정하기</Text>
-                </HStack>
-              </BaseButton>
+              <HStack gap={2}>
+                <BaseButton
+                  variant="ghost"
+                  colorPalette="gray"
+                  onClick={() => navigate(`/community/posts/${postId}/edit`)}
+                  size="xs"
+                  w="auto"
+                  h="28px"
+                  px={2}
+                >
+                  <HStack gap={1}>
+                    <LuPencil size={12} />
+                    <Text fontSize="xs">수정하기</Text>
+                  </HStack>
+                </BaseButton>
+                <BaseButton
+                  variant="ghost"
+                  colorPalette="gray"
+                  onClick={handleDeleteClick}
+                  size="xs"
+                  w="auto"
+                  h="28px"
+                  px={2}
+                  disabled={isDeleting}
+                >
+                  <HStack gap={1} color="red.500">
+                    <LuTrash2 size={12} />
+                    <Text fontSize="xs">삭제하기</Text>
+                  </HStack>
+                </BaseButton>
+              </HStack>
             </HStack>
 
             {/* 작성자 정보 */}
@@ -312,6 +362,47 @@ const CommunityPostDetailPage = () => {
           </VStack>
         </Box>
       </VStack>
+
+      {/* 삭제 확인 모달 */}
+      <Dialog.Root
+        open={isDeleteModalOpen}
+        onOpenChange={(e) => !e.open && handleDeleteCancel()}
+      >
+        <Portal>
+          <Dialog.Backdrop />
+          <Dialog.Positioner>
+            <Dialog.Content>
+              <Dialog.Header>
+                <Dialog.Title>게시글 삭제</Dialog.Title>
+              </Dialog.Header>
+              <Dialog.Body>
+                <Text>정말 이 게시글을 삭제하시겠습니까?</Text>
+                <Text textStyle="body-sm" color="gray.500" mt={2}>
+                  삭제된 게시글은 복구할 수 없습니다.
+                </Text>
+              </Dialog.Body>
+              <Dialog.Footer>
+                <HStack gap={2}>
+                  <Button variant="outline" onClick={handleDeleteCancel}>
+                    취소
+                  </Button>
+                  <Button
+                    variant="solid"
+                    bg="red.500"
+                    color="white"
+                    _hover={{ bg: 'red.600' }}
+                    _active={{ bg: 'red.700' }}
+                    onClick={handleDeleteConfirm}
+                    disabled={isDeleting}
+                  >
+                    {isDeleting ? '삭제 중...' : '삭제'}
+                  </Button>
+                </HStack>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
     </Container>
   );
 };

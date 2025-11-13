@@ -1,5 +1,5 @@
 // Community API
-import { getRequest, postRequest } from './requests';
+import { getRequest, postRequest, deleteRequest } from './requests';
 
 // 게시글 상세 응답 타입
 export type PostDetailResponse = {
@@ -60,5 +60,22 @@ export const createPost = async (
     '/community/posts',
     postData
   );
+};
+
+// 게시글 삭제 응답 타입
+export type PostDeleteResponse = {
+  message: string;
+};
+
+/**
+ * 게시글 삭제
+ *
+ * @param postId - 삭제할 게시글 ID
+ * @returns Promise<PostDeleteResponse> - 삭제 결과 메시지
+ */
+export const deletePost = async (
+  postId: number
+): Promise<PostDeleteResponse> => {
+  return deleteRequest<PostDeleteResponse>(`/community/posts/${postId}`);
 };
 
