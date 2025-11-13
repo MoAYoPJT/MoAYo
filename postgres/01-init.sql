@@ -3,6 +3,11 @@
 
 -- Initialize database with UTF-8 encoding for Korean support
 -- Database is created by entrypoint (POSTGRES_DB env var)
+-- CREATE DATABASE karrot_app
+--     ENCODING 'UTF8'
+--     LC_COLLATE 'en_US.UTF-8'
+--     LC_CTYPE 'en_US.UTF-8'
+--     TEMPLATE template0;
 
 \c karrot_app;
 
@@ -20,6 +25,9 @@ BEGIN
     RETURN NEW;
 END;
 $$ language 'plpgsql';
+
+-- Extensions
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- Create region_codes table
 CREATE TABLE region_codes (
@@ -171,6 +179,13 @@ CREATE TRIGGER update_announcements_updated_at BEFORE UPDATE ON announcements
 -- Additional indexes for announcements
 CREATE INDEX IF NOT EXISTS idx_announcements_announcement_type ON announcements(announcement_type);
 CREATE INDEX IF NOT EXISTS idx_announcements_status ON announcements(status);
+
+-- Create GIN index for announcements
+CREATE INDEX IF NOT EXISTS idx_announcements_title_trgm
+    ON announcements USING GIN (title gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_announcements_content_text_trgm
+    ON announcements USING GIN (content_text gin_trgm_ops);
 
 -- Function to set announcement location and type based on crawling_site
 CREATE OR REPLACE FUNCTION set_announcement_location_and_type_by_crawling_site()

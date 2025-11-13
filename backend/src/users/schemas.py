@@ -13,6 +13,7 @@ class LoginResponse(BaseModel):
     """
     access_token: str
     refresh_token: str
+    id: int
     username: str
     region: Optional[str] = None
 

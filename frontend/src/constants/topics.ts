@@ -1,0 +1,139 @@
+import topicYouthJobIcon from '@/assets/imgs/topic/topic-youthjob.png';
+import topicFamilyIcon from '@/assets/imgs/topic/topic-family.png';
+import topicHealthIcon from '@/assets/imgs/topic/topic-health.png';
+import topicCultureFestivalIcon from '@/assets/imgs/topic/topic-culture_festival.png';
+import topicHousingIcon from '@/assets/imgs/topic/topic-housing.png';
+import topicTrafficIcon from '@/assets/imgs/topic/topic-traffic.png';
+import topicPetsIcon from '@/assets/imgs/topic/topic-pets.png';
+
+export interface Topic {
+  id: string;
+  name: string;
+  icon: string;
+  postCount: number;
+}
+
+// 토픽 이름 매핑 (ID로 이름 찾기용)
+export const TOPIC_NAMES: Record<string, string> = {
+  YOUTH_JOB: '청년·취업',
+  FAMILY: '가족·육아',
+  HEALTH: '건강',
+  CULTURE_FESTIVAL: '문화·여가',
+  HOUSING: '주거·부동산',
+  TRAFFIC: '교통·주차',
+  ENVIRONMENT: '환경',
+  SMALL_BUSINESS: '소상공인',
+  VOLUNTEER: '봉사·나눔',
+  GENERAL_INFO: '일상·소통',
+  PETS: '반려동물',
+  SPORTS: '스포츠',
+} as const;
+
+const DEFAULT_TOPIC_ICON = '/images/topic_temp.png';
+
+const topicIconMap: Record<keyof typeof TOPIC_NAMES, string> = {
+  YOUTH_JOB: topicYouthJobIcon,
+  FAMILY: topicFamilyIcon,
+  HEALTH: topicHealthIcon,
+  CULTURE_FESTIVAL: topicCultureFestivalIcon,
+  HOUSING: topicHousingIcon,
+  TRAFFIC: topicTrafficIcon,
+  ENVIRONMENT: DEFAULT_TOPIC_ICON,
+  SMALL_BUSINESS: DEFAULT_TOPIC_ICON,
+  VOLUNTEER: DEFAULT_TOPIC_ICON,
+  GENERAL_INFO: DEFAULT_TOPIC_ICON,
+  PETS: topicPetsIcon,
+  SPORTS: DEFAULT_TOPIC_ICON,
+};
+// 토픽 목록
+export const COMMUNITY_TOPICS: Topic[] = [
+  {
+    id: 'YOUTH_JOB',
+    name: TOPIC_NAMES['YOUTH_JOB'],
+    icon: topicIconMap.YOUTH_JOB,
+    postCount: 512,
+  },
+  {
+    id: 'FAMILY',
+    name: TOPIC_NAMES['FAMILY'],
+    icon: topicIconMap.FAMILY,
+    postCount: 1086,
+  },
+  {
+    id: 'HEALTH',
+    name: TOPIC_NAMES['HEALTH'],
+    icon: topicIconMap.HEALTH,
+    postCount: 164,
+  },
+  {
+    id: 'CULTURE_FESTIVAL',
+    name: TOPIC_NAMES['CULTURE_FESTIVAL'],
+    icon: topicIconMap.CULTURE_FESTIVAL,
+    postCount: 512,
+  },
+  {
+    id: 'HOUSING',
+    name: TOPIC_NAMES['HOUSING'],
+    icon: topicIconMap.HOUSING,
+    postCount: 1086,
+  },
+  {
+    id: 'TRAFFIC',
+    name: TOPIC_NAMES['TRAFFIC'],
+    icon: topicIconMap.TRAFFIC,
+    postCount: 164,
+  },
+  {
+    id: 'ENVIRONMENT',
+    name: TOPIC_NAMES['ENVIRONMENT'],
+    icon: topicIconMap.ENVIRONMENT,
+    postCount: 164,
+  },
+  {
+    id: 'SMALL_BUSINESS',
+    name: TOPIC_NAMES['SMALL_BUSINESS'],
+    icon: topicIconMap.SMALL_BUSINESS,
+    postCount: 164,
+  },
+  {
+    id: 'VOLUNTEER',
+    name: TOPIC_NAMES['VOLUNTEER'],
+    icon: topicIconMap.VOLUNTEER,
+    postCount: 512,
+  },
+  {
+    id: 'GENERAL_INFO',
+    name: TOPIC_NAMES['GENERAL_INFO'],
+    icon: topicIconMap.GENERAL_INFO,
+    postCount: 1086,
+  },
+  {
+    id: 'PETS',
+    name: TOPIC_NAMES['PETS'],
+    icon: topicIconMap.PETS,
+    postCount: 164,
+  },
+  {
+    id: 'SPORTS',
+    name: TOPIC_NAMES['SPORTS'],
+    icon: topicIconMap.SPORTS,
+    postCount: 512,
+  },
+];
+
+export const getTopicNameById = (
+  topicId: keyof typeof TOPIC_NAMES
+): string | undefined => {
+  return TOPIC_NAMES[topicId];
+};
+
+export const getTopicIconByName = (topicName: string): string => {
+  const entry = Object.entries(TOPIC_NAMES).find(
+    ([, name]) => name === topicName
+  );
+  if (!entry) {
+    return DEFAULT_TOPIC_ICON;
+  }
+  const [topicId] = entry as [keyof typeof TOPIC_NAMES, string];
+  return topicIconMap[topicId] ?? DEFAULT_TOPIC_ICON;
+};

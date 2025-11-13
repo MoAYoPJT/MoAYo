@@ -16,6 +16,7 @@ import KeywordPage from '../pages/MyPage/Keyword';
 // Notice Pages
 import NoticeListPage from '../pages/Notice';
 import NoticeDetailPage from '../pages/Notice/Detail';
+import NotificationsPage from '../pages/Notifications';
 
 // Festival Pages
 import FestivalListPage from '../pages/Festival';
@@ -58,6 +59,9 @@ const AppRouter = () => {
       <Route path="/notice" element={<NoticeListPage />} />
       <Route path="/notice/:id" element={<NoticeDetailPage />} />
 
+      {/* Notifications */}
+      <Route path="/notifications" element={<NotificationsPage />} />
+
       {/* Festival Routes */}
       <Route path="/festival" element={<FestivalListPage />} />
       <Route path="/festival/:id" element={<FestivalDetailPage />} />
@@ -65,7 +69,10 @@ const AppRouter = () => {
       {/* Community Routes */}
       <Route path="/community" element={<CommunityListPage />} />
       <Route path="/community/posts/new" element={<CommunityPostNewPage />} />
-      <Route path="/community/posts/:postId" element={<CommunityPostDetailPage />} />
+      <Route
+        path="/community/posts/:postId"
+        element={<CommunityPostDetailPage />}
+      />
       <Route path="/community/topics/" element={<CommunityTopicsPage />} />
 
       {/* Admin Routes - 중첩 라우팅 */}

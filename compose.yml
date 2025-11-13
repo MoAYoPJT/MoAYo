@@ -29,10 +29,10 @@ services:
     env_file:
       - .env
     volumes:
-      - ./postgres/data:/var/lib/postgresql/data
+      # - ./postgres/data:/var/lib/postgresql/data
       # - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
       - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
-      - ./postgres:/docker-entrypoint-initdb.d
+      - ./postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U karrot -d karrot_app"]
       interval: 5s

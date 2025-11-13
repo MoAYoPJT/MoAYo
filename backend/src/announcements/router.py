@@ -7,9 +7,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.database import get_db
 from src.auth.dependencies import get_optional_user
 from src.auth.models import User
-from .schemas import MainAnnouncementsResponse, NoticeSearchResponse, AnnouncementDetailResponse
-from .service import fetch_latest_by_type, search_notice, search_festival, get_announcement_detail
-from .constants import AnnouncementType, MAIN_LIMIT, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from .schemas import (
+    MainAnnouncementsResponse,
+    NoticeSearchResponse,
+    AnnouncementDetailResponse,
+    AnnouncementSearchResponse,
+)
+from .service import (
+    fetch_latest_by_type,
+    get_notice,
+    get_festival,
+    get_announcement_detail,
+    search_announcements,
+)
+from .constants import (
+    AnnouncementType,
+    AnnouncementSearchType,
+    AnnouncementSortType,
+    MAIN_LIMIT,
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +70,7 @@ async def get_main_announcements(
 
 
 @router.get(
-    "/search/notice",
+    "/notice",
     response_model=NoticeSearchResponse,
     status_code=status.HTTP_200_OK,
     responses={
@@ -80,11 +98,11 @@ async def search_notice_endpoint(
     - `NoticeSearchResponse`: 조회된 공지사항 목록 (`items`)과 페이지네이션 메타데이터 (`meta`)를 포함하는 응답 객체.
     """
     logger.info("[API 호출] /search/notice page=%d, size=%d, region=%s", page, page_size, region)
-    return await search_notice(db=db, page=page, page_size=page_size, region_name=region)
+    return await get_notice(db=db, page=page, page_size=page_size, region_name=region)
 
 
 @router.get(
-    "/search/festival",
+    "/festival",
     response_model=NoticeSearchResponse,  # 스키마 재사용
     status_code=status.HTTP_200_OK,
     responses={
@@ -112,7 +130,69 @@ async def search_festival_endpoint(
     - `NoticeSearchResponse`: 조회된 행사 목록 (`items`)과 페이지네이션 메타데이터 (`meta`)를 포함하는 응답 객체.
     """
     logger.info("[API 호출] /search/festival page=%d, size=%d, region=%s", page, page_size, region)
-    return await search_festival(db=db, page=page, page_size=page_size, region_name=region)
+    return await get_festival(db=db, page=page, page_size=page_size, region_name=region)
+
+
+@router.get(
+    "/search",
+    response_model=AnnouncementSearchResponse,
+    summary="공지·행사 검색",
+    responses={
+        200: {"description": "검색 조건과 정렬 옵션을 적용한 공지·행사 목록을 반환합니다."}
+    },
+)
+async def search_announcements_endpoint(
+    keyword: str | None = Query(None, min_length=0, max_length=100),
+    search_type: AnnouncementSearchType = AnnouncementSearchType.TITLE_AND_CONTENT,
+    sort_by: AnnouncementSortType = AnnouncementSortType.RECENT,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    keyword_ids: list[int] | None = Query(
+        None, description="필터링할 키워드 ID. 여러 개 선택 시 반복 지정"
+    ),
+    announcement_type: AnnouncementType | None = Query(
+        None, description="공지사항 타입 필터 (NOTICE: 공지만, FESTIVAL: 행사만, None: 전체)"
+    ),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    검색어/키워드 필터와 정렬 옵션을 조합해 공지·행사 목록을 조회합니다.
+
+    **파라미터 설명:**
+    - `keyword` (str, optional): 검색어. 비워두면 검색어 필터는 적용되지 않고 다른 필터만 적용됩니다.
+    - `search_type` (AnnouncementSearchType): 검색할 필드 유형.
+      - `title`: 제목만 검색
+      - `content`: 본문만 검색
+      - `title_content`: 제목 또는 본문 검색 (기본값)
+      - `origin_url`: 원본 URL 검색
+    - `sort_by` (AnnouncementSortType): 정렬 기준.
+      - `recent`: 최신순 (기본값, 게시일 내림차순)
+      - `popular`: 조회수순 (최근 1년 이내 게시물만 대상, 조회수 내림차순 → 게시일 내림차순)
+    - `page` (int): 조회할 페이지 번호 (1부터 시작, 기본값: 1)
+    - `page_size` (int): 페이지당 반환할 항목의 수 (기본값: 10, 최대: 50)
+    - `keyword_ids` (List[int], optional): 필터링할 키워드 ID 목록. 여러 개 선택 시 `keyword_ids=1&keyword_ids=2`와 같이 반복 지정합니다.
+    - `announcement_type` (AnnouncementType, optional): 공지사항 타입 필터.
+      - `None` 또는 파라미터 생략: 전체 (공지 + 행사)
+      - `NOTICE`: 공지사항만 필터링
+      - `FESTIVAL`: 행사만 필터링
+
+    **사용 예시:**
+    - 전체 검색: `/api/announcements/search?keyword=축제`
+    - 공지만 검색: `/api/announcements/search?keyword=축제&announcement_type=NOTICE`
+    - 행사만 검색: `/api/announcements/search?keyword=축제&announcement_type=FESTIVAL`
+    - 타입 필터만 (검색어 없이): `/api/announcements/search?announcement_type=FESTIVAL`
+    """
+    keyword_value = keyword.strip() if keyword else ""
+    return await search_announcements(
+        db=db,
+        keyword=keyword_value,
+        search_type=search_type,
+        sort_by=sort_by,
+        page=page,
+        page_size=page_size,
+        keyword_ids=keyword_ids,
+        announcement_type=announcement_type,
+    )
 
 
 @router.get(
@@ -147,3 +227,4 @@ async def get_announcement_detail_endpoint(
     user_id = current_user.id if current_user else None
     logger.info("[API 호출] GET /announcements/%s, user_id=%s", announcement_id, user_id)
     return await get_announcement_detail(db=db, announcement_id=announcement_id, user_id=user_id)
+
