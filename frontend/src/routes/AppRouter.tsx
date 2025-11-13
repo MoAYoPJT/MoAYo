@@ -16,6 +16,7 @@ import KeywordPage from '../pages/MyPage/Keyword';
 // Notice Pages
 import NoticeListPage from '../pages/Notice';
 import NoticeDetailPage from '../pages/Notice/Detail';
+import NotificationsPage from '../pages/Notifications';
 
 // Festival Pages
 import FestivalListPage from '../pages/Festival';
@@ -57,6 +58,9 @@ const AppRouter = () => {
       {/* Notice Routes */}
       <Route path="/notice" element={<NoticeListPage />} />
       <Route path="/notice/:id" element={<NoticeDetailPage />} />
+
+      {/* Notifications */}
+      <Route path="/notifications" element={<NotificationsPage />} />
 
       {/* Festival Routes */}
       <Route path="/festival" element={<FestivalListPage />} />
