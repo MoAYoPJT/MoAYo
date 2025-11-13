@@ -725,11 +725,34 @@ class CrawlRuleParser:
                 # content_element의 복사본 생성 (원본 변경 방지)
                 content_copy = BeautifulSoup(str(content_element), 'lxml')
 
-                # img 태그의 src 속성 절대경로 변환
+                # 아이콘/플러그인 이미지 제외 패턴
+                icon_plugin_patterns = [
+                    '/images/ico/',
+                    '/plugins/',
+                    'icon-',
+                    'opentype',
+                    'img_opentype',
+                    '/wp-content/plugins/',
+                    '/wp-content/themes/',
+                    '/mobile-themes/',
+                ]
+
+                # img 태그의 src 속성 절대경로 변환 및 아이콘/플러그인 이미지 제거
                 for img in content_copy.find_all('img'):
                     src = img.get('src', '')
-                    if src and not src.startswith(('http://', 'https://', 'data:', 'javascript:')):
-                        img['src'] = urljoin(base_url, src)
+                    if not src:
+                        continue
+
+                    # 절대경로 변환
+                    if not src.startswith(('http://', 'https://', 'data:', 'javascript:')):
+                        src = urljoin(base_url, src)
+                        img['src'] = src
+
+                    # 아이콘/플러그인 이미지 제거
+                    src_lower = src.lower()
+                    if any(pattern in src_lower for pattern in icon_plugin_patterns):
+                        img.decompose()
+                        continue
 
                 # a 태그의 href 속성 절대경로 변환
                 for link in content_copy.find_all('a'):
