@@ -2,8 +2,8 @@
   "schedules": [
     {
       "region_pattern": "서울",
-      "hour": 12,
-      "minute": 0,
+      "hour": 8,
+      "minute": 55,
       "enabled": true
     },
     {

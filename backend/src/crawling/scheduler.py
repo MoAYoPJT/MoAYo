@@ -165,7 +165,7 @@ def add_region_schedule(
         )
 
         # Job 추가
-        job = scheduler.add_job(
+        scheduler.add_job(
             func=_crawl_region_job,
             trigger=trigger,
             args=[region_pattern, max_items_per_office],
@@ -174,8 +174,11 @@ def add_region_schedule(
             replace_existing=True
         )
 
-        next_run = job.next_run_time
-        logger.info(f"스케줄 추가: {region_pattern} - 매일 {hour:02d}:{minute:02d} (다음 실행: {next_run})")
+        # Job을 다시 조회하여 next_run_time 가져오기
+        job = scheduler.get_job(job_id)
+        next_run = getattr(job, 'next_run_time', None) if job else None
+        next_run_str = next_run.isoformat() if next_run else "알 수 없음"
+        logger.info(f"스케줄 추가: {region_pattern} - 매일 {hour:02d}:{minute:02d} (다음 실행: {next_run_str})")
 
         return job_id
 
@@ -323,13 +326,14 @@ def get_all_schedules() -> Dict[str, Dict]:
                 if job.args and len(job.args) > 1:
                     max_items = job.args[1]
 
+                next_run = getattr(job, 'next_run_time', None)
                 schedules[region_pattern] = {
                     "job_id": job.id,
                     "hour": hour,
                     "minute": minute,
                     "max_items_per_office": max_items,
                     "enabled": True,
-                    "next_run_time": job.next_run_time.isoformat() if job.next_run_time else None
+                    "next_run_time": next_run.isoformat() if next_run else None
                 }
     except Exception as e:
         logger.error(f"스케줄 조회 중 오류: {e}", exc_info=True)
