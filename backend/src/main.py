@@ -23,6 +23,8 @@ from .keyword.router import router as keyword
 from .crawling.router import router as crawling
 from .crawling.scheduler import init_scheduler, start_scheduler, load_schedules_from_json
 from .crawling import models  # 모델 등록을 위해 import
+from .community.router import router as community
+from .community import models
 
 # .env 파일에서 환경 변수 로드
 load_dotenv()
@@ -38,6 +40,7 @@ app = FastAPI(
     redoc_url="/api/redoc",
     servers=[
         {"url": "http://127.0.0.1:8000", "description": "Local development server"},
+        {"url": "http://192.168.31.237:8000", "description": "test server"},
         {"url": "https://k13s301.p.ssafy.io", "description": "Production server"},
     ]
 )
@@ -112,6 +115,7 @@ app.include_router(announcements, prefix="/api/announcements", tags=["announceme
 app.include_router(bookmark, prefix="/api/bookmark", tags=["bookmark"])
 app.include_router(keyword, prefix="/api/notifications", tags=["keywords"])
 app.include_router(crawling, prefix="/api/crawling", tags=["crawling"])
+app.include_router(community, prefix="/api/community", tags=["community"])
 
 @app.get("/api")
 def read_root():

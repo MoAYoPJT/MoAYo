@@ -141,6 +141,15 @@ api.interceptors.response.use(
     }
 
     if (error.response?.status === 401 && originalRequest) {
+      const requestUrl = originalRequest.url || '';
+      const isRefreshRequest = requestUrl.includes('/auth/refresh');
+
+      if (isRefreshRequest) {
+        // 리프레시 요청 자체가 401이면 더 이상 재시도하지 않고 즉시 로그아웃 처리
+        useAuthStore.getState().logout();
+        return Promise.reject(error);
+      }
+
       type RetryableRequest = AxiosRequestConfig & { _retry?: boolean };
       const retryableRequest = originalRequest as RetryableRequest;
 
