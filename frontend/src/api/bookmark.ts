@@ -71,7 +71,7 @@ export const createBookmark = async (
   announcementId: number
 ): Promise<CreateBookmarkResponse> => {
   return postRequest<CreateBookmarkResponse, CreateBookmarkRequest>(
-    '/bookmark/bookmark',
+    '/bookmark',
     { announcement_id: announcementId }
   );
 };
@@ -84,9 +84,7 @@ export const createBookmark = async (
 export const deleteBookmark = async (
   announcementId: number
 ): Promise<DeleteBookmarkResponse> => {
-  return deleteRequest<DeleteBookmarkResponse>(
-    `/bookmark/bookmark/${announcementId}`
-  );
+  return deleteRequest<DeleteBookmarkResponse>(`/bookmark/${announcementId}`);
 };
 
 /**
@@ -98,7 +96,7 @@ export const bulkDeleteBookmarks = async (
   announcementIds: number[]
 ): Promise<BulkDeleteBookmarkResponse> => {
   return patchRequest<BulkDeleteBookmarkResponse, BulkDeleteBookmarkRequest>(
-    '/bookmark/bookmark/delete',
+    '/bookmark/delete',
     { announcement_ids: announcementIds }
   );
 };
@@ -114,7 +112,7 @@ export const getBookmarks = async (
   pageSize: number = 10
 ): Promise<BookmarkListResponse> => {
   return getRequest<BookmarkListResponse>(
-    `/bookmark/bookmark?page=${page}&page_size=${pageSize}`
+    `/bookmark?page=${page}&page_size=${pageSize}`
   );
 };
 
