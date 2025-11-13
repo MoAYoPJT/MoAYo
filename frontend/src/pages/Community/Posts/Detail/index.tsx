@@ -10,13 +10,11 @@ import {
   Image,
   Input,
   Separator,
-  Dialog,
-  Portal,
-  Button,
 } from '@chakra-ui/react';
 import { FaHeart, FaCommentDots } from 'react-icons/fa';
 import { LuPencil, LuTrash2 } from 'react-icons/lu';
 import BaseButton from '@/components/common/basebutton/BaseButton';
+import DeleteConfirmModal from '@/components/common/modal/DeleteConfirmModal';
 import {
   getPostDetail,
   deletePost,
@@ -44,6 +42,9 @@ const CommunityPostDetailPage = () => {
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [editingCommentContent, setEditingCommentContent] = useState('');
+  const [deleteCommentModalOpen, setDeleteCommentModalOpen] = useState(false);
+  const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
+  const [isDeletingComment, setIsDeletingComment] = useState(false);
   // TODO: 실제 user_id 비교 로직 구현 필요
   // 임시로 항상 수정/삭제 버튼이 보이도록 설정
   const currentUserId = 1; // 임시 하드코딩
@@ -202,25 +203,40 @@ const CommunityPostDetailPage = () => {
     }
   };
 
-  const handleDeleteComment = async (commentId: number) => {
-    const confirmed = window.confirm('정말 이 댓글을 삭제하시겠습니까?');
-    if (!confirmed) return;
+  const handleDeleteCommentClick = (commentId: number) => {
+    setCommentToDelete(commentId);
+    setDeleteCommentModalOpen(true);
+  };
+
+  const handleDeleteCommentConfirm = async () => {
+    if (!commentToDelete) return;
 
     try {
-      await deleteComment(commentId);
+      setIsDeletingComment(true);
+      await deleteComment(commentToDelete);
 
       // 댓글 목록에서 제거
-      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      setComments((prev) => prev.filter((c) => c.id !== commentToDelete));
 
       // 게시글 상세 정보 새로고침 (댓글 수 업데이트)
       if (postId) {
         const updatedPostData = await getPostDetail(Number(postId));
         setPostData(updatedPostData);
       }
+
+      setDeleteCommentModalOpen(false);
+      setCommentToDelete(null);
     } catch (error) {
       console.error('댓글 삭제 실패:', error);
       alert('댓글 삭제에 실패했습니다. 다시 시도해주세요.');
+    } finally {
+      setIsDeletingComment(false);
     }
+  };
+
+  const handleDeleteCommentCancel = () => {
+    setDeleteCommentModalOpen(false);
+    setCommentToDelete(null);
   };
 
   return (
@@ -472,7 +488,9 @@ const CommunityPostDetailPage = () => {
                                 w="auto"
                                 h="24px"
                                 px={2}
-                                onClick={() => handleDeleteComment(comment.id)}
+                                onClick={() =>
+                                  handleDeleteCommentClick(comment.id)
+                                }
                               >
                                 <HStack gap={1} color="red.500">
                                   <LuTrash2 size={10} />
@@ -536,45 +554,26 @@ const CommunityPostDetailPage = () => {
       </VStack>
 
       {/* 게시글 삭제 확인 모달 */}
-      <Dialog.Root
-        open={isDeleteModalOpen}
-        onOpenChange={(e) => !e.open && handleDeleteCancel()}
-      >
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content>
-              <Dialog.Header>
-                <Dialog.Title>게시글 삭제</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body>
-                <Text>정말 이 게시글을 삭제하시겠습니까?</Text>
-                <Text textStyle="body-sm" color="gray.500" mt={2}>
-                  삭제된 게시글은 복구할 수 없습니다.
-                </Text>
-              </Dialog.Body>
-              <Dialog.Footer>
-                <HStack gap={2}>
-                  <Button variant="outline" onClick={handleDeleteCancel}>
-                    취소
-                  </Button>
-                  <Button
-                    variant="solid"
-                    bg="red.500"
-                    color="white"
-                    _hover={{ bg: 'red.600' }}
-                    _active={{ bg: 'red.700' }}
-                    onClick={handleDeleteConfirm}
-                    disabled={isDeleting}
-                  >
-                    {isDeleting ? '삭제 중...' : '삭제'}
-                  </Button>
-                </HStack>
-              </Dialog.Footer>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+      <DeleteConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={handleDeleteCancel}
+        onConfirm={handleDeleteConfirm}
+        isDeleting={isDeleting}
+        title="게시글을 삭제할까요?"
+        message="삭제된 게시글은 복구할 수 없어요."
+        // warningMessage="삭제된 게시글은 복구할 수 없어요."
+      />
+
+      {/* 댓글 삭제 확인 모달 */}
+      <DeleteConfirmModal
+        isOpen={deleteCommentModalOpen}
+        onClose={handleDeleteCommentCancel}
+        onConfirm={handleDeleteCommentConfirm}
+        isDeleting={isDeletingComment}
+        title="댓글을 삭제할까요?"
+        message="삭제된 댓글은 복구할 수 없어요."
+        // warningMessage="삭제된 댓글은 복구할 수 없습니다."
+      />
     </Container>
   );
 };
