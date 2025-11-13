@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import {
   Box,
@@ -9,10 +9,11 @@ import {
   Avatar,
   Image,
   Input,
-  Checkbox,
   Separator,
 } from '@chakra-ui/react';
 import { FaHeart, FaCommentDots } from 'react-icons/fa';
+import { LuPencil } from 'react-icons/lu';
+import BaseButton from '@/components/common/basebutton/BaseButton';
 import { getPostDetail, type PostDetailResponse } from '@/api/community';
 
 interface Comment {
@@ -25,12 +26,18 @@ interface Comment {
   date: string;
 }
 
+// TODO: JWT 토큰에서 user_id 추출 유틸리티 구현 필요
+// 임시로 수정 버튼이 항상 표시되도록 설정
+// 실제 구현 시 /users/me API를 호출하여 user_id를 가져와야 함
+
 const CommunityPostDetailPage = () => {
   const { postId } = useParams<{ postId: string }>();
+  const navigate = useNavigate();
   const [comment, setComment] = useState('');
-  const [isAnonymous, setIsAnonymous] = useState(false);
   const [postData, setPostData] = useState<PostDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // TODO: 실제 user_id 비교 로직 구현 필요
+  // const currentUserId = getUserIdFromToken();
 
   useEffect(() => {
     const fetchPostDetail = async () => {
@@ -109,7 +116,7 @@ const CommunityPostDetailPage = () => {
   const handleSubmitComment = () => {
     if (!comment.trim()) return;
     // TODO: 댓글 작성 API 호출
-    console.log('댓글 작성:', { comment, isAnonymous });
+    console.log('댓글 작성:', { comment });
     setComment('');
   };
 
@@ -117,25 +124,49 @@ const CommunityPostDetailPage = () => {
     <Container maxW="4xl" pt={10} pb={28}>
       <VStack align="stretch" gap={0}>
         {/* 게시글 헤더 */}
-        <Box px={{ base: 4, md: 8 }} pb={6}>
+        <Box px={{ base: 4, md: 8 }} pb={4}>
           <VStack align="stretch" gap={4}>
-            {/* 제목 */}
-            <Text textStyle="heading-lg" fontWeight="bold" color="gray.900">
-              {postData.title}
-            </Text>
+            {/* 제목과 수정 버튼 */}
+            <HStack justify="space-between" align="flex-start">
+              <Text
+                textStyle="heading-lg"
+                fontWeight="semibold"
+                color="gray.900"
+                flex={1}
+              >
+                {postData.title}
+              </Text>
+              {/* TODO: 실제 user_id 비교 로직 구현 필요 - 임시로 항상 표시 */}
+              <BaseButton
+                variant="ghost"
+                colorPalette="gray"
+                onClick={() => navigate(`/community/posts/${postId}/edit`)}
+                size="xs"
+                w="auto"
+                h="28px"
+                px={2}
+              >
+                <HStack gap={1}>
+                  <LuPencil size={12} />
+                  <Text fontSize="xs">수정하기</Text>
+                </HStack>
+              </BaseButton>
+            </HStack>
 
             {/* 작성자 정보 */}
-            <HStack gap={3} align="center">
-              <Avatar.Root size="sm" bg="gray.100">
-                <Avatar.Image
-                  src={postData.profile_image_url || undefined}
-                  alt={postData.username}
-                />
-                <Avatar.Fallback name={postData.username} />
-              </Avatar.Root>
-              <Text textStyle="body-md" color="gray.700">
-                {postData.username}
-              </Text>
+            <HStack gap={3} align="center" justify="space-between">
+              <HStack gap={3} align="center">
+                <Avatar.Root size="sm" bg="gray.100">
+                  <Avatar.Image
+                    src={postData.profile_image_url || undefined}
+                    alt={postData.username}
+                  />
+                  <Avatar.Fallback name={postData.username} />
+                </Avatar.Root>
+                <Text textStyle="body-md" color="gray.700">
+                  {postData.username}
+                </Text>
+              </HStack>
               <Text textStyle="body-sm" color="gray.500">
                 {formatDate(postData.created_at)}
               </Text>
@@ -143,10 +174,12 @@ const CommunityPostDetailPage = () => {
           </VStack>
         </Box>
 
-        <Separator />
+        <Box px={{ base: 4, md: 8 }}>
+          <Separator />
+        </Box>
 
         {/* 게시글 본문 */}
-        <Box px={{ base: 4, md: 8 }} py={6}>
+        <Box px={{ base: 4, md: 8 }} py={6} minH="200px">
           <VStack align="stretch" gap={6}>
             {/* 본문 텍스트 */}
             <Text
@@ -177,10 +210,8 @@ const CommunityPostDetailPage = () => {
           </VStack>
         </Box>
 
-        <Separator />
-
         {/* 좋아요/댓글 수 */}
-        <Box px={{ base: 4, md: 8 }} py={4}>
+        <Box px={{ base: 4, md: 8 }} pb={2}>
           <HStack gap={6}>
             <HStack gap={2} cursor="pointer" _hover={{ color: 'red.500' }}>
               <FaHeart size={18} />
@@ -197,10 +228,8 @@ const CommunityPostDetailPage = () => {
           </HStack>
         </Box>
 
-        <Separator />
-
         {/* 댓글 입력란 */}
-        <Box px={{ base: 4, md: 8 }} py={6}>
+        <Box px={{ base: 4, md: 8 }} pt={2}>
           <VStack align="stretch" gap={3}>
             <HStack gap={3}>
               <Input
@@ -216,38 +245,32 @@ const CommunityPostDetailPage = () => {
                 flex={1}
                 bg="white"
                 borderColor="gray.300"
+                rounded="3xl"
                 _focus={{
                   borderColor: 'blue.300',
                   boxShadow: '0 0 0 1px #A4B8FB',
                 }}
               />
-              <Checkbox.Root
-                checked={isAnonymous}
-                onCheckedChange={(details) =>
-                  setIsAnonymous(details.checked === true)
-                }
-                colorPalette="gray"
+              <BaseButton
+                variant="primary"
+                colorPalette="brand"
+                onClick={handleSubmitComment}
+                w="60px"
+                h="40px"
+                disabled={!comment.trim()}
               >
-                <Checkbox.HiddenInput />
-                <Checkbox.Control />
-                <Checkbox.Label>
-                  <Text textStyle="body-sm" color="gray.600">
-                    익명
-                  </Text>
-                </Checkbox.Label>
-              </Checkbox.Root>
+                작성
+              </BaseButton>
             </HStack>
           </VStack>
         </Box>
-
-        <Separator />
 
         {/* 댓글 목록 */}
         <Box px={{ base: 4, md: 8 }} py={6}>
           <VStack align="stretch" gap={0}>
             {comments.map((comment, index) => (
               <Box key={comment.id}>
-                <VStack align="stretch" gap={3} pb={6}>
+                <VStack align="stretch" gap={3} py={4}>
                   <HStack gap={3} align="center">
                     <Avatar.Root size="sm" bg="gray.100">
                       {!comment.isAnonymous && comment.authorImage ? (
