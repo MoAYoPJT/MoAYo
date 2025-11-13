@@ -13,7 +13,8 @@ import {
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import Dropdown from '@/components/common/dropdown/Dropdown';
-import { COMMUNITY_TOPICS } from '@/constants/topics';
+import { COMMUNITY_TOPICS, TOPIC_ID_MAP } from '@/constants/topics';
+import { createPost } from '@/api/community';
 import { LuPaperclip, LuImage, LuX } from 'react-icons/lu';
 
 interface ImageFile {
@@ -28,6 +29,7 @@ const CommunityPostNewPage = () => {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [images, setImages] = useState<ImageFile[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleImageClick = () => {
     fileInputRef.current?.click();
@@ -63,16 +65,43 @@ const CommunityPostNewPage = () => {
     });
   };
 
-  const handleSubmit = () => {
-    // TODO: 게시글 작성 API 호출
+  const handleSubmit = async () => {
     const selectedCategory = category[0] || '';
-    console.log('게시글 작성:', {
-      category: selectedCategory,
-      title,
-      content,
-      images: images.map((img) => img.file),
-    });
-    navigate('/community');
+    if (!selectedCategory || !title.trim() || !content.trim()) {
+      return;
+    }
+
+    // 프론트엔드 토픽 ID를 백엔드 숫자 ID로 변환
+    const topicId = TOPIC_ID_MAP[selectedCategory];
+    if (!topicId) {
+      console.error('유효하지 않은 토픽 ID:', selectedCategory);
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      // TODO: 이미지가 있으면 먼저 이미지 업로드 API를 호출하여 image_url을 받아야 함
+      // 현재는 이미지 없이 게시글만 생성
+      const postData = {
+        topic_id: topicId,
+        title: title.trim(),
+        content: content.trim(),
+        // image_url: 이미지 업로드 후 URL을 여기에 추가
+      };
+
+      const response = await createPost(postData);
+      console.log('게시글 작성 성공:', response);
+      
+      // 성공 시 게시글 상세 페이지로 이동
+      navigate(`/community/posts/${response.id}`);
+    } catch (error) {
+      console.error('게시글 작성 실패:', error);
+      // TODO: 에러 메시지 표시 (토스트 등)
+      alert('게시글 작성에 실패했습니다. 다시 시도해주세요.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // 컴포넌트 언마운트 시 미리보기 URL 정리
@@ -260,9 +289,14 @@ const CommunityPostNewPage = () => {
             onClick={handleSubmit}
             w="120px"
             h="40px"
-            disabled={category.length === 0 || !title.trim() || !content.trim()}
+            disabled={
+              category.length === 0 ||
+              !title.trim() ||
+              !content.trim() ||
+              isSubmitting
+            }
           >
-            게시하기
+            {isSubmitting ? '게시 중...' : '게시하기'}
           </BaseButton>
         </HStack>
       </VStack>
