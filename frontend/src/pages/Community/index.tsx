@@ -1,13 +1,26 @@
-import { Box, Flex, Image, Text, VStack } from '@chakra-ui/react';
+import {
+  Box,
+  Flex,
+  Image,
+  Text,
+  VStack,
+  Spinner,
+  Center,
+} from '@chakra-ui/react';
 import { Link } from 'react-router-dom';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import PostListItem from '@/components/features/community/PostListItem';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import HotTopicCard, {
   type HotTopicItem,
 } from '@/components/features/community/HotTopicCard';
+import MyTopicList from '@/components/features/community/MyTopicList';
 import noTopicIllustration from '@/assets/imgs/no-topic.png';
 import { COMMUNITY_TOPICS } from '@/constants/topics';
+import {
+  getMyCommunityTopics,
+  type CommunityTopicResponse,
+} from '@/api/communityTopics';
 
 type CommunityPost = {
   id: number;
@@ -36,6 +49,28 @@ const hotTopics: HotTopicItem[] = COMMUNITY_TOPICS.slice(0, 5).map((topic) => ({
 
 const CommunityListPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
+  const [myTopics, setMyTopics] = useState<CommunityTopicResponse[]>([]);
+  const [isMyTopicsLoading, setIsMyTopicsLoading] = useState(true);
+  const [myTopicsError, setMyTopicsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchMyTopics = async () => {
+      try {
+        setIsMyTopicsLoading(true);
+        setMyTopicsError(null);
+        const data = await getMyCommunityTopics();
+        setMyTopics(data);
+      } catch (error) {
+        console.error('나의 토픽 조회 실패:', error);
+        setMyTopics([]);
+        setMyTopicsError('관심 토픽 정보를 불러오지 못했습니다.');
+      } finally {
+        setIsMyTopicsLoading(false);
+      }
+    };
+
+    fetchMyTopics();
+  }, []);
 
   const paginatedPosts = useMemo(() => {
     const start = (currentPage - 1) * PAGE_SIZE;
@@ -82,23 +117,36 @@ const CommunityListPage = () => {
                   </Link>
                 </Flex>
 
-                <Box textAlign="center">
-                  <VStack align="center" gap="0">
-                    <Image
-                      src={noTopicIllustration}
-                      alt="선택한 토픽이 없을 때 안내"
-                      boxSize={{ base: '120px', md: '160px' }}
-                      objectFit="contain"
-                      mb="3"
-                    />
-                    <Text fontSize="md" color="gray.600" fontWeight="medium">
-                      앗! 선택한 TOPIC이 없어요
-                    </Text>
-                    <Text fontSize="sm" color="gray.500">
-                      '변경하기'를 통해 관심있는 주제를 선택해보세요
-                    </Text>
-                  </VStack>
-                </Box>
+                {isMyTopicsLoading ? (
+                  <Center py={10}>
+                    <Spinner size="md" color="orange.400" />
+                  </Center>
+                ) : myTopics.length > 0 ? (
+                  <MyTopicList topics={myTopics} />
+                ) : (
+                  <Box textAlign="center">
+                    <VStack align="center" gap="0">
+                      <Image
+                        src={noTopicIllustration}
+                        alt="선택한 토픽이 없을 때 안내"
+                        boxSize={{ base: '120px', md: '160px' }}
+                        objectFit="contain"
+                        mb="3"
+                      />
+                      <Text fontSize="md" color="gray.600" fontWeight="medium">
+                        앗! 선택한 TOPIC이 없어요
+                      </Text>
+                      <Text fontSize="sm" color="gray.500">
+                        '변경하기'를 통해 관심있는 주제를 선택해보세요
+                      </Text>
+                    </VStack>
+                    {myTopicsError && (
+                      <Text mt={3} fontSize="sm" color="red.500">
+                        {myTopicsError}
+                      </Text>
+                    )}
+                  </Box>
+                )}
               </Box>
 
               <Box>
