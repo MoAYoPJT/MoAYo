@@ -15,8 +15,8 @@ from .schemas import (
 )
 from .service import (
     fetch_latest_by_type,
-    search_notice,
-    search_festival,
+    get_notice,
+    get_festival,
     get_announcement_detail,
     search_announcements,
 )
@@ -70,7 +70,7 @@ async def get_main_announcements(
 
 
 @router.get(
-    "/search/notice",
+    "/notice",
     response_model=NoticeSearchResponse,
     status_code=status.HTTP_200_OK,
     responses={
@@ -98,11 +98,11 @@ async def search_notice_endpoint(
     - `NoticeSearchResponse`: 조회된 공지사항 목록 (`items`)과 페이지네이션 메타데이터 (`meta`)를 포함하는 응답 객체.
     """
     logger.info("[API 호출] /search/notice page=%d, size=%d, region=%s", page, page_size, region)
-    return await search_notice(db=db, page=page, page_size=page_size, region_name=region)
+    return await get_notice(db=db, page=page, page_size=page_size, region_name=region)
 
 
 @router.get(
-    "/search/festival",
+    "/festival",
     response_model=NoticeSearchResponse,  # 스키마 재사용
     status_code=status.HTTP_200_OK,
     responses={
@@ -130,7 +130,7 @@ async def search_festival_endpoint(
     - `NoticeSearchResponse`: 조회된 행사 목록 (`items`)과 페이지네이션 메타데이터 (`meta`)를 포함하는 응답 객체.
     """
     logger.info("[API 호출] /search/festival page=%d, size=%d, region=%s", page, page_size, region)
-    return await search_festival(db=db, page=page, page_size=page_size, region_name=region)
+    return await get_festival(db=db, page=page, page_size=page_size, region_name=region)
 
 
 @router.get(
