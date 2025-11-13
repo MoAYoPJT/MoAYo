@@ -112,7 +112,40 @@ async def get_posts_paginated(
     # 전체 개수 조회
     count_query = select(func.count()).select_from(query.subquery())
     total_result = await db.execute(count_query)
-    total = total_result.scalar()
+    total = total_result.scalar() or 0
+
+    # 페이지네이션 적용
+    query = query.offset((page - 1) * page_size).limit(page_size)
+    query = query.order_by(Post.is_notice.desc(), Post.created_at.desc())
+
+    result = await db.execute(query)
+    posts = result.scalars().all()
+
+    post_responses = []
+    for post in posts:
+        post_responses.append(await _build_post_response(post))
+
+    meta = PostPaginationMeta(page=page, page_size=page_size, total=total)
+    return PostListResponse(posts=post_responses, meta=meta)
+
+
+async def get_my_posts_paginated(
+    db: AsyncSession,
+    user_id: int,
+    page: int = 1,
+    page_size: int = 10
+) -> PostListResponse:
+    """사용자의 게시글 목록 조회 (페이지네이션)"""
+    query = select(Post).options(
+        joinedload(Post.topic),
+        joinedload(Post.user).joinedload(User.profile_image),
+        joinedload(Post.announcement)
+    ).where(Post.user_id == user_id)
+
+    # 전체 개수 조회
+    count_query = select(func.count()).select_from(query.subquery())
+    total_result = await db.execute(count_query)
+    total = total_result.scalar() or 0
 
     # 페이지네이션 적용
     query = query.offset((page - 1) * page_size).limit(page_size)
