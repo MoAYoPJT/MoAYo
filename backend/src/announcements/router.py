@@ -150,15 +150,37 @@ async def search_announcements_endpoint(
     keyword_ids: list[int] | None = Query(
         None, description="필터링할 키워드 ID. 여러 개 선택 시 반복 지정"
     ),
+    announcement_type: AnnouncementType | None = Query(
+        None, description="공지사항 타입 필터 (NOTICE: 공지만, FESTIVAL: 행사만, None: 전체)"
+    ),
     db: AsyncSession = Depends(get_db),
 ):
     """
     검색어/키워드 필터와 정렬 옵션을 조합해 공지·행사 목록을 조회합니다.
 
-    - 검색어(`keyword`)를 비우면 전체 게시물 중 선택한 필터만 적용합니다.
-    - `sort_by = popular`를 선택하면 조회수 순으로 정렬하며, 이때 최근 1년 이내 게시글만 대상으로 합니다.
-    - `sort_by = recent`는 기본 최신순(게시일 내림차순)입니다.
-    - `keyword_ids`에 여러 키워드 ID를 지정하면 해당 키워드를 모두 포함하는 게시물만 반환합니다.
+    **파라미터 설명:**
+    - `keyword` (str, optional): 검색어. 비워두면 검색어 필터는 적용되지 않고 다른 필터만 적용됩니다.
+    - `search_type` (AnnouncementSearchType): 검색할 필드 유형.
+      - `title`: 제목만 검색
+      - `content`: 본문만 검색
+      - `title_content`: 제목 또는 본문 검색 (기본값)
+      - `origin_url`: 원본 URL 검색
+    - `sort_by` (AnnouncementSortType): 정렬 기준.
+      - `recent`: 최신순 (기본값, 게시일 내림차순)
+      - `popular`: 조회수순 (최근 1년 이내 게시물만 대상, 조회수 내림차순 → 게시일 내림차순)
+    - `page` (int): 조회할 페이지 번호 (1부터 시작, 기본값: 1)
+    - `page_size` (int): 페이지당 반환할 항목의 수 (기본값: 10, 최대: 50)
+    - `keyword_ids` (List[int], optional): 필터링할 키워드 ID 목록. 여러 개 선택 시 `keyword_ids=1&keyword_ids=2`와 같이 반복 지정합니다.
+    - `announcement_type` (AnnouncementType, optional): 공지사항 타입 필터.
+      - `None` 또는 파라미터 생략: 전체 (공지 + 행사)
+      - `NOTICE`: 공지사항만 필터링
+      - `FESTIVAL`: 행사만 필터링
+
+    **사용 예시:**
+    - 전체 검색: `/api/announcements/search?keyword=축제`
+    - 공지만 검색: `/api/announcements/search?keyword=축제&announcement_type=NOTICE`
+    - 행사만 검색: `/api/announcements/search?keyword=축제&announcement_type=FESTIVAL`
+    - 타입 필터만 (검색어 없이): `/api/announcements/search?announcement_type=FESTIVAL`
     """
     keyword_value = keyword.strip() if keyword else ""
     return await search_announcements(
@@ -169,6 +191,7 @@ async def search_announcements_endpoint(
         page=page,
         page_size=page_size,
         keyword_ids=keyword_ids,
+        announcement_type=announcement_type,
     )
 
 
