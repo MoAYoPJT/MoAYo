@@ -180,9 +180,26 @@ async def search_announcements(
     page: int,
     page_size: int,
     keyword_ids: Optional[Sequence[int]] = None,
+    announcement_type: Optional[AnnouncementType] = None,
 ) -> AnnouncementSearchResponse:
     """
     제목/본문/출처 조건에 따라 공지/행사 게시물을 검색한다.
+    
+    Args:
+        db: 데이터베이스 세션
+        keyword: 검색어 (빈 문자열이면 검색어 필터 미적용)
+        search_type: 검색할 필드 유형 (title, content, title_content, origin_url)
+        sort_by: 정렬 기준 (recent: 최신순, popular: 조회수순)
+        page: 페이지 번호 (1부터 시작)
+        page_size: 페이지당 항목 수
+        keyword_ids: 필터링할 키워드 ID 목록 (선택사항)
+        announcement_type: 공지사항 타입 필터 (선택사항)
+            - None: 전체 (공지 + 행사)
+            - AnnouncementType.NOTICE: 공지사항만
+            - AnnouncementType.FESTIVAL: 행사만
+    
+    Returns:
+        AnnouncementSearchResponse: 검색 결과와 페이지네이션 메타데이터
     """
     keyword = keyword.strip()
     normalized_keyword_ids: Optional[list[int]] = None
@@ -192,13 +209,14 @@ async def search_announcements(
             normalized_keyword_ids = None
 
     logger.info(
-        "공지/행사 검색 요청: keyword=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s",
+        "공지/행사 검색 요청: keyword=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s, announcement_type=%s",
         keyword,
         search_type.value,
         sort_by.value,
         page,
         page_size,
         normalized_keyword_ids,
+        announcement_type.value if announcement_type else None,
     )
 
     filter_conditions = []
@@ -208,6 +226,10 @@ async def search_announcements(
     if sort_by == AnnouncementSortType.POPULAR:
         recent_year_filter = Announcement.posted_at >= func.now() - text("INTERVAL '1 year'")
         filter_conditions.append(recent_year_filter)
+
+    # announcement_type 필터링 조건 추가
+    if announcement_type:
+        filter_conditions.append(Announcement.announcement_type == announcement_type.value)
 
     # 키워드 필터링 조건 추가
     if normalized_keyword_ids:
