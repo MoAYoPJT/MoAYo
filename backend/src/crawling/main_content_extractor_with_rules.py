@@ -359,7 +359,7 @@ def upload_attachment_to_s3(file_url: str, office: str, skip_if_exists: bool = T
         return None
 
 
-def extract_content_with_rule(url: str, office: str, rule_parser: CrawlRuleParser) -> Dict:
+def extract_content_with_rule(url: str, office: str, rule_parser: CrawlRuleParser, source_base_url: str = None) -> Dict:
     """
     JSON 규칙을 사용하여 상세 페이지에서 콘텐츠 추출
 
@@ -367,6 +367,7 @@ def extract_content_with_rule(url: str, office: str, rule_parser: CrawlRuleParse
         url: 상세 페이지 URL
         office: 사이트 이름
         rule_parser: CrawlRuleParser 인스턴스
+        source_base_url: source_sites 테이블의 base_url (상대경로를 절대경로로 변환할 때 사용)
 
     Returns:
         추출된 콘텐츠 딕셔너리
@@ -404,8 +405,10 @@ def extract_content_with_rule(url: str, office: str, rule_parser: CrawlRuleParse
         # 작성일 추출
         posted_at = rule_parser.extract_posted_at(soup)
 
-        # 본문 추출
-        text_content, html_content = rule_parser.extract_content(content_container)
+        # 본문 추출 (source_base_url 전달하여 상대경로를 절대경로로 변환)
+        # source_base_url이 없으면 상세 페이지 URL 사용 (fallback)
+        base_url_for_content = source_base_url if source_base_url else url
+        text_content, html_content = rule_parser.extract_content(content_container, base_url=base_url_for_content)
 
         # 첨부파일 추출 (URL만)
         attachment_urls = rule_parser.extract_attachments(soup, url)
@@ -549,7 +552,7 @@ def extract_content_with_rule(url: str, office: str, rule_parser: CrawlRuleParse
         }
 
 
-def process_item(item: Dict, rule_cache: Dict[str, CrawlRuleParser]) -> Dict:
+def process_item(item: Dict, rule_cache: Dict[str, CrawlRuleParser], source_base_url: str = None) -> Dict:
     """단일 항목 처리"""
     office = item.get('office', '')
     url = item.get('url', '')
@@ -597,8 +600,8 @@ def process_item(item: Dict, rule_cache: Dict[str, CrawlRuleParser]) -> Dict:
             'extraction_status': 'failed'
         }
 
-    # 콘텐츠 추출
-    result = extract_content_with_rule(url, office, rule_parser)
+    # 콘텐츠 추출 (source_base_url 전달)
+    result = extract_content_with_rule(url, office, rule_parser, source_base_url=source_base_url)
 
     # 기존 항목 정보 병합
     # item에 'date' 필드가 있으면 result의 'date'보다 우선 (목록 페이지에서 가져온 날짜)
@@ -612,8 +615,13 @@ def process_item(item: Dict, rule_cache: Dict[str, CrawlRuleParser]) -> Dict:
     return merged
 
 
-def main():
-    """메인 실행 함수"""
+def main(source_base_url: str = None):
+    """
+    메인 실행 함수
+    
+    Args:
+        source_base_url: source_sites 테이블의 base_url (상대경로를 절대경로로 변환할 때 사용)
+    """
     # data 폴더 경로
     data_dir = script_dir / 'data'
     data_dir.mkdir(parents=True, exist_ok=True)  # 디렉토리가 없으면 생성
@@ -639,6 +647,8 @@ def main():
         return
 
     logger.info(f"총 {len(items)}개 항목 처리 시작")
+    if source_base_url:
+        logger.info(f"source_base_url 사용: {source_base_url}")
 
     # 규칙 캐시
     rule_cache: Dict[str, CrawlRuleParser] = {}
@@ -648,7 +658,7 @@ def main():
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
         # 작업 제출
         future_to_item = {
-            executor.submit(process_item, item, rule_cache): item
+            executor.submit(process_item, item, rule_cache, source_base_url): item
             for item in items
         }
 

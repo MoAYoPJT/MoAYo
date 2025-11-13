@@ -156,11 +156,12 @@ async def run_crawling_test(
             sites_data.append({
                 'name': source_site.name,  # office 이름 (source_site.name 사용)
                 'base_url': cs.crawlsite_url,  # 크롤링 대상 URL
+                'source_base_url': source_site.base_url,  # source_sites 테이블의 base_url (상대경로 변환용)
                 'crawl_rule_json': cs.crawl_rule_json,  # 크롤링 규칙 JSON
                 'crawling_site_id': cs.id,  # 나중에 사용할 수 있도록 ID도 저장
                 'crawling_site_name': cs.crawlsite_name  # 크롤링 사이트 이름
             })
-            logger.debug(f"크롤링 대상: {source_site.name} - {cs.crawlsite_url}")
+            logger.debug(f"크롤링 대상: {source_site.name} - {cs.crawlsite_url} (source_base_url: {source_site.base_url})")
 
         # 각 사이트별로 순차적으로 크롤링 (개별 작업 생성)
         from .job_logger import CrawlJobLogger

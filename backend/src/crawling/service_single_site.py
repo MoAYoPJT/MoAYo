@@ -24,33 +24,34 @@ def _run_single_site_crawling(
 ) -> Dict:
     """
     단일 사이트 크롤링 실행 (동기 함수)
-    
+
     Args:
         max_items_per_office: 최대 크롤링 개수
         site_info: 사이트 정보 딕셔너리
-    
+
     Returns:
         크롤링 결과 딕셔너리
     """
     try:
         office = site_info['name']
         base_url = site_info['base_url']
+        source_base_url = site_info.get('source_base_url')  # source_sites 테이블의 base_url
         crawl_rule_json = site_info['crawl_rule_json']
-        
+
         logger.info(f"="*60)
         logger.info(f"크롤링 시작: {office} - {base_url}")
         logger.info(f"="*60)
-        
+
         # 단계 1: 목록 페이지 크롤링
         logger.info(f"\n[{office}] [단계 1] 목록 페이지 크롤링 시작")
-        
+
         rule_parser = CrawlRuleParser(crawl_rule_json)
         extracted = extract_from_page_with_rule(
             office, base_url, rule_parser, max_items=max_items_per_office
         )
-        
+
         logger.info(f"[{office}] 목록 페이지 크롤링 완료: {len(extracted)}개 항목 추출")
-        
+
         if not extracted:
             return {
                 "success": True,
@@ -59,23 +60,23 @@ def _run_single_site_crawling(
                 "detail_items": 0,
                 "json_file_path": None
             }
-        
+
         # 결과 저장 (단일 사이트용 임시 파일)
         data_dir = script_dir / 'data'
         data_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # 사이트별 고유 파일명 생성
         site_safe_name = office.replace(" ", "_").replace("/", "_")
         temp_output_file = str(data_dir / f'extracted_contents_{site_safe_name}.json')
-        
+
         with open(temp_output_file, 'w', encoding='utf-8') as f:
             json.dump(extracted, f, ensure_ascii=False, indent=2)
-        
+
         logger.info(f"[{office}] 목록 페이지 결과 저장: {temp_output_file}")
-        
+
         # 단계 2: 상세 페이지 크롤링
         logger.info(f"\n[{office}] [단계 2] 상세 페이지 크롤링 시작")
-        
+
         # 상세 페이지 크롤링을 위해 임시로 입력 파일 설정
         # main_content_extractor_with_rules는 extracted_contents.json을 읽으므로
         # 임시 파일을 extracted_contents.json으로 복사
@@ -83,10 +84,10 @@ def _run_single_site_crawling(
         with open(temp_output_file, 'r', encoding='utf-8') as src:
             with open(main_input_file, 'w', encoding='utf-8') as dst:
                 dst.write(src.read())
-        
-        # 상세 페이지 크롤링 실행
-        extract_detail_main()
-        
+
+        # 상세 페이지 크롤링 실행 (source_base_url 전달)
+        extract_detail_main(source_base_url=source_base_url)
+
         # 상세 페이지 결과 파일 확인
         detail_output_file = str(data_dir / 'extracted_contents_with_content.json')
         detail_count = 0
@@ -94,16 +95,16 @@ def _run_single_site_crawling(
             with open(detail_output_file, 'r', encoding='utf-8') as f:
                 detail_data = json.load(f)
                 detail_count = len(detail_data)
-            
+
             # 사이트별 상세 결과 파일로 복사
             site_detail_output = str(data_dir / f'extracted_contents_with_content_{site_safe_name}.json')
             with open(detail_output_file, 'r', encoding='utf-8') as src:
                 with open(site_detail_output, 'w', encoding='utf-8') as dst:
                     dst.write(src.read())
-            
+
             logger.info(f"[{office}] 상세 페이지 크롤링 완료: {detail_count}개 항목")
             logger.info(f"[{office}] 상세 페이지 결과 저장: {site_detail_output}")
-            
+
             return {
                 "success": True,
                 "message": f"{office} 크롤링 완료",
@@ -120,7 +121,7 @@ def _run_single_site_crawling(
                 "detail_items": 0,
                 "json_file_path": None
             }
-    
+
     except Exception as e:
         logger.error(f"[{site_info.get('name', 'Unknown')}] 크롤링 실행 중 오류: {e}", exc_info=True)
         return {

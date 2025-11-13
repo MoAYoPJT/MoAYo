@@ -359,7 +359,7 @@ class CrawlRuleParser:
         new_params[param_name] = [str(next_page)]
         new_query = urlencode(new_params, doseq=True)
         new_url = urlunparse(parsed._replace(query=new_query))
-        
+
         logger.debug(f"URL 파라미터 방식: page {current_page} -> {next_page} (URL: {new_url})")
         return new_url
 
@@ -428,7 +428,7 @@ class CrawlRuleParser:
         js_functions = pagination.get('javascript_functions', {})
         parsed = urlparse(current_url)
         query_params = parse_qs(parsed.query)
-        
+
         logger.info(f"[{office}] JavaScript 페이지네이션 처리 시작: {current_url}")
 
         # selectPage_func 처리
@@ -440,7 +440,7 @@ class CrawlRuleParser:
 
             # 현재 페이지 번호 찾기 (여러 방법 시도)
             current_page = 1
-            
+
             # 1. URL 파라미터에서 찾기
             if param_name in query_params:
                 try:
@@ -448,7 +448,7 @@ class CrawlRuleParser:
                     logger.info(f"[{office}] 현재 페이지 (URL 파라미터): {current_page}")
                 except (ValueError, IndexError):
                     pass
-            
+
             # 2. HTML에서 현재 페이지 찾기 (class="on" 또는 active 클래스)
             # pagination에서 active/on 클래스를 가진 링크 찾기
             active_link = soup.select_one('.pagination li.active a, .pagination li a.on, .pagination a.on')
@@ -460,7 +460,7 @@ class CrawlRuleParser:
                     if active_page > current_page:
                         current_page = active_page
                         logger.info(f"[{office}] 현재 페이지 찾음 (active/on 클래스): page {current_page}")
-            
+
             # 3. pagination에서 숫자 링크들을 확인하여 현재 페이지 찾기
             if current_page == 1:
                 onclick_selector = func_config.get('onclick_selector', 'ul.pagination a[onclick*="selectPage_func"]')
@@ -484,7 +484,7 @@ class CrawlRuleParser:
                                     current_page = int(match.group(1))
                                     logger.info(f"[{office}] 현재 페이지 찾음 (active li): page {current_page}")
                                     break
-                        
+
                         # active를 찾지 못했으면 가장 작은 페이지 번호로 추정
                         if current_page == 1:
                             current_page = min(page_numbers)
@@ -526,7 +526,7 @@ class CrawlRuleParser:
                         # 현재 페이지보다 큰 페이지인지 확인
                         if target_page > current_page:
                             next_pages.append(target_page)
-                
+
                 if next_pages:
                     # 가장 작은 다음 페이지 선택
                     next_page = min(next_pages)
@@ -539,7 +539,7 @@ class CrawlRuleParser:
                     return next_url
                 else:
                     logger.warning(f"[{office}] ⚠️ onclick 링크에서 현재 페이지({current_page})보다 큰 페이지를 찾을 수 없습니다")
-            
+
             # 위 방법으로 찾지 못했으면 현재 페이지 + 1로 시도
             next_page = current_page + 1
             max_pages = pagination.get('max_pages', 5)
@@ -686,12 +686,13 @@ class CrawlRuleParser:
 
         return None
 
-    def extract_content(self, content_element: BeautifulSoup) -> tuple[Optional[str], Optional[str]]:
+    def extract_content(self, content_element: BeautifulSoup, base_url: str = None) -> tuple[Optional[str], Optional[str]]:
         """
         본문 추출 (텍스트와 HTML)
 
         Args:
             content_element: 본문 컨테이너 요소
+            base_url: 기본 URL (상대경로를 절대경로로 변환할 때 사용)
 
         Returns:
             (text_content, html_content) 튜플
@@ -719,7 +720,42 @@ class CrawlRuleParser:
         # HTML 추출
         html_content = None
         if include_html:
-            html_content = str(content_element)
+            # base_url이 있으면 상대경로를 절대경로로 변환
+            if base_url:
+                # content_element의 복사본 생성 (원본 변경 방지)
+                content_copy = BeautifulSoup(str(content_element), 'lxml')
+
+                # img 태그의 src 속성 절대경로 변환
+                for img in content_copy.find_all('img'):
+                    src = img.get('src', '')
+                    if src and not src.startswith(('http://', 'https://', 'data:', 'javascript:')):
+                        img['src'] = urljoin(base_url, src)
+
+                # a 태그의 href 속성 절대경로 변환
+                for link in content_copy.find_all('a'):
+                    href = link.get('href', '')
+                    if href and not href.startswith(('http://', 'https://', 'javascript:', 'mailto:', 'tel:', '#')):
+                        link['href'] = urljoin(base_url, href)
+
+                # source 태그의 src 속성 절대경로 변환
+                for source in content_copy.find_all('source'):
+                    src = source.get('src', '')
+                    if src and not src.startswith(('http://', 'https://', 'data:')):
+                        source['src'] = urljoin(base_url, src)
+
+                # video, audio 태그의 src 속성 절대경로 변환
+                for media in content_copy.find_all(['video', 'audio']):
+                    src = media.get('src', '')
+                    if src and not src.startswith(('http://', 'https://', 'data:')):
+                        media['src'] = urljoin(base_url, src)
+                    # poster 속성도 변환 (video 태그)
+                    poster = media.get('poster', '')
+                    if poster and not poster.startswith(('http://', 'https://', 'data:')):
+                        media['poster'] = urljoin(base_url, poster)
+
+                html_content = str(content_copy)
+            else:
+                html_content = str(content_element)
 
         return text_content, html_content
 
