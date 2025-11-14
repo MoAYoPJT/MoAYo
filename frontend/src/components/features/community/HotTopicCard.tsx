@@ -5,12 +5,15 @@ export type HotTopicItem = {
   id: number | string;
   name: string;
   href?: string;
+  rank?: number;
+  postCount?: number;
 };
 
 export type HotTopicCardProps = {
   title?: string;
   topics: HotTopicItem[];
   onTopicClick?: (topic: HotTopicItem) => void;
+  lastUpdatedLabel?: string | null;
 };
 
 const HotTopicButton = chakra('button');
@@ -19,6 +22,7 @@ const HotTopicCard = ({
   title = 'HOT TOPIC',
   topics,
   onTopicClick,
+  lastUpdatedLabel,
 }: HotTopicCardProps) => {
   return (
     <Box
@@ -28,22 +32,32 @@ const HotTopicCard = ({
       borderRadius="xl"
       p={{ base: '5', md: '6' }}
     >
-      <Text
-        fontSize="md"
-        fontWeight="extrabold"
-        color="brand.solid"
-        letterSpacing="wide"
-      >
-        {title}
-      </Text>
+      <Flex align="center" justify="space-between">
+        <Text
+          fontSize="md"
+          fontWeight="extrabold"
+          color="brand.solid"
+          letterSpacing="wide"
+        >
+          {title}
+        </Text>
+        {lastUpdatedLabel ? (
+          <Text fontSize="xs" color="gray.400">
+            {lastUpdatedLabel}
+          </Text>
+        ) : null}
+      </Flex>
 
       <VStack align="stretch" gap="3" mt="5">
         {topics.map((topic, index) => {
+          const rankLabel =
+            typeof topic.rank === 'number' ? topic.rank : index + 1;
+
           const content = (
             <Flex align="center" justify="space-between" w="full">
               <Flex align="center" gap="3">
                 <Text fontSize="sm" color="gray.400" minW="20px">
-                  {index + 1}
+                  {rankLabel}
                 </Text>
                 <Text fontSize="sm" color="gray.700" fontWeight="medium">
                   {topic.name}

@@ -25,6 +25,7 @@ import {
   type CommunityPostItem,
   type CommunityPostsMeta,
 } from '@/api/communityPosts';
+import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 import { getUserProfile } from '@/api/users';
 import { getTopicIconByName, COMMUNITY_TOPICS } from '@/constants/topics';
 import PostListItem from '@/components/features/community/PostListItem';
@@ -45,6 +46,8 @@ const CommunityTopicFeedPage = () => {
   const { topicId } = useParams<{ topicId: string }>();
   const navigate = useNavigate();
   const authUser = useAuthStore((state) => state.user);
+  const { topics: streamedHotTopics, lastUpdatedAt: hotTopicsUpdatedAt } =
+    useHotTopicsStream();
   const [topic, setTopic] = useState<CommunityTopicResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -183,14 +186,27 @@ const CommunityTopicFeedPage = () => {
       : 0
   );
 
-  const hotTopicItems = useMemo<HotTopicItem[]>(
-    () =>
-      COMMUNITY_TOPICS.slice(0, 5).map((topicItem) => ({
-        id: topicItem.id,
-        name: topicItem.name,
-      })),
-    []
-  );
+  const hotTopicItems = useMemo<HotTopicItem[]>(() => {
+    if (streamedHotTopics.length > 0) {
+      return streamedHotTopics.slice(0, 5).map((topicItem) => ({
+        id: topicItem.topic_id,
+        name: topicItem.topic_name,
+        rank: topicItem.rank,
+      }));
+    }
+    return COMMUNITY_TOPICS.slice(0, 5).map((topicItem) => ({
+      id: topicItem.id,
+      name: topicItem.name,
+    }));
+  }, [streamedHotTopics]);
+
+  const hotTopicsUpdatedLabel = useMemo(() => {
+    if (!hotTopicsUpdatedAt) return null;
+    const date = new Date(hotTopicsUpdatedAt);
+    if (Number.isNaN(date.getTime())) return null;
+    const hours = String(date.getHours()).padStart(2, '0');
+    return `${hours}:00 기준`;
+  }, [hotTopicsUpdatedAt]);
 
   const defaultCategoryId = useMemo(() => {
     if (!topic) return null;
@@ -415,6 +431,7 @@ const CommunityTopicFeedPage = () => {
                   <HotTopicCard
                     title="HOT TOPIC"
                     topics={hotTopicItems}
+                    lastUpdatedLabel={hotTopicsUpdatedLabel}
                     onTopicClick={(hotTopic) =>
                       navigate(`/community/topics/${hotTopic.id}`)
                     }
