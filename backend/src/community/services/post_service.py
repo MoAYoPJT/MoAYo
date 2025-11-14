@@ -13,7 +13,7 @@ from fastapi import UploadFile
 
 from ..models import Post, Topic, Comment, PostAttachment
 from ...auth.models import User
-from ...aws.s3_service import upload_post_attachment
+from ...aws.s3_service import upload_post_attachment, generate_presigned_url, extract_s3_key_from_url
 from ..schemas import (
     PostCreate, PostUpdate, PostResponse, PostListResponse, PostPaginationMeta, SimpleMessage, PostAttachmentResponse
 )
@@ -323,12 +323,16 @@ async def process_attachments(attachments: List[UploadFile], post_id: int, size_
                 filename=file.filename,
                 content_type=file.content_type
             )
+            # S3 키 추출 (전체 URL 대신 키만 저장)
+            s3_key = extract_s3_key_from_url(file_url)
+            if not s3_key:
+                raise FileUploadException(file.filename, "S3 키 추출 실패")
         except Exception as e:
             logger.error(f"파일 업로드 실패: {file.filename} - {str(e)}")
             raise FileUploadException(file.filename, f"파일 업로드 실패: {str(e)}")
 
         attachments_data.append({
-            'file_url': file_url,
+            'file_url': s3_key,  # S3 키 저장
             'filename': file.filename,
             'file_type': 'image',
             'content_type': file.content_type,
@@ -349,21 +353,29 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
         announcement_title = post.announcement.title
         announcement_content = post.announcement.content_text
 
-    # 첨부파일 정보 구성
+    # 첨부파일 정보 구성 (Presigned URL 생성)
     attachments = []
     if hasattr(post, 'attachments') and post.attachments:
-        attachments = [
-            PostAttachmentResponse(
-                id=attachment.id,
-                file_url=attachment.file_url,
-                filename=attachment.filename,
-                file_type=attachment.file_type,
-                content_type=attachment.content_type,
-                file_size=attachment.file_size,
-                created_at=attachment.created_at  # type: ignore
+        for attachment in post.attachments:
+            # Presigned URL 생성
+            presigned_url = None
+            try:
+                presigned_url = await generate_presigned_url(attachment.file_url, expiration=3600)
+            except Exception as e:
+                logger.warning(f"첨부파일 Presigned URL 생성 실패: {attachment.file_url} - {str(e)}")
+                # 실패 시 None으로 유지
+
+            attachments.append(
+                PostAttachmentResponse(
+                    id=attachment.id,
+                    file_url=presigned_url,  # Presigned URL 반환
+                    filename=attachment.filename,
+                    file_type=attachment.file_type,
+                    content_type=attachment.content_type,
+                    file_size=attachment.file_size,
+                    created_at=attachment.created_at  # type: ignore
+                )
             )
-            for attachment in post.attachments
-        ]
 
     # 좋아요 여부 확인
     is_liked = False
