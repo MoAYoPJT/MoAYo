@@ -12,6 +12,42 @@ except ImportError:
     MAX_ITEMS_PER_OFFICE = 20  # fallback
 
 
+# GPU 서버용 스키마
+class PendingAnnouncementResponse(BaseModel):
+    id: int
+    title: str
+    content_text: Optional[str] = None
+    summary: Optional[str] = None
+
+
+class PendingAnnouncementsListResponse(BaseModel):
+    announcements: List[PendingAnnouncementResponse]
+    total: int
+
+
+# 배치 처리용 스키마
+class BatchClassifyItem(BaseModel):
+    announcement_id: int
+    keyword: str
+
+
+class BatchClassifyRequest(BaseModel):
+    classifications: List[BatchClassifyItem]  # 여러 개의 분류 요청
+
+
+class BatchClassifyItemResponse(BaseModel):
+    announcement_id: int
+    success: bool
+    message: str
+
+
+class BatchClassifyResponse(BaseModel):
+    total: int
+    success_count: int
+    failed_count: int
+    results: List[BatchClassifyItemResponse]
+
+
 class CrawlingTestRequest(BaseModel):
     """크롤링 테스트 요청 스키마"""
     max_items_per_office: Optional[int] = Field(None, ge=1, le=100, description=f"각 사이트당 최대 크롤링 개수 (None이면 config 값 사용, 기본값: {MAX_ITEMS_PER_OFFICE})")
