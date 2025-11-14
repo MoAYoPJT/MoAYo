@@ -13,6 +13,7 @@ import {
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import Dropdown from '@/components/common/dropdown/Dropdown';
+import ImageFileOnlyModal from '@/components/common/modal/ImageFileOnlyModal';
 import { COMMUNITY_TOPICS, TOPIC_ID_MAP } from '@/constants/topics';
 import { createPost } from '@/api/community';
 import { LuPaperclip, LuImage, LuX } from 'react-icons/lu';
@@ -30,6 +31,8 @@ const CommunityPostNewPage = () => {
   const [content, setContent] = useState('');
   const [images, setImages] = useState<ImageFile[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+  const [invalidFiles, setInvalidFiles] = useState<string[]>([]);
 
   const handleImageClick = () => {
     fileInputRef.current?.click();
@@ -40,15 +43,33 @@ const CommunityPostNewPage = () => {
     if (!files) return;
 
     const newImages: ImageFile[] = [];
+    const invalidFiles: string[] = [];
+
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      if (file.type.startsWith('image/')) {
+      // 이미지 파일인지 확인 (MIME 타입과 확장자 모두 체크)
+      const isImageFile = file.type.startsWith('image/') || 
+        /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(file.name);
+      
+      if (isImageFile) {
         const preview = URL.createObjectURL(file);
         newImages.push({ file, preview });
+      } else {
+        invalidFiles.push(file.name);
       }
     }
 
-    setImages((prev) => [...prev, ...newImages]);
+    // 이미지가 아닌 파일이 선택된 경우 모달 표시
+    if (invalidFiles.length > 0) {
+      setInvalidFiles(invalidFiles);
+      setIsImageModalOpen(true);
+    }
+
+    // 유효한 이미지 파일만 추가
+    if (newImages.length > 0) {
+      setImages((prev) => [...prev, ...newImages]);
+    }
+
     // input 초기화하여 같은 파일도 다시 선택 가능하도록
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -302,8 +323,16 @@ const CommunityPostNewPage = () => {
           </BaseButton>
         </HStack>
       </VStack>
+
+      {/* 이미지 파일 제한 모달 */}
+      <ImageFileOnlyModal
+        isOpen={isImageModalOpen}
+        onClose={() => setIsImageModalOpen(false)}
+        invalidFiles={invalidFiles}
+      />
     </Container>
   );
 };
 
 export default CommunityPostNewPage;
+
