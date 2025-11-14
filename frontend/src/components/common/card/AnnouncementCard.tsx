@@ -1,5 +1,15 @@
 import { forwardRef } from 'react';
-import { Card, Text, Tag, HStack, VStack, Image, Box } from '@chakra-ui/react';
+import {
+  Card,
+  Text,
+  Tag,
+  HStack,
+  VStack,
+  Image,
+  Box,
+  Separator,
+} from '@chakra-ui/react';
+import { formatRegionSource } from '@/utils/regionUtils';
 
 export interface AnnouncementCardProps {
   title: string;
@@ -17,6 +27,8 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
     { title, content, date, source, thumbnailUrl, onClick, className, style },
     ref
   ) => {
+    const displaySource = source ? formatRegionSource(source) : undefined;
+
     return (
       <Card.Root
         ref={ref}
@@ -32,8 +44,9 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
         onClick={onClick}
         className={className}
         style={style}
+        padding="0"
       >
-        <Card.Body gap={4} h="full">
+        <Card.Body gap={4} h="full" px={0} py={4}>
           <HStack align="stretch" gap={4} w="full" h="full">
             <VStack align="stretch" gap={3} flex={1} minW={0}>
               <HStack align="center" gap={5} wrap="wrap">
@@ -53,18 +66,19 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
                 >
                   {title}
                 </Card.Title>
-                {source && (
+                {displaySource && (
                   <Tag.Root
                     size="sm"
-                    bg="#FF6600"
+                    bg="brand.500"
                     color="white"
                     borderRadius="full"
                     border="none"
                     flexShrink={0}
                     px="20px"
                     h="30px"
+                    boxShadow="none"
                   >
-                    {source}
+                    {displaySource}
                   </Tag.Root>
                 )}
               </HStack>
@@ -114,6 +128,9 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
             )}
           </HStack>
         </Card.Body>
+        <Box px={0}>
+          <Separator borderColor="gray.200" />
+        </Box>
       </Card.Root>
     );
   }

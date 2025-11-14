@@ -1,6 +1,14 @@
 from datetime import datetime
+from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, constr
+
+from .constants import (
+    AnnouncementSearchType,
+    AnnouncementSortType,
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+)
 
 #메인 페이지 공지사항/행사 응답 스키마
 class AnnouncementItemResponse(BaseModel):
@@ -8,7 +16,6 @@ class AnnouncementItemResponse(BaseModel):
     title: str | None = None
     summary: str | None = None
     location: str | None = None
-    region_name: str | None = None
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     thumbnail_url: str | None = None
@@ -27,7 +34,6 @@ class NoticeSearchItem(BaseModel):
     title: str | None = None
     summary: str | None = None
     location: str | None = None
-    region_code: str | None = None
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     thumbnail_url: str | None = None
@@ -56,7 +62,6 @@ class AnnouncementDetailResponse(BaseModel):
     title: str | None = None
     content_text: str | None = None
     location: str | None = None
-    region_code: str | None = None
     origin_url: str
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
@@ -77,3 +82,25 @@ class AnnouncementDetailResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class AnnouncementSearchRequest(BaseModel):
+    find: Optional[constr(min_length=0, max_length=100)] = Field(default="", description="검색어")
+    search_type: AnnouncementSearchType = AnnouncementSearchType.TITLE_AND_CONTENT
+    page: int = Field(1, ge=1)
+    page_size: int = Field(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+    sort_by: AnnouncementSortType = AnnouncementSortType.RECENT
+    keyword_ids: Optional[List[int]] = Field(
+        default=None, description="필터링할 키워드 ID 목록"
+    )
+
+
+class AnnouncementSearchResponse(BaseModel):
+    find: str = Field(..., description="검색어 (빈 문자열일 수 있음)")
+    search_type: AnnouncementSearchType
+    sort_by: AnnouncementSortType
+    keyword_ids: Optional[List[int]] = Field(
+        default=None, description="선택된 키워드 ID 목록"
+    )
+    meta: PaginationMeta
+    items: List[AnnouncementItemResponse]

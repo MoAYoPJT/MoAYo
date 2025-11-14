@@ -209,7 +209,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
         password_hash=hashed_password,
         email_opt_in=user.email_opt_in,
         bio=user.bio,
-        region=user.region,
+        location=user.region,
         role='user'
     )
     # 5. 데이터베이스에 저장
@@ -256,6 +256,20 @@ async def is_username_taken(db: AsyncSession, username: str) -> bool:
     :return: 사용자 이름이 존재하면 True, 그렇지 않으면 False
     """
     result = await db.execute(select(DBUser).where(DBUser.username == username))
+    user = result.scalars().first()
+    if user:
+        return True
+    return False
+
+async def is_email_taken(db: AsyncSession, email: str) -> bool:
+    """
+    주어진 이메일이 이미 데이터베이스에 존재하는지 확인합니다.
+
+    :param db: 데이터베이스 세션
+    :param email: 확인할 이메일 주소
+    :return: 이메일이 존재하면 True, 그렇지 않으면 False
+    """
+    result = await db.execute(select(DBUser).where(DBUser.email == email))
     user = result.scalars().first()
     if user:
         return True

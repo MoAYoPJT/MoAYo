@@ -21,6 +21,13 @@ from .announcements.router import router as announcements
 from .bookmark.router import router as bookmark
 from .gpu.router import router as gpu
 
+from .keyword.router import router as keyword
+from .crawling.router import router as crawling
+from .crawling.scheduler import init_scheduler, start_scheduler, load_schedules_from_json
+from .crawling import models  # 모델 등록을 위해 import
+from .community.router import router as community
+from .community import models
+
 # .env 파일에서 환경 변수 로드
 load_dotenv()
 
@@ -35,6 +42,7 @@ app = FastAPI(
     redoc_url="/api/redoc",
     servers=[
         {"url": "http://127.0.0.1:8000", "description": "Local development server"},
+        {"url": "http://192.168.31.237:8000", "description": "test server"},
         {"url": "https://k13s301.p.ssafy.io", "description": "Production server"},
     ]
 )
@@ -81,7 +89,7 @@ async def periodic_cleanup_task():
 @app.on_event("startup")
 async def startup():
     """
-    애플리케이션 시작 시 데이터베이스 테이블을 생성합니다.
+    애플리케이션 시작 시 데이터베이스 테이블을 생성하고 스케줄러를 초기화합니다.
     """
     try:
         async with engine.begin() as conn:
@@ -92,6 +100,15 @@ async def startup():
     # 백그라운드에서 주기적인 정리 작업 시작
     asyncio.create_task(periodic_cleanup_task())
 
+    # 크롤링 스케줄러 초기화 및 시작
+    try:
+        init_scheduler()
+        load_schedules_from_json()  # JSON 파일에서 스케줄 로드
+        start_scheduler()
+        logger.info("크롤링 스케줄러 초기화 및 시작 완료")
+    except Exception as e:
+        logger.error(f"크롤링 스케줄러 초기화 실패: {e}", exc_info=True)
+
 # 라우터 포함
 app.include_router(auth, prefix="/api/auth", tags=["auth"])
 app.include_router(users, prefix="/api/users", tags=["users"])
@@ -99,6 +116,9 @@ app.include_router(admin, prefix="/api/admin", tags=["admin"])
 app.include_router(announcements, prefix="/api/announcements", tags=["announcements"])
 app.include_router(bookmark, prefix="/api/bookmark", tags=["bookmark"])
 app.include_router(gpu, prefix="/api/gpu", tags=["gpu"])
+app.include_router(keyword, prefix="/api/notifications", tags=["keywords"])
+app.include_router(crawling, prefix="/api/crawling", tags=["crawling"])
+app.include_router(community, prefix="/api/community", tags=["community"])
 
 @app.get("/api")
 def read_root():

@@ -16,6 +16,8 @@ services:
       - .env
     depends_on:
       postgres:
+        condition: service_started
+      redis:
         condition: service_healthy
 
   postgres:
@@ -27,12 +29,28 @@ services:
     env_file:
       - .env
     volumes:
-      - ./postgres/data:/var/lib/postgresql/data
+      # - ./postgres/data:/var/lib/postgresql/data
       # - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
       - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
-      - ./postgres:/docker-entrypoint-initdb.d
+      - ./postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U karrot"]
+      test: ["CMD-SHELL", "pg_isready -U karrot -d karrot_app"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: always
+    env_file:
+      - .env
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -56,7 +74,7 @@ services:
       - "5678:5678"
     depends_on:
       postgres:
-        condition: service_healthy
+        condition: service_started
     env_file:
       - .env
     environment:
@@ -78,3 +96,4 @@ services:
 volumes:
   n8n_data:
   ollama_data:
+  redis_data:

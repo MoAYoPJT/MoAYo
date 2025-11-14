@@ -7,21 +7,34 @@ import SignupLayout from '@/components/features/signup/SignupLayout';
 import { checkUsername } from '@/api/register';
 
 interface SignupStep1Props {
-  onNext: (data: { email: string; password: string; username: string }) => void;
-  onPrevious?: () => void;
-  onSkip?: () => void;
+  onNext: (data: {
+    email: string;
+    password: string;
+    username: string;
+    isNicknameChecked: boolean;
+  }) => void;
+  initialData?: {
+    email: string;
+    password: string;
+    username: string;
+    isNicknameChecked: boolean;
+  };
 }
 
-const SignupStep1 = ({ onNext }: SignupStep1Props) => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [nickname, setNickname] = useState('');
+const SignupStep1 = ({ onNext, initialData }: SignupStep1Props) => {
+  const [email, setEmail] = useState(initialData?.email ?? '');
+  const [password, setPassword] = useState(initialData?.password ?? '');
+  const [confirmPassword, setConfirmPassword] = useState(
+    initialData?.password ?? ''
+  );
+  const [nickname, setNickname] = useState(initialData?.username ?? '');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [nicknameError, setNicknameError] = useState('');
-  const [isNicknameChecked, setIsNicknameChecked] = useState(false);
+  const [isNicknameChecked, setIsNicknameChecked] = useState(
+    initialData?.isNicknameChecked ?? false
+  );
   const [isCheckingNickname, setIsCheckingNickname] = useState(false);
 
   const validateEmail = (email: string) => {
@@ -136,6 +149,7 @@ const SignupStep1 = ({ onNext }: SignupStep1Props) => {
       email,
       password,
       username: nickname,
+      isNicknameChecked,
     });
   };
 

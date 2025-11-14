@@ -10,7 +10,7 @@ import {
 } from '@chakra-ui/react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import BaseButton from './common/basebutton/BaseButton';
-import { FiMapPin, FiMenu } from 'react-icons/fi';
+import { FiMapPin, FiMenu, FiBell } from 'react-icons/fi';
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import { useRegionStore } from '@/stores/regionStore';
@@ -165,12 +165,32 @@ const NavBar = () => {
                   축제
                 </Text>
               </Link>
+              <Link to="/community" style={{ textDecoration: 'none' }}>
+                <Text
+                  fontSize="md"
+                  fontWeight={
+                    location.pathname.startsWith('/community')
+                      ? 'bold'
+                      : 'medium'
+                  }
+                  color={
+                    location.pathname.startsWith('/community')
+                      ? 'gray.800'
+                      : 'gray.500'
+                  }
+                  cursor="pointer"
+                  _hover={{ color: 'gray.700' }}
+                  transition="color 0.2s"
+                >
+                  커뮤니티
+                </Text>
+              </Link>
             </HStack>
           )}
         </HStack>
 
         {/* 오른쪽 섹션 - 위치 + 로그인 */}
-        <HStack gap="4">
+        <HStack gap="4" align="center">
           {/* 위치 버튼 */}
           <BaseButton
             bg="gray.100"
@@ -189,6 +209,45 @@ const NavBar = () => {
             <FiMapPin style={{ marginRight: '8px' }} />
             {getRegionDisplayText()}
           </BaseButton>
+
+          {/* 알림 아이콘 - 로그인 사용자에게만 표시 */}
+          {username && (
+            <Box
+              role="button"
+              tabIndex={-1}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                navigate('/notifications');
+                requestAnimationFrame(() => {
+                  if (document.activeElement instanceof HTMLElement) {
+                    document.activeElement.blur();
+                  }
+                });
+              }}
+              display="inline-flex"
+              alignItems="center"
+              justifyContent="center"
+              borderRadius="full"
+              p={0}
+              bg="transparent"
+              color="gray.700"
+              _hover={{ bg: 'transparent' }}
+              _active={{ bg: 'transparent' }}
+              css={{
+                outline: '0px solid transparent !important',
+                '&:focus': {
+                  outline: '0px solid transparent !important',
+                  boxShadow: '0 0 0 0 transparent !important',
+                },
+                '&:focus-visible': {
+                  outline: '0px solid transparent !important',
+                  boxShadow: '0 0 0 0 transparent !important',
+                },
+              }}
+            >
+              <FiBell size={20} />
+            </Box>
+          )}
 
           {/* 모바일에서는 햄버거 메뉴, 데스크톱에서는 로그인/프로필 메뉴 */}
           {isMobile ? (
@@ -274,6 +333,20 @@ const NavBar = () => {
 
                         {username ? (
                           <>
+                            <BaseButton
+                              onClick={() => {
+                                navigate('/notifications');
+                                setIsDrawerOpen(false);
+                              }}
+                              w="full"
+                              bg="transparent"
+                              border="none"
+                              boxShadow="none"
+                              _hover={{ bg: 'gray.50' }}
+                              justifyContent="flex-start"
+                            >
+                              알림
+                            </BaseButton>
                             <BaseButton
                               onClick={() => {
                                 navigate('/mypage');
@@ -367,14 +440,14 @@ const NavBar = () => {
           onConfirm={async () => {
             // 전역 상태 업데이트 (region은 "서울특별시 강남구" 형식으로 자동 생성됨)
             setRegion(selectedProvince, selectedDistrict);
-            
+
             // 메인 API 호출 (지역 필터 적용)
             // region은 store에서 자동으로 "서울특별시 강남구" 형식으로 생성됨
             const regionString =
               selectedProvince.length > 0 && selectedDistrict.length > 0
                 ? `${selectedProvince[0]} ${selectedDistrict[0]}`
                 : null;
-            
+
             try {
               await getMainAnnouncements(regionString);
             } catch (error) {

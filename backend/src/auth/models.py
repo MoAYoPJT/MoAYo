@@ -10,7 +10,9 @@ from src.db.base import Base
 
 if TYPE_CHECKING:
     from src.bookmark.models import Bookmark
+    from src.keyword.models import Notification, Subscription
     from src.users.models import Image
+    from src.community.models import Post, Comment, PostLike, CommentLike, TopicInterest
 
 class User(Base):
     """
@@ -28,18 +30,40 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False, default='user')
     location: Mapped[Optional[str]] = mapped_column(String(64))
     email_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    experience_level: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="경험치/레벨")
+    reliability_score: Mapped[int] = mapped_column(Integer, default=100, nullable=False, comment="신뢰도/매너온도")
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[Optional[DateTime]] = mapped_column(DateTime(timezone=True), onupdate=func.now())
 
     # Token relationships
     refresh_tokens: Mapped[list["RefreshToken"]] = relationship("RefreshToken", back_populates="user", cascade="all, delete-orphan")
 
-    # Bookmark relationships
+# Bookmark relationships
     bookmarks: Mapped[list["Bookmark"]] = relationship("Bookmark", back_populates="user", cascade="all, delete-orphan")
+
+    # Subscription relationships
+    subscriptions: Mapped[list["Subscription"]] = relationship("Subscription", back_populates="user", cascade="all, delete-orphan")
 
     # Image relationships
     images: Mapped[list["Image"]] = relationship("Image", back_populates="user", cascade="all, delete-orphan", foreign_keys="Image.user_id")
     profile_image: Mapped[Optional["Image"]] = relationship("Image", foreign_keys=[profile_image_id])
+
+    # Keyword subscription relationships
+    subscriptions: Mapped[list["Subscription"]] = relationship(
+        "Subscription", back_populates="user", cascade="all, delete-orphan"
+    )
+
+    # Notification relationships
+    notifications: Mapped[list["Notification"]] = relationship(
+        "Notification", back_populates="user", cascade="all, delete-orphan"
+    )
+
+    # Community relationships
+    posts: Mapped[list["Post"]] = relationship("Post", back_populates="user", cascade="all, delete-orphan")
+    comments: Mapped[list["Comment"]] = relationship("Comment", back_populates="user", cascade="all, delete-orphan")
+    post_likes: Mapped[list["PostLike"]] = relationship("PostLike", back_populates="user", cascade="all, delete-orphan")
+    comment_likes: Mapped[list["CommentLike"]] = relationship("CommentLike", back_populates="user", cascade="all, delete-orphan")
+    topic_interests: Mapped[list["TopicInterest"]] = relationship("TopicInterest", back_populates="user", cascade="all, delete-orphan")
 
 class RefreshToken(Base):
     """

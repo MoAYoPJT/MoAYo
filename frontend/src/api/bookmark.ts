@@ -1,5 +1,10 @@
 // Bookmark API
-import { postRequest, deleteRequest, getRequest } from './requests';
+import {
+  postRequest,
+  deleteRequest,
+  getRequest,
+  patchRequest,
+} from './requests';
 
 // 북마크 생성 요청 타입
 export type CreateBookmarkRequest = {
@@ -17,8 +22,16 @@ export type CreateBookmarkResponse = {
 // 북마크 삭제 응답 타입
 export type DeleteBookmarkResponse = {
   message: string;
-  user_id: number;
-  announcement_id: number;
+};
+
+export type BulkDeleteBookmarkRequest = {
+  announcement_ids: number[];
+};
+
+export type BulkDeleteBookmarkResponse = {
+  deleted_count: number;
+  failed_announcement_ids: number[];
+  message: string;
 };
 
 // 북마크 목록 항목 타입
@@ -58,7 +71,7 @@ export const createBookmark = async (
   announcementId: number
 ): Promise<CreateBookmarkResponse> => {
   return postRequest<CreateBookmarkResponse, CreateBookmarkRequest>(
-    '/notifications/bookmark',
+    '/bookmark',
     { announcement_id: announcementId }
   );
 };
@@ -71,8 +84,20 @@ export const createBookmark = async (
 export const deleteBookmark = async (
   announcementId: number
 ): Promise<DeleteBookmarkResponse> => {
-  return deleteRequest<DeleteBookmarkResponse>(
-    `/notifications/bookmark/${announcementId}`
+  return deleteRequest<DeleteBookmarkResponse>(`/bookmark/${announcementId}`);
+};
+
+/**
+ * 북마크 다중 삭제
+ * @param announcementIds - 삭제할 공지사항 ID 배열
+ * @returns Promise<BulkDeleteBookmarkResponse>
+ */
+export const bulkDeleteBookmarks = async (
+  announcementIds: number[]
+): Promise<BulkDeleteBookmarkResponse> => {
+  return patchRequest<BulkDeleteBookmarkResponse, BulkDeleteBookmarkRequest>(
+    '/bookmark/delete',
+    { announcement_ids: announcementIds }
   );
 };
 
@@ -87,7 +112,7 @@ export const getBookmarks = async (
   pageSize: number = 10
 ): Promise<BookmarkListResponse> => {
   return getRequest<BookmarkListResponse>(
-    `/notifications/bookmark?page=${page}&page_size=${pageSize}`
+    `/bookmark?page=${page}&page_size=${pageSize}`
   );
 };
 
