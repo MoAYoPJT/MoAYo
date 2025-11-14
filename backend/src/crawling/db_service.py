@@ -355,12 +355,10 @@ async def save_crawling_results_to_db(
             # crawling_site_id와 region_name 찾기 (한 번의 조회로 처리)
             crawling_site_id, region_name = await get_crawling_site_id(db, office, url)
 
-            # location_code 찾기
+            # location 설정: JSON에 없으면 region_name 사용
             if not location:
                 if region_name:
-                    # region_name을 region_code로 변환
-                    from ..announcements.service import get_region_code_by_name
-                    location = await get_region_code_by_name(db, region_name)
+                    location = region_name
                 else:
                     logger.warning(f"region_name을 찾을 수 없습니다: {office}")
 

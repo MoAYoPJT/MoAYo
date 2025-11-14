@@ -31,6 +31,7 @@ from .constants import (
     AnnouncementType,
     AnnouncementSearchType,
     AnnouncementSortType,
+    AnnouncementStatus,
 )
 from .exceptions import db_query_failed, announcement_not_found
 
@@ -161,6 +162,7 @@ async def fetch_latest_by_type(
     stmt = (
         select(*SELECT_COLUMNS)
         .where(Announcement.announcement_type == a_type.value)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
 
     if region_candidates:
@@ -246,6 +248,10 @@ async def search_announcements(
     )
 
     filter_conditions = []
+
+    # PUBLISHED 상태만 조회
+    filter_conditions.append(Announcement.status == AnnouncementStatus.PUBLISHED.value)
+
     if find:
         filter_conditions.append(_build_search_filter(find, search_type))
 
@@ -387,9 +393,11 @@ async def get_notice(
     # 총 개수 조회 (지역 필터 포함)
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.NOTICE.value
-    )
+    ).where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
+
     if region_name:
         count_stmt = count_stmt.where(Announcement.location == region_name)
+
 
     # 목록 조회 (필요 컬럼만 선택, RegionCode 조인 없음)
     NOTICE_SELECT_COLUMNS = select_columns_for_notice_get()
@@ -397,6 +405,7 @@ async def get_notice(
     list_stmt = (
         select(*NOTICE_SELECT_COLUMNS)
         .where(Announcement.announcement_type == AnnouncementType.NOTICE.value)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
     if region_candidates:
         list_stmt = list_stmt.where(Announcement.location.in_(region_candidates))
@@ -494,7 +503,7 @@ async def get_festival(
     # 총 개수 조회
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.FESTIVAL.value
-    )
+    ).where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     if region_name:
         count_stmt = count_stmt.where(Announcement.location == region_name)
 
@@ -503,6 +512,7 @@ async def get_festival(
     list_stmt = (
         select(*FESTIVAL_SELECT_COLUMNS)
         .where(Announcement.announcement_type == AnnouncementType.FESTIVAL.value)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
     if region_candidates:
         list_stmt = list_stmt.where(Announcement.location.in_(region_candidates))
@@ -585,6 +595,7 @@ async def get_announcement_detail(
             Announcement.id,
         )
         .where(Announcement.id == announcement_id)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
 
     try:
