@@ -669,7 +669,3 @@ def main(source_base_url: str = None):
     logger.info(f"처리 완료: {success_count}/{len(results)}개 성공")
     logger.info(f"결과 저장: {output_file}")
 
-
-if __name__ == "__main__":
-    main()
-
