@@ -56,6 +56,8 @@ class CommentResponse(BaseModel):
     # 작성자 정보
     username: str = Field(..., description="작성자 이름")
     profile_image_url: Optional[str] = Field(None, description="프로필 이미지 URL")
+    experience_level: int = Field(..., description="작성자 경험치/레벨")
+    reliability_score: int = Field(..., description="작성자 신뢰도/매너온도")
 
     # 답글 정보
     replies: List['CommentResponse'] = Field(default_factory=list, description="답글 목록")
