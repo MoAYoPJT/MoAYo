@@ -44,8 +44,9 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
         onClick={onClick}
         className={className}
         style={style}
+        padding="0"
       >
-        <Card.Body gap={4} h="full">
+        <Card.Body gap={4} h="full" px={0} py={4}>
           <HStack align="stretch" gap={4} w="full" h="full">
             <VStack align="stretch" gap={3} flex={1} minW={0}>
               <HStack align="center" gap={5} wrap="wrap">
@@ -127,7 +128,7 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
             )}
           </HStack>
         </Card.Body>
-        <Box px={6}>
+        <Box px={0}>
           <Separator borderColor="gray.200" />
         </Box>
       </Card.Root>

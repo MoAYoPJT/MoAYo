@@ -53,53 +53,56 @@ async def authenticate_user(user: UserLogin, db: AsyncSession) -> LoginResponse:
 
         logger.info("로그인 성공: %s", db_user.username)
 
-        return LoginResponse(access_token=access_token, refresh_token=refresh_token, username=db_user.username, region=db_user.location)
+        return LoginResponse(access_token=access_token, refresh_token=refresh_token, id=db_user.id, username=db_user.username, region=db_user.location)
     except Exception as e:
         logger.exception("사용자 %s 인증 중 예상치 못한 오류 발생: %s", user.email, str(e))
         raise
 
-async def get_current_user_info(current_user: User, db: AsyncSession) -> UserProfileResponse:
-    """
-    현재 로그인된 사용자의 정보를 반환합니다.
-    profile_image_id로부터 S3 Presigned URL을 생성하여 반환합니다.
+# TODO: 서비스 동작 확인 후 해당 코드 삭제
+# async def get_current_user_info(current_user: User, db: AsyncSession) -> UserProfileResponse:
+#     """
+#     현재 로그인된 사용자의 정보를 반환합니다.
+#     profile_image_id로부터 S3 Presigned URL을 생성하여 반환합니다.
 
-    Returns:
-        UserProfileResponse: 사용자 정보
-        - email: 이메일 주소
-        - username: 사용자 이름
-        - profile_url: 프로필 이미지 Presigned URL (없으면 None)
-        - bio: 상태 메시지 (없으면 None)
-        - email_opt_in: 이메일 수신 동의 여부
-        - location: 지역 정보 (없으면 None)
-        - role: 사용자 역할 ('user' | 'admin')
-    """
-    try:
-        # profile_image_id로부터 이미지 조회
-        profile_image_id = getattr(current_user, "profile_image_id", None)
-        profile_url = None
+#     Returns:
+#         UserProfileResponse: 사용자 정보
+#         - email: 이메일 주소
+#         - username: 사용자 이름
+#         - profile_url: 프로필 이미지 Presigned URL (없으면 None)
+#         - bio: 상태 메시지 (없으면 None)
+#         - email_opt_in: 이메일 수신 동의 여부
+#         - location: 지역 정보 (없으면 None)
+#         - role: 사용자 역할 ('user' | 'admin')
+#     """
+#     try:
+#         # profile_image_id로부터 이미지 조회
+#         profile_image_id = getattr(current_user, "profile_image_id", None)
+#         profile_url = None
 
-        if profile_image_id:
-            # Image 테이블에서 S3 키 조회
-            result = await db.execute(
-                select(Image).where(Image.id == profile_image_id)
-            )
-            image = result.scalars().first()
-            if image and image.image_url:
-                # S3 키로부터 Presigned URL 생성
-                profile_url = await generate_presigned_url(image.image_url, expiration=3600)
+#         if profile_image_id:
+#             # Image 테이블에서 S3 키 조회
+#             result = await db.execute(
+#                 select(Image).where(Image.id == profile_image_id)
+#             )
+#             image = result.scalars().first()
+#             if image and image.image_url:
+#                 # S3 키로부터 Presigned URL 생성
+#                 profile_url = await generate_presigned_url(image.image_url, expiration=3600)
 
-        return UserProfileResponse(
-            email=current_user.email,
-            username=current_user.username,
-            profile_url=profile_url,  # Presigned URL 반환
-            bio=current_user.bio,
-            email_opt_in=current_user.email_opt_in,
-            location=current_user.location,
-            role=current_user.role,
-        )
-    except Exception as e:
-        logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
-        raise
+#         return UserProfileResponse(
+#             email=current_user.email,
+#             username=current_user.username,
+#             profile_url=profile_url,  # Presigned URL 반환
+#             bio=current_user.bio,
+#             email_opt_in=current_user.email_opt_in,
+#             location=current_user.location,
+#             role=current_user.role,
+#             experience_level=current_user.experience_level,
+#             reliability_score=current_user.reliability_score,
+#         )
+#     except Exception as e:
+#         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
+#         raise
 
 # refresh_access_token was moved to auth.service and should be called from auth.router
 
@@ -196,6 +199,8 @@ async def get_current_user_info(current_user: User, db: AsyncSession) -> UserPro
             email_opt_in=current_user.email_opt_in,
             location=current_user.location,
             role=current_user.role,
+            experience_level=current_user.experience_level,
+            reliability_score=current_user.reliability_score,
         )
     except Exception as e:
         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
@@ -249,6 +254,8 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
             email_opt_in=db_user.email_opt_in,
             location=db_user.location,
             role=db_user.role,
+            experience_level=db_user.experience_level,
+            reliability_score=db_user.reliability_score,
         )
     except Exception:
         logger.exception("사용자 프로필 업데이트 중 오류 발생: user_id=%s", user_id)
@@ -518,6 +525,8 @@ async def _build_profile_response(db: AsyncSession, db_user: DBUser) -> UserProf
         email_opt_in=db_user.email_opt_in,
         location=db_user.location,
         role=db_user.role,
+        experience_level=db_user.experience_level,
+        reliability_score=db_user.reliability_score,
     )
 
 

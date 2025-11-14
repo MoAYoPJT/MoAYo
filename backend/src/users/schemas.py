@@ -13,6 +13,7 @@ class LoginResponse(BaseModel):
     """
     access_token: str
     refresh_token: str
+    id: int
     username: str
     region: Optional[str] = None
 
@@ -28,6 +29,8 @@ class UserProfileResponse(BaseModel):
     email_opt_in: bool
     location: Optional[str] = None
     role: str
+    experience_level: int
+    reliability_score: int
 
     model_config = ConfigDict(from_attributes=True)
 

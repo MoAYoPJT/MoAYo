@@ -12,8 +12,7 @@ if TYPE_CHECKING:
     from src.auth.models import User
     from src.announcements.models import Announcement
 
-__all__ = ["Topic", "Post", "Comment", "PostLike", "CommentLike", "TopicInterest"]
-
+__all__ = ["Topic", "Post", "Comment", "PostLike", "CommentLike", "PostAttachment", "TopicInterest"]
 
 class Topic(Base):
     """
@@ -42,6 +41,7 @@ class Post(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False, comment="내용")
     image_url: Mapped[Optional[str]] = mapped_column(String(500), comment="이미지 URL/임베드")
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     likes_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="좋아요 수")
     comments_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="댓글 수")
     views_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="조회 수")
@@ -61,6 +61,7 @@ class Post(Base):
     announcement: Mapped[Optional["Announcement"]] = relationship("Announcement", back_populates="posts")
     comments: Mapped[list["Comment"]] = relationship("Comment", back_populates="post", cascade="all, delete-orphan")
     likes: Mapped[list["PostLike"]] = relationship("PostLike", back_populates="post", cascade="all, delete-orphan")
+    attachments: Mapped[list["PostAttachment"]] = relationship("PostAttachment", back_populates="post", cascade="all, delete-orphan")
 
 
 class Comment(Base):
@@ -74,6 +75,7 @@ class Comment(Base):
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     content: Mapped[str] = mapped_column(String(500), nullable=False, comment="내용 (500자)")
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     likes_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="좋아요 수")
     parent_comment_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("comments.id"), index=True, comment="답글일 경우")
 
@@ -118,6 +120,25 @@ class CommentLike(Base):
 
     __table_args__ = (PrimaryKeyConstraint('comment_id', 'user_id'),)
 
+
+class PostAttachment(Base):
+    """
+    게시글 첨부파일 모델
+    게시글에 첨부된 파일들을 관리합니다. (이미지, 문서 등)
+    """
+    __tablename__ = "post_attachments"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True, index=True)
+    post_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("posts.id"), nullable=False, index=True)
+    file_url: Mapped[str] = mapped_column(String(500), nullable=False, comment="파일 S3 URL")
+    filename: Mapped[str] = mapped_column(String(255), comment="원본 파일명")
+    file_type: Mapped[str] = mapped_column(String(50), nullable=False, default="image", comment="파일 유형 (image, document, etc.)")
+    content_type: Mapped[str] = mapped_column(String(100), comment="MIME 타입")
+    file_size: Mapped[int] = mapped_column(Integer, comment="파일 크기 (bytes)")
+    created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    # Relationships
+    post: Mapped["Post"] = relationship("Post", back_populates="attachments")
 
 class TopicInterest(Base):
     """

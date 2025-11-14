@@ -6,8 +6,10 @@ from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete, insert, update, or_, and_, case
 
-from ..models import Topic, TopicInterest
-from ..schemas import TopicResponse, TopicInterestSyncRequest, TopicInterestSyncResponse, TopicSimpleResponse
+from datetime import datetime, timedelta
+
+from ..models import Topic, TopicInterest, Post
+from ..schemas import TopicResponse, TopicInterestSyncRequest, TopicInterestSyncResponse, TopicSimpleResponse, HotTopicResponse, HotTopicItem
 from ..exceptions import TopicNotFoundException
 
 
@@ -176,3 +178,166 @@ async def get_user_topic_interests(db: AsyncSession, user_id: int) -> List[Topic
         )
         for data in topics_data
     ]
+
+# Hot topic operations
+async def get_hot_topics(db: AsyncSession, days: int = 7, limit: int = 5) -> HotTopicResponse:
+    """
+    복합 점수 기준으로 핫토픽 랭킹을 계산합니다.
+    
+    점수 계산 방식:
+    - base_score = post_count_7d * 1.0 + total_likes_7d * 1.5 + total_comments_7d * 2.0 + total_views_7d * 0.1
+    - recent_boost = post_count_24h * 3.0 + likes_24h * 2.0 + comments_24h * 2.5
+    - hot_score = base_score + recent_boost
+    """
+    from datetime import datetime, timedelta
+    from sqlalchemy import select, func
+    from ..models import PostLike, Comment
+    
+    now = datetime.now()
+    seven_days_ago = now - timedelta(days=7)
+    twenty_four_hours_ago = now - timedelta(hours=24)
+    
+    # 7일간 데이터 집계
+    # 게시글 수, 조회 수
+    seven_days_posts_stats = (
+        select(
+            Post.topic_id,
+            func.count(Post.id).label('post_count_7d'),
+            func.sum(Post.views_count).label('total_views_7d')
+        )
+        .where(Post.created_at >= seven_days_ago)
+        .group_by(Post.topic_id)
+        .subquery()
+    )
+    
+    # 7일간 좋아요 수 집계
+    seven_days_likes = (
+        select(
+            Post.topic_id,
+            func.count(PostLike.post_id).label('total_likes_7d')
+        )
+        .join(Post, Post.id == PostLike.post_id)
+        .where(Post.created_at >= seven_days_ago)
+        .group_by(Post.topic_id)
+        .subquery()
+    )
+    
+    # 7일간 댓글 수 집계
+    seven_days_comments = (
+        select(
+            Post.topic_id,
+            func.count(Comment.id).label('total_comments_7d')
+        )
+        .join(Post, Post.id == Comment.post_id)
+        .where(Post.created_at >= seven_days_ago)
+        .group_by(Post.topic_id)
+        .subquery()
+    )
+    
+    # 24시간간 데이터 집계
+    # 게시글 수
+    twenty_four_hours_posts_stats = (
+        select(
+            Post.topic_id,
+            func.count(Post.id).label('post_count_24h')
+        )
+        .where(Post.created_at >= twenty_four_hours_ago)
+        .group_by(Post.topic_id)
+        .subquery()
+    )
+    
+    # 24시간간 좋아요 수 집계
+    twenty_four_hours_likes = (
+        select(
+            Post.topic_id,
+            func.count(PostLike.post_id).label('likes_24h')
+        )
+        .join(Post, Post.id == PostLike.post_id)
+        .where(Post.created_at >= twenty_four_hours_ago)
+        .group_by(Post.topic_id)
+        .subquery()
+    )
+    
+    # 24시간간 댓글 수 집계
+    twenty_four_hours_comments = (
+        select(
+            Post.topic_id,
+            func.count(Comment.id).label('comments_24h')
+        )
+        .join(Post, Post.id == Comment.post_id)
+        .where(Post.created_at >= twenty_four_hours_ago)
+        .group_by(Post.topic_id)
+        .subquery()
+    )
+    
+    # 메인 쿼리: 토픽별로 모든 통계를 조인하고 점수 계산
+    query = (
+        select(
+            Topic.id,
+            Topic.name,
+            func.coalesce(seven_days_posts_stats.c.post_count_7d, 0).label('post_count_7d'),
+            func.coalesce(seven_days_likes.c.total_likes_7d, 0).label('total_likes_7d'),
+            func.coalesce(seven_days_comments.c.total_comments_7d, 0).label('total_comments_7d'),
+            func.coalesce(seven_days_posts_stats.c.total_views_7d, 0).label('total_views_7d'),
+            func.coalesce(twenty_four_hours_posts_stats.c.post_count_24h, 0).label('post_count_24h'),
+            func.coalesce(twenty_four_hours_likes.c.likes_24h, 0).label('likes_24h'),
+            func.coalesce(twenty_four_hours_comments.c.comments_24h, 0).label('comments_24h'),
+            # 점수 계산
+            (
+                func.coalesce(seven_days_posts_stats.c.post_count_7d, 0) * 1.0 +
+                func.coalesce(seven_days_likes.c.total_likes_7d, 0) * 1.5 +
+                func.coalesce(seven_days_comments.c.total_comments_7d, 0) * 2.0 +
+                func.coalesce(seven_days_posts_stats.c.total_views_7d, 0) * 0.1 +
+                func.coalesce(twenty_four_hours_posts_stats.c.post_count_24h, 0) * 3.0 +
+                func.coalesce(twenty_four_hours_likes.c.likes_24h, 0) * 2.0 +
+                func.coalesce(twenty_four_hours_comments.c.comments_24h, 0) * 2.5
+            ).label('hot_score')
+        )
+        .outerjoin(seven_days_posts_stats, Topic.id == seven_days_posts_stats.c.topic_id)
+        .outerjoin(seven_days_likes, Topic.id == seven_days_likes.c.topic_id)
+        .outerjoin(seven_days_comments, Topic.id == seven_days_comments.c.topic_id)
+        .outerjoin(twenty_four_hours_posts_stats, Topic.id == twenty_four_hours_posts_stats.c.topic_id)
+        .outerjoin(twenty_four_hours_likes, Topic.id == twenty_four_hours_likes.c.topic_id)
+        .outerjoin(twenty_four_hours_comments, Topic.id == twenty_four_hours_comments.c.topic_id)
+        .where(
+            # 7일간 데이터가 있거나 24시간 데이터가 있는 토픽만 선택
+            or_(
+                seven_days_posts_stats.c.topic_id.isnot(None),
+                seven_days_likes.c.topic_id.isnot(None),
+                seven_days_comments.c.topic_id.isnot(None),
+                twenty_four_hours_posts_stats.c.topic_id.isnot(None),
+                twenty_four_hours_likes.c.topic_id.isnot(None),
+                twenty_four_hours_comments.c.topic_id.isnot(None)
+            )
+        )
+        .order_by(
+            (
+                func.coalesce(seven_days_posts_stats.c.post_count_7d, 0) * 1.0 +
+                func.coalesce(seven_days_likes.c.total_likes_7d, 0) * 1.5 +
+                func.coalesce(seven_days_comments.c.total_comments_7d, 0) * 2.0 +
+                func.coalesce(seven_days_posts_stats.c.total_views_7d, 0) * 0.1 +
+                func.coalesce(twenty_four_hours_posts_stats.c.post_count_24h, 0) * 3.0 +
+                func.coalesce(twenty_four_hours_likes.c.likes_24h, 0) * 2.0 +
+                func.coalesce(twenty_four_hours_comments.c.comments_24h, 0) * 2.5
+            ).desc()
+        )
+        .limit(limit)
+    )
+    
+    result = await db.execute(query)
+    rows = result.all()
+    
+    hot_topics = [
+        HotTopicItem(
+            topic_id=row.id,
+            topic_name=row.name,
+            post_count=int(row.post_count_7d or 0),
+            rank=idx + 1
+        )
+        for idx, row in enumerate(rows)
+    ]
+    
+    return HotTopicResponse(
+        topics=hot_topics,
+        updated_at=now.isoformat()
+    )
