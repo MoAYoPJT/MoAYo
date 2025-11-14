@@ -162,10 +162,6 @@ async def send_email_code(
     - `body` (SendEmailCodeRequest): 이메일을 포함하는 요청 바디.
         - `email` (str): 인증 링크를 받을 이메일 주소.
 
-    **Notes**:
-    - base_url은 요청 헤더로부터 자동으로 추출됩니다 (예: http://localhost:3000).
-    - 개발/프로덕션 환경에 상관없이 현재 접속한 도메인을 기반으로 링크가 생성됩니다.
-
     **Returns**:
     - `SendEmailCodeResponse`: 성공 메시지.
 
