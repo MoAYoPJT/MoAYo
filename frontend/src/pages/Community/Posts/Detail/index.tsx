@@ -7,7 +7,6 @@ import {
   Container,
   HStack,
   Avatar,
-  Image,
   Input,
   Separator,
   Icon,
@@ -34,10 +33,7 @@ import {
   type PostDetailResponse,
   type CommentResponse,
 } from '@/api/community';
-
-// TODO: JWT 토큰에서 user_id 추출 유틸리티 구현 필요
-// 임시로 수정 버튼이 항상 표시되도록 설정
-// 실제 구현 시 /users/me API를 호출하여 user_id를 가져와야 함
+import { useAuthStore } from '@/stores/authStore';
 
 const CommunityPostDetailPage = () => {
   const { postId } = useParams<{ postId: string }>();
@@ -56,9 +52,29 @@ const CommunityPostDetailPage = () => {
   const [isDeletingComment, setIsDeletingComment] = useState(false);
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
   const [imageViewerIndex, setImageViewerIndex] = useState(0);
-  // TODO: 실제 user_id 비교 로직 구현 필요
-  // 임시로 항상 수정/삭제 버튼이 보이도록 설정
-  const currentUserId = 1; // 임시 하드코딩
+
+  // 현재 로그인한 사용자 ID 가져오기
+  const currentUserId = useAuthStore((state) => state.getUserId());
+
+  /**
+   * 게시글 작성자와 현재 사용자 ID 비교
+   * @param postUserId 게시글 작성자 ID
+   * @returns 작성자와 일치하면 true
+   */
+  const isPostAuthor = (postUserId: number): boolean => {
+    if (!currentUserId) return false;
+    return currentUserId === postUserId;
+  };
+
+  /**
+   * 댓글 작성자와 현재 사용자 ID 비교
+   * @param commentUserId 댓글 작성자 ID
+   * @returns 작성자와 일치하면 true
+   */
+  const isCommentAuthor = (commentUserId: number): boolean => {
+    if (!currentUserId) return false;
+    return currentUserId === commentUserId;
+  };
 
   useEffect(() => {
     const fetchPostDetail = async () => {
@@ -301,38 +317,40 @@ const CommunityPostDetailPage = () => {
               >
                 {postData.title}
               </Text>
-              {/* TODO: 실제 user_id 비교 로직 구현 필요 - 임시로 항상 표시 */}
-              <HStack gap={2}>
-                <BaseButton
-                  variant="ghost"
-                  colorPalette="gray"
-                  onClick={() => navigate(`/community/posts/${postId}/edit`)}
-                  size="xs"
-                  w="auto"
-                  h="28px"
-                  px={1}
-                >
-                  <HStack gap={1}>
-                    <LuPencil size={12} />
-                    <Text fontSize="xs">수정</Text>
-                  </HStack>
-                </BaseButton>
-                <BaseButton
-                  variant="ghost"
-                  colorPalette="gray"
-                  onClick={handleDeleteClick}
-                  size="xs"
-                  w="auto"
-                  h="28px"
-                  px={1}
-                  disabled={isDeleting}
-                >
-                  <HStack gap={1} color="red.500">
-                    <LuTrash2 size={12} />
-                    <Text fontSize="xs">삭제</Text>
-                  </HStack>
-                </BaseButton>
-              </HStack>
+              {/* 게시글 작성자만 수정/삭제 버튼 표시 */}
+              {postData && isPostAuthor(postData.user_id) && (
+                <HStack gap={2}>
+                  <BaseButton
+                    variant="ghost"
+                    colorPalette="gray"
+                    onClick={() => navigate(`/community/posts/${postId}/edit`)}
+                    size="xs"
+                    w="auto"
+                    h="28px"
+                    px={1}
+                  >
+                    <HStack gap={1}>
+                      <LuPencil size={12} />
+                      <Text fontSize="xs">수정</Text>
+                    </HStack>
+                  </BaseButton>
+                  <BaseButton
+                    variant="ghost"
+                    colorPalette="gray"
+                    onClick={handleDeleteClick}
+                    size="xs"
+                    w="auto"
+                    h="28px"
+                    px={1}
+                    disabled={isDeleting}
+                  >
+                    <HStack gap={1} color="red.500">
+                      <LuTrash2 size={12} />
+                      <Text fontSize="xs">삭제</Text>
+                    </HStack>
+                  </BaseButton>
+                </HStack>
+              )}
             </HStack>
 
             {/* 작성자 정보 */}
@@ -499,7 +517,7 @@ const CommunityPostDetailPage = () => {
                         </VStack>
                       </HStack>
                       {/* 본인 댓글인 경우 수정/삭제 버튼 표시 */}
-                      {currentUserId === comment.user_id && (
+                      {isCommentAuthor(comment.user_id) && (
                         <HStack gap={0} justify="flex-end">
                           {editingCommentId === comment.id ? (
                             <>

@@ -15,6 +15,7 @@ export interface LoginData {
 export interface LoginResponse {
   access_token: string; // 액세스 토큰 (snake_case)
   refresh_token?: string; // 선택: 일부 구현에서 제공
+  id: number; // 사용자 ID
   username: string; // 닉네임
   region: string; // 지역 코드
   userType?: string; // 선택: 사용자 타입
