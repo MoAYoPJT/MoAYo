@@ -24,12 +24,12 @@ export type PostDetailResponse = {
   announcement_content: string;
 };
 
-// 게시글 생성 요청 타입
-export type PostCreateRequest = {
+// 게시글 생성 요청 타입 (FormData용)
+export type PostCreateFormData = {
   topic_id: number;
   title: string;
   content: string;
-  image_url?: string;
+  attachments?: File[];
   announcement_id?: number;
 };
 
@@ -49,17 +49,35 @@ export const getPostDetail = async (
 };
 
 /**
- * 게시글 생성
+ * 게시글 생성 (FormData 방식)
  *
  * @param postData - 게시글 생성 데이터
  * @returns Promise<PostCreateResponse> - 생성된 게시글 정보
  */
 export const createPost = async (
-  postData: PostCreateRequest
+  postData: PostCreateFormData
 ): Promise<PostCreateResponse> => {
-  return postRequest<PostCreateResponse, PostCreateRequest>(
+  const formData = new FormData();
+  
+  formData.append('topic_id', postData.topic_id.toString());
+  formData.append('title', postData.title);
+  formData.append('content', postData.content);
+  
+  // attachments가 있으면 각 파일을 추가
+  if (postData.attachments && postData.attachments.length > 0) {
+    postData.attachments.forEach((file) => {
+      formData.append('attachments', file);
+    });
+  }
+  
+  // announcement_id가 있으면 추가
+  if (postData.announcement_id !== undefined) {
+    formData.append('announcement_id', postData.announcement_id.toString());
+  }
+  
+  return postRequest<PostCreateResponse, FormData>(
     '/community/posts',
-    postData
+    formData
   );
 };
 

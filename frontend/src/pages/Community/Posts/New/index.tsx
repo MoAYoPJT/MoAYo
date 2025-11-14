@@ -81,13 +81,15 @@ const CommunityPostNewPage = () => {
     try {
       setIsSubmitting(true);
 
-      // TODO: 이미지가 있으면 먼저 이미지 업로드 API를 호출하여 image_url을 받아야 함
-      // 현재는 이미지 없이 게시글만 생성
+      // 이미지 파일들을 File 배열로 변환
+      const attachmentFiles = images.map((image) => image.file);
+
       const postData = {
         topic_id: topicId,
         title: title.trim(),
         content: content.trim(),
-        // image_url: 이미지 업로드 후 URL을 여기에 추가
+        attachments: attachmentFiles.length > 0 ? attachmentFiles : undefined,
+        // announcement_id는 추후 구현
       };
 
       const response = await createPost(postData);
