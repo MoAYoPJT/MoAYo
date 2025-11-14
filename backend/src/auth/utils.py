@@ -373,3 +373,244 @@ def get_server_error_html() -> str:
     </body>
     </html>
     """
+
+
+def get_password_reset_ready_html() -> str:
+    """비밀번호 재설정 준비 완료 HTML 템플릿"""
+    return """
+    <!DOCTYPE html>
+    <html lang="ko">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>비밀번호 재설정</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                min-height: 100vh;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
+
+            .container {
+                background: white;
+                border-radius: 16px;
+                box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+                padding: 60px 40px;
+                max-width: 500px;
+                text-align: center;
+                animation: slideUp 0.5s ease-out;
+            }
+
+            @keyframes slideUp {
+                from {
+                    opacity: 0;
+                    transform: translateY(30px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            .success-icon {
+                width: 80px;
+                height: 80px;
+                margin: 0 auto 30px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                border-radius: 50%;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                font-size: 40px;
+                animation: scaleUp 0.5s ease-out;
+            }
+
+            @keyframes scaleUp {
+                from {
+                    transform: scale(0);
+                }
+                to {
+                    transform: scale(1);
+                }
+            }
+
+            h1 {
+                color: #333;
+                font-size: 28px;
+                margin-bottom: 15px;
+                font-weight: 700;
+            }
+
+            .message {
+                color: #666;
+                font-size: 16px;
+                line-height: 1.6;
+                margin-bottom: 10px;
+            }
+
+            .instruction {
+                color: #999;
+                font-size: 14px;
+                margin-top: 25px;
+                padding-top: 25px;
+                border-top: 1px solid #eee;
+            }
+
+            .footer {
+                margin-top: 40px;
+                font-size: 12px;
+                color: #aaa;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="success-icon">✓</div>
+            <h1>비밀번호 재설정 준비 완료</h1>
+            <p class="message">비밀번호 재설정이 준비되었습니다.</p>
+            <p class="instruction">새 비밀번호를 입력하여 재설정을 완료해주세요.</p>
+
+            <div class="footer">
+                <p>이 창을 닫고 비밀번호 재설정 페이지로 돌아가주세요.</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+
+
+def get_password_reset_error_html() -> str:
+    """비밀번호 재설정 오류 HTML 템플릿"""
+    return """
+    <!DOCTYPE html>
+    <html lang="ko">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>비밀번호 재설정 실패</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+                background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                min-height: 100vh;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
+
+            .container {
+                background: white;
+                border-radius: 16px;
+                box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+                padding: 60px 40px;
+                max-width: 500px;
+                text-align: center;
+                animation: slideUp 0.5s ease-out;
+            }
+
+            @keyframes slideUp {
+                from {
+                    opacity: 0;
+                    transform: translateY(30px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            .error-icon {
+                width: 80px;
+                height: 80px;
+                margin: 0 auto 30px;
+                background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                border-radius: 50%;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                font-size: 40px;
+                color: white;
+                animation: scaleUp 0.5s ease-out;
+            }
+
+            @keyframes scaleUp {
+                from {
+                    transform: scale(0);
+                }
+                to {
+                    transform: scale(1);
+                }
+            }
+
+            h1 {
+                color: #333;
+                font-size: 28px;
+                margin-bottom: 15px;
+                font-weight: 700;
+            }
+
+            .message {
+                color: #666;
+                font-size: 16px;
+                line-height: 1.6;
+                margin-bottom: 10px;
+            }
+
+            .error-details {
+                color: #f5576c;
+                font-size: 14px;
+                margin: 20px 0;
+                padding: 15px;
+                background: #ffe8ec;
+                border-radius: 8px;
+                border-left: 4px solid #f5576c;
+            }
+
+            .instruction {
+                color: #999;
+                font-size: 14px;
+                margin-top: 25px;
+            }
+
+            .footer {
+                margin-top: 40px;
+                font-size: 12px;
+                color: #aaa;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="error-icon">✕</div>
+            <h1>비밀번호 재설정 실패</h1>
+            <p class="message">죄송합니다. 비밀번호 재설정에 실패했습니다.</p>
+            <div class="error-details">
+                <strong>오류 정보:</strong><br>
+                링크가 유효하지 않거나 만료되었을 수 있습니다.<br>
+                다시 비밀번호 재설정을 요청해주세요.
+            </div>
+            <p class="instruction">로그인 페이지로 돌아가서 다시 시도해주세요.</p>
+
+            <div class="footer">
+                <p>이 창을 닫고 로그인 페이지로 돌아가주세요.</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+

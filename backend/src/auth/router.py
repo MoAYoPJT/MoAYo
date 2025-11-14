@@ -19,6 +19,10 @@ from .schemas import (
     SendEmailCodeRequest,
     SendEmailCodeResponse,
     EmailVerificationStatusResponse,
+    PasswordResetRequest,
+    PasswordResetResponse,
+    PasswordResetConfirmRequest,
+    PasswordResetStatusResponse,
 )
 from .service import (
     create_user,
@@ -30,6 +34,11 @@ from .service import (
     confirm_email_token,
     is_email_verified,
     email_verification_sse_stream,
+    send_password_reset_email,
+    verify_password_reset_token,
+    is_password_reset_ready,
+    reset_user_password,
+    password_reset_sse_stream,
 )
 
 from ..auth.dependencies import get_current_user
@@ -37,6 +46,8 @@ from .utils import (
     get_email_verification_success_html,
     get_email_verification_error_html,
     get_server_error_html,
+    get_password_reset_ready_html,
+    get_password_reset_error_html,
 )
 
 # 로거 설정
@@ -342,3 +353,108 @@ async def refresh_token(request: RefreshTokenRequest, db: AsyncSession = Depends
     except Exception as e:
         logger.exception("토큰 리프레시 중 오류 발생: %s", str(e))
         raise
+
+
+@router.post("/password/forgot", response_model=PasswordResetResponse, status_code=status.HTTP_200_OK)
+async def request_password_reset(
+    body: PasswordResetRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    비밀번호 재설정 링크를 요청합니다.
+    """
+    try:
+        logger.info("비밀번호 재설정 요청: %s", body.email)
+        base_url = str(request.base_url).rstrip("/")
+        await send_password_reset_email(db=db, email=body.email, base_url=base_url)
+        return PasswordResetResponse(message="비밀번호 재설정 링크가 이메일로 전송되었습니다.")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("비밀번호 재설정 링크 전송 중 오류: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="서버 오류")
+
+
+@router.get("/password/reset/{token}", response_class=HTMLResponse, status_code=status.HTTP_200_OK)
+async def verify_password_reset(token: str):
+    """
+    비밀번호 재설정 토큰을 검증합니다.
+    """
+    try:
+        logger.info("비밀번호 재설정 토큰 검증 요청: %s", token)
+        email = await verify_password_reset_token(token)
+
+        ready_html = get_password_reset_ready_html()
+        return HTMLResponse(content=ready_html)
+
+    except HTTPException as e:
+        error_html = get_password_reset_error_html()
+        return HTMLResponse(content=error_html, status_code=e.status_code)
+
+    except Exception as e:
+        logger.exception("비밀번호 재설정 토큰 검증 중 오류: %s", str(e))
+        error_html = get_password_reset_error_html()
+        return HTMLResponse(content=error_html, status_code=500)
+
+
+@router.get("/password/reset-status/{email}", response_model=PasswordResetStatusResponse, status_code=status.HTTP_200_OK)
+async def check_password_reset_status(email: str):
+    """
+    비밀번호 재설정 준비 상태를 확인합니다.
+    """
+    try:
+        ready = await is_password_reset_ready(email)
+        if ready:
+            return PasswordResetStatusResponse(
+                email=email,
+                ready=True,
+                message="비밀번호 재설정이 준비되었습니다."
+            )
+        else:
+            return PasswordResetStatusResponse(
+                email=email,
+                ready=False,
+                message="비밀번호 재설정이 준비되지 않았습니다."
+            )
+    except Exception as e:
+        logger.exception("비밀번호 재설정 상태 조회 중 오류: %s", str(e))
+        raise HTTPException(status_code=500, detail="서버 오류")
+
+
+@router.get("/password/reset-sse/{email}")
+async def password_reset_sse(email: str):
+    """
+    SSE를 통해 비밀번호 재설정 준비 상태를 실시간으로 감시합니다.
+    """
+    return StreamingResponse(
+        password_reset_sse_stream(email),
+        media_type="text/event-stream"
+    )
+
+
+@router.post("/password/reset/{email}", response_model=SimpleMessage, status_code=status.HTTP_200_OK)
+async def complete_password_reset(
+    email: str,
+    body: PasswordResetConfirmRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    비밀번호를 재설정합니다.
+    """
+    try:
+        logger.info("비밀번호 재설정 완료 요청: %s", email)
+        await reset_user_password(
+            db=db,
+            email=email,
+            new_password=body.new_password,
+            confirm_password=body.confirm_password
+        )
+        logger.info("비밀번호 재설정 완료: %s", email)
+        return SimpleMessage(message="비밀번호가 재설정되었습니다.")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("비밀번호 재설정 중 오류: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="서버 오류")
+

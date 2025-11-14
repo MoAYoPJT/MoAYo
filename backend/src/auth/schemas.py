@@ -105,3 +105,34 @@ class PasswordChangeRequest(BaseModel):
 
 class SimpleMessage(BaseModel):
     message: str
+
+
+class PasswordResetRequest(BaseModel):
+    """
+    비밀번호 재설정 요청 스키마
+    """
+    email: EmailStr
+
+
+class PasswordResetResponse(BaseModel):
+    """
+    비밀번호 재설정 응답
+    """
+    message: str
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    """
+    비밀번호 재설정 확인 요청
+    """
+    new_password: str
+    confirm_password: str
+
+
+class PasswordResetStatusResponse(BaseModel):
+    """
+    비밀번호 재설정 상태 응답
+    """
+    email: EmailStr
+    ready: bool
+    message: str
