@@ -16,6 +16,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   getAllCommunityTopics,
+  getMyCommunityTopics,
+  syncMyCommunityTopics,
   type CommunityTopicResponse,
 } from '@/api/communityTopics';
 import { getTopicIconByName, COMMUNITY_TOPICS } from '@/constants/topics';
@@ -125,6 +127,9 @@ const CommunityTopicFeedPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubscribed, setIsSubscribed] = useState(true);
+  const [initiallySubscribed, setInitiallySubscribed] = useState(false);
+  const [myTopicIds, setMyTopicIds] = useState<number[]>([]);
+  const [isUpdatingSubscription, setIsUpdatingSubscription] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [sortOrder, setSortOrder] = useState<'latest' | 'popular'>('latest');
 
@@ -140,13 +145,24 @@ const CommunityTopicFeedPage = () => {
       try {
         setIsLoading(true);
         setErrorMessage(null);
-        const data = await getAllCommunityTopics();
-        const foundTopic = data.find((item) => item.id === numericId) ?? null;
+        const [allTopics, myTopics] = await Promise.all([
+          getAllCommunityTopics(),
+          getMyCommunityTopics(),
+        ]);
+
+        const foundTopic =
+          allTopics.find((item) => item.id === numericId) ?? null;
+
         if (!foundTopic) {
           setErrorMessage('해당 토픽을 찾을 수 없습니다.');
         }
         setTopic(foundTopic);
-        setIsSubscribed(Boolean(foundTopic));
+
+        const myIdsFromApi = myTopics.map((item) => item.id);
+        setMyTopicIds(myIdsFromApi);
+        const isUserSubscribed = myIdsFromApi.includes(numericId);
+        setIsSubscribed(isUserSubscribed);
+        setInitiallySubscribed(isUserSubscribed);
       } catch (error) {
         console.error('토픽 목록 조회 실패:', error);
         setErrorMessage(
@@ -187,7 +203,11 @@ const CommunityTopicFeedPage = () => {
 
   const displayInterestCount = Math.max(
     0,
-    topic ? topic.interest_count + (isSubscribed ? 0 : -1) : 0
+    topic
+      ? topic.interest_count +
+          (isSubscribed ? 1 : 0) -
+          (initiallySubscribed ? 1 : 0)
+      : 0
   );
 
   const hotTopicItems = useMemo<HotTopicItem[]>(
@@ -199,9 +219,26 @@ const CommunityTopicFeedPage = () => {
     []
   );
 
-  const handleToggleSubscribe = () => {
-    setIsSubscribed((prev) => !prev);
-    // TODO: API 연동 시 관심 토픽 추가/해제 호출
+  const handleToggleSubscribe = async () => {
+    if (!topicId) return;
+    const numericId = Number(topicId);
+    if (Number.isNaN(numericId)) return;
+
+    const nextSubscribed = !isSubscribed;
+    const updatedIds = nextSubscribed
+      ? Array.from(new Set([...myTopicIds, numericId]))
+      : myTopicIds.filter((id) => id !== numericId);
+
+    try {
+      setIsUpdatingSubscription(true);
+      await syncMyCommunityTopics(updatedIds);
+      setMyTopicIds(updatedIds);
+      setIsSubscribed(nextSubscribed);
+    } catch (error) {
+      console.error('관심 토픽 동기화 실패:', error);
+    } finally {
+      setIsUpdatingSubscription(false);
+    }
   };
 
   if (isLoading) {
@@ -300,6 +337,8 @@ const CommunityTopicFeedPage = () => {
                   px="4"
                   py="2"
                   alignSelf={{ base: 'flex-start', md: 'flex-end' }}
+                  disabled={isUpdatingSubscription}
+                  opacity={isUpdatingSubscription ? 0.6 : 1}
                   _focus={{ outline: 'none' }}
                   _focusVisible={{ outline: 'none' }}
                   boxShadow="none"
