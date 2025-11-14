@@ -9,13 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update, delete, and_
 from sqlalchemy.orm import joinedload, selectinload
 
+from fastapi import UploadFile
+
 from ..models import Post, Topic, Comment, PostAttachment
 from ...auth.models import User
+from ...aws.s3_service import upload_post_attachment
 from ..schemas import (
     PostCreate, PostUpdate, PostResponse, PostListResponse, PostPaginationMeta, SimpleMessage, PostAttachmentResponse
 )
 from ..exceptions import (
-    PostNotFoundException, TopicNotFoundException, UnauthorizedActionException
+    PostNotFoundException, TopicNotFoundException, UnauthorizedActionException, FileUploadException
 )
 from sqlalchemy import select
 
@@ -24,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 # Post CRUD Operations
 
-async def create_post(db: AsyncSession, user_id: int, post_data: PostCreate, attachments_data: Optional[List[dict]] = None) -> PostResponse:
+async def create_post(db: AsyncSession, user_id: int, post_data: PostCreate, attachments: Optional[List[UploadFile]] = None, size_limit: int = 100 * 1024 * 1024) -> PostResponse:
     """게시글 생성"""
     logger.info(f"게시글 생성 시도: user_id={user_id}, topic_id={post_data.topic_id}")
 
@@ -63,8 +66,9 @@ async def create_post(db: AsyncSession, user_id: int, post_data: PostCreate, att
     # 관계 로드
     await db.refresh(new_post, ['topic', 'user', 'likes'])
 
-    # 첨부파일 생성 (attachments_data가 제공된 경우에만)
-    if attachments_data:
+    # 첨부파일 처리 (attachments가 제공된 경우)
+    if attachments:
+        attachments_data = await process_attachments(attachments, new_post.id, size_limit)
         for attachment_data in attachments_data:
             attachment = PostAttachment(
                 post_id=new_post.id,
@@ -153,7 +157,7 @@ async def get_posts_paginated(
     return PostListResponse(posts=post_responses, meta=meta)
 
 
-async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: PostUpdate, attachments_to_add: Optional[List[dict]] = None) -> PostResponse:
+async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: PostUpdate, attachments: Optional[List[UploadFile]] = None, size_limit: int = 5 * 1024 * 1024) -> PostResponse:
     """게시글 수정"""
     logger.info(f"게시글 수정 시도: post_id={post_id}, user_id={user_id}")
 
@@ -220,9 +224,10 @@ async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: P
         result = await db.execute(query)
         post = result.scalar_one_or_none()
 
-    # 새 첨부파일 추가
-    if attachments_to_add:
-        for attachment_data in attachments_to_add:
+    # 새 첨부파일 처리
+    if attachments:
+        attachments_data = await process_attachments(attachments, post_id, size_limit)
+        for attachment_data in attachments_data:
             attachment = PostAttachment(
                 post_id=post_id,
                 file_url=attachment_data['file_url'],
@@ -291,6 +296,46 @@ async def delete_post(db: AsyncSession, post_id: int, user_id: int) -> SimpleMes
 
     logger.info(f"게시글 삭제 성공: post_id={post_id}")
     return SimpleMessage(message="게시글이 성공적으로 삭제되었습니다.")
+
+
+async def process_attachments(attachments: List[UploadFile], post_id: int, size_limit: int = 100 * 1024 * 1024) -> List[dict]:
+    """첨부파일을 처리하여 S3에 업로드하고 데이터 리스트를 반환"""
+    attachments_data = []
+    for file in attachments:
+        # 이미지 파일만 허용
+        if not file.content_type or not file.content_type.startswith('image/'):
+            raise FileUploadException(file.filename, "이미지 파일만 업로드 가능합니다")
+
+        # 파일 크기 제한
+        file.file.seek(0, 2)  # 파일 끝으로 이동
+        file_size = file.file.tell()
+        file.file.seek(0)  # 다시 시작으로 이동
+
+        if file_size > size_limit:
+            max_mb = size_limit // (1024 * 1024)
+            raise FileUploadException(file.filename, f"파일 크기가 너무 큽니다 (최대 {max_mb}MB)")
+
+        # S3 업로드
+        try:
+            file_url = await upload_post_attachment(
+                file_obj=file.file,
+                prefix_id=post_id,
+                filename=file.filename,
+                content_type=file.content_type
+            )
+        except Exception as e:
+            logger.error(f"파일 업로드 실패: {file.filename} - {str(e)}")
+            raise FileUploadException(file.filename, f"파일 업로드 실패: {str(e)}")
+
+        attachments_data.append({
+            'file_url': file_url,
+            'filename': file.filename,
+            'file_type': 'image',
+            'content_type': file.content_type,
+            'file_size': file_size
+        })
+
+    return attachments_data
 
 
 # Helper Functions
