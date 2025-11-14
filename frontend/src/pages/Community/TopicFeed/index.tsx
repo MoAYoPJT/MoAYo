@@ -20,6 +20,11 @@ import {
   syncMyCommunityTopics,
   type CommunityTopicResponse,
 } from '@/api/communityTopics';
+import {
+  getCommunityPosts,
+  type CommunityPostItem,
+  type CommunityPostsMeta,
+} from '@/api/communityPosts';
 import { getTopicIconByName, COMMUNITY_TOPICS } from '@/constants/topics';
 import PostListItem from '@/components/features/community/PostListItem';
 import BaseButton from '@/components/common/basebutton/BaseButton';
@@ -33,91 +38,7 @@ import { useAuthStore } from '@/stores/authStore';
 const SubscribeButton = chakra('button');
 const SortMenuButton = chakra('button');
 
-type TopicPostResponse = {
-  id: number;
-  topic_id: number;
-  user_id: number;
-  title: string;
-  content: string;
-  image_url: string | null;
-  created_at: string;
-  likes_count: number;
-  comments_count: number;
-  views_count: number;
-  is_notice: boolean;
-  is_edited: boolean;
-  username: string;
-  profile_image_url: string | null;
-  topic_name: string;
-  announcement_id: number | null;
-  announcement_title: string | null;
-  announcement_content: string | null;
-};
-
-type TopicPostsMeta = {
-  page: number;
-  page_size: number;
-  total: number;
-};
-
-const PLACEHOLDER_IMAGES = [
-  'https://images.unsplash.com/photo-1556761175-4b46a572b786?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=600&q=80',
-];
-
-const MOCK_TOPIC_POSTS_RESPONSE: {
-  posts: TopicPostResponse[];
-  meta: TopicPostsMeta;
-} = (() => {
-  const posts: TopicPostResponse[] = Array.from({ length: 32 }).map(
-    (_, idx) => {
-      const hasAnnouncement = idx % 5 === 0;
-      return {
-        id: idx + 1,
-        topic_id: 1,
-        user_id: (idx % 7) + 1,
-        title: `취업 준비 꿀팁 모음 ${idx + 1}`,
-        content:
-          '취업 준비를 하면서 도움 됐던 사이트와 스터디 자료를 공유합니다. 필기 합격 전략과 면접 준비 노하우까지 정리해봤어요!',
-        image_url: PLACEHOLDER_IMAGES[idx % PLACEHOLDER_IMAGES.length],
-        created_at: new Date(
-          2025,
-          10,
-          14 - (idx % 6),
-          9 + (idx % 4)
-        ).toISOString(),
-        likes_count: 5 + (idx % 11),
-        comments_count: 1 + (idx % 5),
-        views_count: 120 + idx * 3,
-        is_notice: idx === 0,
-        is_edited: idx % 4 === 0,
-        username: idx % 2 === 0 ? '취업마스터' : '취준러안냥',
-        profile_image_url: null,
-        topic_name: '취업준비생',
-        announcement_id: hasAnnouncement ? idx + 100 : null,
-        announcement_title: hasAnnouncement
-          ? '2025 졸업생 취업 설명회 안내'
-          : null,
-        announcement_content: hasAnnouncement
-          ? '서울 일자리 카페에서 진행되는 취업 설명회와 모의면접 이벤트가 열립니다. 사전 신청은 필수예요!'
-          : null,
-      };
-    }
-  );
-
-  return {
-    posts,
-    meta: {
-      page: 1,
-      page_size: 8,
-      total: posts.length,
-    },
-  };
-})();
-
-const PAGE_SIZE = MOCK_TOPIC_POSTS_RESPONSE.meta.page_size;
+const PAGE_SIZE = 10;
 
 const CommunityTopicFeedPage = () => {
   const { topicId } = useParams<{ topicId: string }>();
@@ -132,6 +53,17 @@ const CommunityTopicFeedPage = () => {
   const [isUpdatingSubscription, setIsUpdatingSubscription] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [sortOrder, setSortOrder] = useState<'latest' | 'popular'>('latest');
+  const [posts, setPosts] = useState<CommunityPostItem[]>([]);
+  const [postsMeta, setPostsMeta] = useState<CommunityPostsMeta>({
+    page: 1,
+    page_size: PAGE_SIZE,
+    total: 0,
+  });
+  const [isPostsLoading, setIsPostsLoading] = useState(false);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [topicId]);
 
   useEffect(() => {
     const fetchTopics = async () => {
@@ -176,30 +108,47 @@ const CommunityTopicFeedPage = () => {
     fetchTopics();
   }, [topicId]);
 
-  const mockPosts = useMemo<TopicPostResponse[]>(() => {
-    if (!topic) return [];
-    return MOCK_TOPIC_POSTS_RESPONSE.posts.map((post) => ({
-      ...post,
-      topic_name: topic.name,
-    }));
-  }, [topic]);
+  useEffect(() => {
+    const fetchPosts = async () => {
+      const numericId = Number(topicId);
+      if (!topicId || Number.isNaN(numericId)) {
+        setPosts([]);
+        setPostsMeta({ page: 1, page_size: PAGE_SIZE, total: 0 });
+        return;
+      }
+
+      try {
+        setIsPostsLoading(true);
+        const response = await getCommunityPosts({
+          page: currentPage,
+          page_size: PAGE_SIZE,
+          topic_id: numericId,
+        });
+        setPosts(response.posts);
+        setPostsMeta(response.meta);
+      } catch (error) {
+        console.error('게시글 목록 조회 실패:', error);
+      } finally {
+        setIsPostsLoading(false);
+      }
+    };
+
+    fetchPosts();
+  }, [topicId, currentPage]);
 
   const sortedPosts = useMemo(() => {
     if (sortOrder === 'popular') {
-      return [...mockPosts].sort((a, b) => b.likes_count - a.likes_count);
+      return [...posts].sort((a, b) => b.likes_count - a.likes_count);
     }
-    return [...mockPosts].sort(
+    return [...posts].sort(
       (a, b) =>
         new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
-  }, [mockPosts, sortOrder]);
+  }, [posts, sortOrder]);
 
-  const paginatedPosts = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return sortedPosts.slice(start, start + PAGE_SIZE);
-  }, [currentPage, sortedPosts]);
+  const paginatedPosts = sortedPosts;
 
-  const totalCount = sortedPosts.length;
+  const totalCount = postsMeta.total;
 
   const displayInterestCount = Math.max(
     0,
@@ -345,6 +294,9 @@ const CommunityTopicFeedPage = () => {
                   alignSelf={{ base: 'flex-start', md: 'flex-end' }}
                   disabled={isUpdatingSubscription}
                   opacity={isUpdatingSubscription ? 0.6 : 1}
+                  style={{
+                    cursor: isUpdatingSubscription ? 'not-allowed' : 'pointer',
+                  }}
                   _focus={{ outline: 'none' }}
                   _focusVisible={{ outline: 'none' }}
                   boxShadow="none"
@@ -385,7 +337,7 @@ const CommunityTopicFeedPage = () => {
                           {authUser?.username ?? '로그인 사용자'}
                         </Text>
                         <Text fontSize="sm" color="gray.500" mt={0}>
-                          내 게시글 {sortedPosts.length.toLocaleString()}개
+                          내 게시글 {postsMeta.total.toLocaleString()}개
                         </Text>
                       </Flex>
                     </HStack>
@@ -452,7 +404,7 @@ const CommunityTopicFeedPage = () => {
                   </BaseButton>
                 </Box>
                 <Box flex="1" w="full">
-                  <Flex align="center" justify="space-between" mb={0} gap={4}>
+                  <Flex align="center" justify="space-between" mb={3} gap={4}>
                     <Text fontSize="2xl" fontWeight="bold">
                       게시글
                     </Text>
@@ -502,37 +454,62 @@ const CommunityTopicFeedPage = () => {
                       </Menu.Positioner>
                     </Menu.Root>
                   </Flex>
-                  {paginatedPosts.map((post) => (
-                    <Box
-                      key={post.id}
-                      borderBottom="1px solid"
-                      borderColor="gray.100"
-                      py={3}
+                  {isPostsLoading ? (
+                    <Center py={20}>
+                      <Spinner size="md" color="orange.400" />
+                    </Center>
+                  ) : paginatedPosts.length > 0 ? (
+                    <>
+                      {paginatedPosts.map((post) => (
+                        <Box
+                          key={post.id}
+                          borderBottom="1px solid"
+                          borderColor="gray.100"
+                          py={3}
+                        >
+                          <PostListItem
+                            nickname={post.username}
+                            title={post.title}
+                            body={post.content}
+                            likeCount={post.likes_count}
+                            commentCount={post.comments_count}
+                            createdAt={post.created_at}
+                            thumbnailUrl={
+                              post.attachments?.[0]?.file_url ?? undefined
+                            }
+                            profileImageUrl={
+                              post.profile_image_url ?? undefined
+                            }
+                            announcementId={post.announcement_id ?? undefined}
+                            announcementTitle={
+                              post.announcement_title ?? undefined
+                            }
+                            announcementContent={
+                              post.announcement_content ?? undefined
+                            }
+                            paddingX={0}
+                            paddingY={5}
+                            isLiked={post.is_liked}
+                          />
+                        </Box>
+                      ))}
+                      <Box borderBottom="1px solid" borderColor="gray.100" />
+                    </>
+                  ) : (
+                    <Center
+                      py={12}
+                      color="gray.500"
+                      flexDirection="column"
+                      gap={0}
                     >
-                      <PostListItem
-                        nickname={post.username}
-                        title={post.title}
-                        body={post.content}
-                        likeCount={post.likes_count}
-                        commentCount={post.comments_count}
-                        createdAt={post.created_at}
-                        thumbnailUrl={post.image_url ?? undefined}
-                        profileImageUrl={post.profile_image_url ?? undefined}
-                        announcementId={post.announcement_id ?? undefined}
-                        announcementTitle={post.announcement_title ?? undefined}
-                        announcementContent={
-                          post.announcement_content ?? undefined
-                        }
-                        paddingX={0}
-                        paddingY={5}
-                      />
-                    </Box>
-                  ))}
-                  <Box borderBottom="1px solid" borderColor="gray.100" />
+                      <Text>앗! 아직 작성된 게시글이 없어요</Text>
+                      <Text>첫 게시글을 작성해보세요</Text>
+                    </Center>
+                  )}
                   <Flex justify="center" mt={8} mb={12}>
                     <CommonPagination
                       count={totalCount}
-                      pageSize={PAGE_SIZE}
+                      pageSize={postsMeta.page_size || PAGE_SIZE}
                       page={currentPage}
                       onPageChange={setCurrentPage}
                     />
