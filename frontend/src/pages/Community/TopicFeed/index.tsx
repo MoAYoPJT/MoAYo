@@ -219,6 +219,12 @@ const CommunityTopicFeedPage = () => {
     []
   );
 
+  const defaultCategoryId = useMemo(() => {
+    if (!topic) return null;
+    const matched = COMMUNITY_TOPICS.find((item) => item.name === topic.name);
+    return matched?.id ?? null;
+  }, [topic]);
+
   const handleToggleSubscribe = async () => {
     if (!topicId) return;
     const numericId = Number(topicId);
@@ -429,7 +435,14 @@ const CommunityTopicFeedPage = () => {
                     mt={6}
                     variant="primary"
                     colorPalette="brand"
-                    onClick={() => navigate('/community/posts/new')}
+                    onClick={() =>
+                      navigate('/community/posts/new', {
+                        state: {
+                          categoryId: defaultCategoryId,
+                          topicName: topic?.name ?? null,
+                        },
+                      })
+                    }
                     w="full"
                     px={8}
                     py={3}
