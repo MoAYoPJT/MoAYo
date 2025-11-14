@@ -25,6 +25,7 @@ import {
   type CommunityPostItem,
   type CommunityPostsMeta,
 } from '@/api/communityPosts';
+import { getUserProfile } from '@/api/users';
 import { getTopicIconByName, COMMUNITY_TOPICS } from '@/constants/topics';
 import PostListItem from '@/components/features/community/PostListItem';
 import BaseButton from '@/components/common/basebutton/BaseButton';
@@ -60,6 +61,7 @@ const CommunityTopicFeedPage = () => {
     total: 0,
   });
   const [isPostsLoading, setIsPostsLoading] = useState(false);
+  const [reliabilityScore, setReliabilityScore] = useState<number | null>(null);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -107,6 +109,28 @@ const CommunityTopicFeedPage = () => {
 
     fetchTopics();
   }, [topicId]);
+
+  useEffect(() => {
+    if (!authUser) {
+      setReliabilityScore(null);
+      return;
+    }
+
+    const fetchUserReliability = async () => {
+      try {
+        const profile = await getUserProfile();
+        setReliabilityScore(
+          typeof profile.reliability_score === 'number'
+            ? profile.reliability_score
+            : null
+        );
+      } catch (error) {
+        console.error('사용자 프로필 조회 실패:', error);
+      }
+    };
+
+    fetchUserReliability();
+  }, [authUser]);
 
   useEffect(() => {
     const fetchPosts = async () => {
@@ -173,6 +197,16 @@ const CommunityTopicFeedPage = () => {
     const matched = COMMUNITY_TOPICS.find((item) => item.name === topic.name);
     return matched?.id ?? null;
   }, [topic]);
+
+  const clampedReliabilityScore = Math.min(
+    Math.max(reliabilityScore ?? 0, 0),
+    100
+  );
+
+  const reliabilityDisplay =
+    reliabilityScore !== null && !Number.isNaN(reliabilityScore)
+      ? reliabilityScore
+      : null;
 
   const handleToggleSubscribe = async () => {
     if (!topicId) return;
@@ -356,7 +390,9 @@ const CommunityTopicFeedPage = () => {
                           fontWeight="semibold"
                           color="brand.500"
                         >
-                          50
+                          {reliabilityDisplay !== null
+                            ? reliabilityDisplay
+                            : '--'}
                         </Text>
                         <Text
                           fontSize="md"
@@ -370,7 +406,7 @@ const CommunityTopicFeedPage = () => {
                     <Box mt={3} h="3" bg="gray.100" borderRadius="full">
                       <Box
                         h="full"
-                        w="50%"
+                        w={`${clampedReliabilityScore}%`}
                         bg="brand.500"
                         borderRadius="full"
                       />
