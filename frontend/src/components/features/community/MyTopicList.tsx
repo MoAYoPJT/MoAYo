@@ -1,4 +1,5 @@
 import { Box, Text, VStack, Wrap, WrapItem, Image } from '@chakra-ui/react';
+import { Link } from 'react-router-dom';
 import type { CommunityTopicResponse } from '@/api/communityTopics';
 import { getTopicIconByName } from '@/constants/topics';
 
@@ -20,25 +21,37 @@ const MyTopicList = ({ topics }: MyTopicListProps) => {
       >
         {topics.map((topic) => (
           <WrapItem key={topic.id}>
-            <VStack gap={2} minW="120px" align="center">
-              <Image
-                src={getTopicIconByName(topic.name)}
-                alt={topic.name}
-                w="96px"
-                h="96px"
-                objectFit="cover"
-                rounded="full"
-                bg="orange.400"
-              />
-              <VStack gap={0} align="center" textAlign="center">
-                <Text textStyle="body-md" fontWeight="700" color="gray.700">
-                  {topic.name}
-                </Text>
-                <Text textStyle="body-sm" color="gray.500">
-                  관심 {topic.interest_count.toLocaleString()}명
-                </Text>
+            <Link
+              to={`/community/topics/${topic.id}`}
+              style={{ textDecoration: 'none' }}
+            >
+              <VStack
+                gap={2}
+                minW="120px"
+                align="center"
+                cursor="pointer"
+                transition="transform 0.2s ease"
+                _hover={{ transform: 'translateY(-4px)' }}
+              >
+                <Image
+                  src={getTopicIconByName(topic.name)}
+                  alt={topic.name}
+                  w="96px"
+                  h="96px"
+                  objectFit="cover"
+                  rounded="full"
+                  bg="orange.400"
+                />
+                <VStack gap={0} align="center" textAlign="center">
+                  <Text textStyle="body-md" fontWeight="700" color="gray.700">
+                    {topic.name}
+                  </Text>
+                  <Text textStyle="body-sm" color="gray.500">
+                    관심 {topic.interest_count.toLocaleString()}명
+                  </Text>
+                </VStack>
               </VStack>
-            </VStack>
+            </Link>
           </WrapItem>
         ))}
       </Wrap>
