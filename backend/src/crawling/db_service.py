@@ -33,23 +33,23 @@ def parse_date(date_str: Optional[str]) -> Optional[datetime]:
     """날짜 문자열을 datetime 객체로 변환"""
     if not date_str:
         return None
-    
+
     try:
         date_str = date_str.strip()
-        
+
         # 날짜가 아닌 문자열인 경우 (예: '지역경제과')
         if not re.match(r'\d{4}', date_str):
             return None
-        
+
         # 점(.)을 대시(-)로 변경
         date_str = date_str.replace('.', '-')
-        
+
         # 여러 형식 시도
         formats = [
             '%Y-%m-%d %H:%M:%S',  # '2025-11-06 17:28:38'
             '%Y-%m-%d',           # '2025-11-06'
         ]
-        
+
         for fmt in formats:
             try:
                 dt = datetime.strptime(date_str, fmt)
@@ -62,7 +62,7 @@ def parse_date(date_str: Optional[str]) -> Optional[datetime]:
                 return dt
             except ValueError:
                 continue
-        
+
         return None
     except Exception as e:
         logger.warning(f"날짜 파싱 실패: {date_str}, 오류: {e}")
@@ -74,94 +74,85 @@ def normalize_url_for_duplicate_check(url: str) -> str:
     중복 검사를 위해 URL을 정규화합니다.
     페이지네이션 파라미터(pageIndex, pgno, fetchStart 등)를 제거하여
     같은 게시물을 가리키는 URL을 동일하게 처리합니다.
-    
+
     예:
     - 입력: 'https://www.sd.go.kr/main/selectBbsNttView.do?bbsNo=183&nttNo=353515&pageIndex=1'
     - 출력: 'https://www.sd.go.kr/main/selectBbsNttView.do?bbsNo=183&nttNo=353515'
-    
+
     Args:
         url: 원본 URL
-    
+
     Returns:
         정규화된 URL
     """
     if not url:
         return url
-    
+
     try:
         parsed = urlparse(url)
         query_params = parse_qs(parsed.query, keep_blank_values=True)
-        
+
         # 페이지네이션 관련 파라미터 제거
         pagination_params = ['pageIndex', 'pgno', 'page', 'fetchStart', 'pageUnit', 'nttShowPd']
         for param in pagination_params:
             query_params.pop(param, None)
-        
+
         # 정규화된 쿼리 문자열 생성
         normalized_query = urlencode(query_params, doseq=True)
         normalized_url = urlunparse(parsed._replace(query=normalized_query))
-        
+
         return normalized_url
     except Exception as e:
         logger.warning(f"URL 정규화 실패: {url}, 오류: {e}")
         return url  # 정규화 실패 시 원본 반환
 
 
-def get_location_code(office_name: str) -> str:
-    """office 이름으로 행정구역코드 반환"""
-    location_map = {
-        '성동구청': '1120000000',
-        '강남구청': '1168000000',
-        '서울시청': '1100000000',
-        '서울특별시청': '1100000000',
-    }
-    return location_map.get(office_name, '1100000000')  # 기본값: 서울시
-
-
 async def get_crawling_site_id(
     db: AsyncSession,
     office_name: str,
     url: str
-) -> Optional[int]:
+) -> tuple[Optional[int], Optional[str]]:
     """
-    office_name과 url로 crawling_site_id를 찾습니다.
-    
+    office_name과 url로 crawling_site_id와 region_name을 찾습니다.
+
     Args:
         db: 데이터베이스 세션
         office_name: 사이트 이름 (예: '성동구청', '서울시청')
         url: 크롤링된 URL
-    
+
     Returns:
-        crawling_site_id 또는 None
+        (crawling_site_id, region_name) 튜플 또는 (None, None)
     """
     if not office_name or not url:
-        return None
-    
+        return None, None
+
     parsed = urlparse(url)
     netloc = parsed.netloc
     path = parsed.path
     query = parsed.query
-    
+
     try:
-        # 1. SourceSite에서 office_name으로 찾기
-        source_site_stmt = select(SourceSite.id).where(
+        # 1. SourceSite에서 office_name으로 찾기 (region_name도 함께 조회)
+        source_site_stmt = select(SourceSite.id, SourceSite.region_name).where(
             or_(
                 SourceSite.name == office_name,
                 SourceSite.name.like(f'%{office_name}%')
             )
         )
         source_site_result = await db.execute(source_site_stmt)
-        source_site_id = source_site_result.scalar_one_or_none()
-        
-        if not source_site_id:
+        source_site_row = source_site_result.first()
+
+        if not source_site_row:
             logger.warning(f"SourceSite를 찾을 수 없습니다: {office_name}")
-            return None
-        
+            return None, None
+
+        source_site_id, region_name = source_site_row
+
         # 2. CrawlingSite 찾기 (URL 패턴 매칭)
         crawling_site_stmt = select(CrawlingSite.id).where(
             CrawlingSite.site_id == source_site_id
         )
-        
+
         # 공지사항 URL 패턴 매칭
         if 'sd.go.kr' in netloc:
             # 성동구청 공지사항: selectBbsNttList.do?bbsNo=183&key=1472
@@ -208,20 +199,20 @@ async def get_crawling_site_id(
                     CrawlingSite.is_active == True
                 )
             )
-        
+
         crawling_site_result = await db.execute(crawling_site_stmt.limit(1))
         crawling_site_id = crawling_site_result.scalar_one_or_none()
-        
+
         if crawling_site_id:
-            logger.debug(f"crawling_site_id 찾음: {crawling_site_id} (office={office_name}, url={url})")
+            logger.debug(f"crawling_site_id 찾음: {crawling_site_id} (office={office_name}, url={url}, region_name={region_name})")
         else:
             logger.warning(f"crawling_site_id를 찾을 수 없습니다: office={office_name}, url={url}")
-        
-        return crawling_site_id
-        
+
+        return crawling_site_id, region_name
+
     except Exception as e:
         logger.error(f"crawling_site_id 조회 중 오류: {e}")
-        return None
+        return None, None
 
 
 async def save_crawling_results_to_db(
@@ -230,11 +221,12 @@ async def save_crawling_results_to_db(
 ) -> Dict:
     """
     크롤링 결과 JSON 파일을 읽어서 DB에 저장합니다.
-    
+    커밋은 호출하는 쪽에서 처리합니다.
+
     Args:
         db: 데이터베이스 세션
         json_file_path: JSON 파일 경로 (None이면 기본 경로 사용)
-    
+
     Returns:
         저장 결과 딕셔너리
     """
@@ -242,7 +234,7 @@ async def save_crawling_results_to_db(
     if not json_file_path:
         script_dir = Path(__file__).parent.resolve()
         json_file_path = str(script_dir / 'data' / 'extracted_contents_with_content.json')
-    
+
     # JSON 파일 읽기
     try:
         with open(json_file_path, 'r', encoding='utf-8') as f:
@@ -265,10 +257,10 @@ async def save_crawling_results_to_db(
             "skipped_count": 0,
             "error_count": 0
         }
-    
+
     logger.info(f"📁 JSON 파일 로드 완료: {json_file_path}")
     logger.info(f"📊 총 항목 수: {len(data)}")
-    
+
     # 1단계: 유효한 항목만 필터링 및 URL 추출
     valid_items = []
     skipped_reasons = {
@@ -276,9 +268,9 @@ async def save_crawling_results_to_db(
         'no_url': 0,
         'duplicate_in_json': 0
     }
-    
+
     seen_urls_in_json = set()  # JSON 내 중복 체크
-    
+
     for idx, item in enumerate(data, 1):
         # extraction_status가 'failed' 또는 'error'인 경우 건너뛰기
         extraction_status = item.get('extraction_status', '')
@@ -286,24 +278,24 @@ async def save_crawling_results_to_db(
             skipped_reasons['extraction_failed'] += 1
             logger.debug(f"[{idx}/{len(data)}] 건너뛰기: extraction_status='{extraction_status}'")
             continue
-        
+
         url = item.get('url', '')
         if not url:
             skipped_reasons['no_url'] += 1
             logger.warning(f"[{idx}/{len(data)}] 건너뛰기: url이 없습니다")
             continue
-        
+
         # JSON 내 중복 체크
         if url in seen_urls_in_json:
             skipped_reasons['duplicate_in_json'] += 1
             logger.debug(f"[{idx}/{len(data)}] 건너뛰기: JSON 내 중복 URL: {url[:80]}...")
             continue
-        
+
         seen_urls_in_json.add(url)
         valid_items.append((idx, item))
-    
+
     logger.info(f"📋 유효한 항목: {len(valid_items)}개 (건너뛰기: extraction_failed={skipped_reasons['extraction_failed']}, no_url={skipped_reasons['no_url']}, duplicate_in_json={skipped_reasons['duplicate_in_json']})")
-    
+
     if not valid_items:
         logger.warning("저장할 유효한 항목이 없습니다.")
         return {
@@ -314,42 +306,42 @@ async def save_crawling_results_to_db(
             "error_count": 0,
             "errors": []
         }
-    
+
     # 2단계: 배치로 중복 URL 조회 (DB에 이미 존재하는지)
     # URL 정규화: 페이지네이션 파라미터 제거하여 같은 게시물을 동일하게 처리
     valid_urls = [item['url'] for _, item in valid_items]
     normalized_valid_urls = [normalize_url_for_duplicate_check(url) for url in valid_urls]
-    
+
     # DB에서 모든 origin_url을 가져와서 정규화하여 비교
     all_announcements_stmt = select(Announcement.origin_url)
     all_announcements_result = await db.execute(all_announcements_stmt)
     all_existing_urls = all_announcements_result.scalars().all()
     normalized_existing_urls = {normalize_url_for_duplicate_check(url) for url in all_existing_urls if url}
-    
+
     # 정규화된 URL로 중복 체크
     existing_urls_set = set()
     for idx, (original_url, normalized_url) in enumerate(zip(valid_urls, normalized_valid_urls)):
         if normalized_url in normalized_existing_urls:
             existing_urls_set.add(original_url)  # 원본 URL을 set에 추가 (나중에 비교 시 사용)
-    
+
     logger.info(f"🔍 DB 중복 체크 완료: {len(existing_urls_set)}개 URL이 이미 DB에 존재 (정규화된 URL 기준)")
-    
+
     saved_count = 0
     skipped_count = sum(skipped_reasons.values())
     error_count = 0
     errors = []
-    
+
     # 3단계: 유효한 항목 처리
     for idx, item in valid_items:
         try:
             url = item.get('url', '')
-            
+
             # DB 중복 확인
             if url in existing_urls_set:
                 skipped_count += 1
                 logger.info(f"[{idx}/{len(data)}] 건너뛰기: 이미 DB에 존재하는 URL: {url[:80]}...")
                 continue
-            
+
             office = item.get('office', '')
             title = item.get('title', '')
             content = item.get('content') or item.get('html_content', '')
@@ -359,20 +351,25 @@ async def save_crawling_results_to_db(
             thumbnail_url = item.get('thumbnail_url')
             posted_at = item.get('posted_at') or item.get('date', '')
             attachments = item.get('attachments', [])
-            
-            # crawling_site_id 찾기
-            crawling_site_id = await get_crawling_site_id(db, office, url)
-            
+
+            # crawling_site_id와 region_name 찾기 (한 번의 조회로 처리)
+            crawling_site_id, region_name = await get_crawling_site_id(db, office, url)
+
             # location_code 찾기
             if not location:
-                location = get_location_code(office)
-            
+                if region_name:
+                    # region_name을 region_code로 변환
+                    from ..announcements.service import get_region_code_by_name
+                    location = await get_region_code_by_name(db, region_name)
+                else:
+                    logger.warning(f"region_name을 찾을 수 없습니다: {office}")
+
             # content_hash 생성
             content_hash = generate_content_hash(content)
-            
+
             # 날짜 파싱
             posted_at_dt = parse_date(posted_at)
-            
+
             # Announcement 객체 생성
             announcement = Announcement(
                 crawlsite_id=crawling_site_id,
@@ -390,10 +387,10 @@ async def save_crawling_results_to_db(
                 status='PENDING',  # GPU 서버 키워드 분류 완료까지 대기 상태
                 view_count=0
             )
-            
+
             db.add(announcement)
             await db.flush()  # ID 생성
-            
+
             # Attachment 객체 생성
             if attachments and isinstance(attachments, list):
                 for att in attachments:
@@ -404,7 +401,7 @@ async def save_crawling_results_to_db(
                         # s3_key를 local_path에 저장
                         s3_key = att.get('s3_key')
                         local_path = s3_key if s3_key else att.get('local_path')
-                        
+
                         # file_type 추출 (파일 확장자로부터)
                         file_type = None
                         if file_name:
@@ -417,7 +414,7 @@ async def save_crawling_results_to_db(
                                     file_type = ext[1:].lower()
                             except Exception:
                                 pass
-                        
+
                         # file_type이 없으면 file_url에서 추출 시도
                         if not file_type and file_url:
                             try:
@@ -429,7 +426,7 @@ async def save_crawling_results_to_db(
                                     file_type = ext[1:].lower()
                             except Exception:
                                 pass
-                        
+
                         if file_url:
                             attachment = Attachment(
                                 announcement_id=announcement.id,
@@ -439,11 +436,11 @@ async def save_crawling_results_to_db(
                                 local_path=local_path if local_path else None
                             )
                             db.add(attachment)
-            
+
             saved_count += 1
             if saved_count % 10 == 0 or idx % 20 == 0:
                 logger.info(f"[{idx}/{len(data)}] 진행 중... (저장: {saved_count}, 건너뛰기: {skipped_count})")
-            
+
         except IntegrityError as e:
             await db.rollback()
             error_count += 1
@@ -458,23 +455,10 @@ async def save_crawling_results_to_db(
             errors.append(f"항목 {idx}: {error_msg}")
             logger.error(f"[{idx}/{len(data)}] {error_msg}", exc_info=True)
             continue
-    
-    # 최종 커밋
-    try:
-        await db.commit()
-        logger.info(f"✅ DB 저장 완료: 저장={saved_count}, 건너뛰기={skipped_count}, 오류={error_count}")
-    except Exception as e:
-        await db.rollback()
-        logger.error(f"커밋 실패: {e}")
-        return {
-            "success": False,
-            "error": f"커밋 실패: {e}",
-            "saved_count": 0,
-            "skipped_count": skipped_count,
-            "error_count": error_count + len(data) - saved_count - skipped_count,
-            "errors": errors[:10]  # 최대 10개만
-        }
-    
+
+    # 커밋은 호출하는 쪽에서 처리
+    logger.info(f"✅ DB 저장 완료 (커밋 대기): 저장={saved_count}, 건너뛰기={skipped_count}, 오류={error_count}")
+
     return {
         "success": True,
         "message": f"DB 저장 완료: {saved_count}개 저장, {skipped_count}개 건너뛰기, {error_count}개 오류",
