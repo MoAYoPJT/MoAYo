@@ -10,11 +10,16 @@ import {
   Image,
   Input,
   Separator,
+  Icon,
 } from '@chakra-ui/react';
-import { FaHeart, FaCommentDots } from 'react-icons/fa';
+import { FaHeart } from 'react-icons/fa';
 import { LuPencil, LuTrash2 } from 'react-icons/lu';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import DeleteConfirmModal from '@/components/common/modal/DeleteConfirmModal';
+import {
+  PostLikeStat,
+  PostCommentStat,
+} from '@/components/features/community/PostReactionStat';
 import {
   getPostDetail,
   deletePost,
@@ -22,6 +27,8 @@ import {
   getCommentsByPost,
   updateComment,
   deleteComment,
+  likePost,
+  unlikePost,
   type PostDetailResponse,
   type CommentResponse,
 } from '@/api/community';
@@ -239,6 +246,41 @@ const CommunityPostDetailPage = () => {
     setCommentToDelete(null);
   };
 
+  // 좋아요 클릭 핸들러
+  const handleLikeClick = async () => {
+    if (!postData || !postId) return;
+
+    const wasLiked = postData.is_liked;
+    const previousLikesCount = postData.likes_count;
+
+    // Optimistic update: 즉시 UI 업데이트
+    setPostData({
+      ...postData,
+      is_liked: !wasLiked,
+      likes_count: wasLiked ? previousLikesCount - 1 : previousLikesCount + 1,
+    });
+
+    try {
+      if (wasLiked) {
+        await unlikePost(Number(postId));
+      } else {
+        await likePost(Number(postId));
+      }
+      // 성공 시 최신 데이터로 업데이트
+      const updatedPostData = await getPostDetail(Number(postId));
+      setPostData(updatedPostData);
+    } catch (error) {
+      console.error('좋아요 처리 실패:', error);
+      // 실패 시 이전 상태로 롤백
+      setPostData({
+        ...postData,
+        is_liked: wasLiked,
+        likes_count: previousLikesCount,
+      });
+      alert('좋아요 처리에 실패했습니다. 다시 시도해주세요.');
+    }
+  };
+
   return (
     <Container maxW="4xl" pt={10} pb={28}>
       <VStack align="stretch" gap={0}>
@@ -303,9 +345,19 @@ const CommunityPostDetailPage = () => {
                   {postData.username}
                 </Text>
               </HStack>
-              <Text textStyle="body-sm" color="gray.500">
-                {formatDate(postData.created_at)}
-              </Text>
+              <HStack gap={2} align="center">
+                <Text textStyle="body-sm" color="gray.500">
+                  조회 {postData.views_count}
+                </Text>
+                <Text textStyle="body-sm" color="gray.500">
+                  {formatDate(postData.created_at)}
+                </Text>
+                {postData.is_edited && (
+                  <Text textStyle="body-sm" color="gray.400">
+                    수정됨
+                  </Text>
+                )}
+              </HStack>
             </HStack>
           </VStack>
         </Box>
@@ -349,18 +401,12 @@ const CommunityPostDetailPage = () => {
         {/* 좋아요/댓글 수 */}
         <Box px={{ base: 4, md: 8 }} pb={2}>
           <HStack gap={6}>
-            <HStack gap={2} cursor="pointer" _hover={{ color: 'red.500' }}>
-              <FaHeart size={18} />
-              <Text textStyle="body-md" color="gray.600">
-                {postData.likes_count}
-              </Text>
-            </HStack>
-            <HStack gap={2}>
-              <FaCommentDots size={18} color="gray" />
-              <Text textStyle="body-md" color="gray.600">
-                {postData.comments_count}
-              </Text>
-            </HStack>
+            <PostLikeStat
+              count={postData.likes_count}
+              isActive={postData.is_liked}
+              onClick={handleLikeClick}
+            />
+            <PostCommentStat count={postData.comments_count} />
           </HStack>
         </Box>
 
@@ -540,7 +586,7 @@ const CommunityPostDetailPage = () => {
                         cursor="pointer"
                         _hover={{ color: 'red.500' }}
                       >
-                        <FaHeart size={14} />
+                        <Icon as={FaHeart} boxSize="3.5" color="gray.300" />
                         <Text textStyle="body-sm" color="gray.500">
                           {comment.likes_count}
                         </Text>

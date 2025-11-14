@@ -15,6 +15,7 @@ export type PostDetailResponse = {
   views_count: number;
   is_notice: boolean;
   is_edited: boolean;
+  is_liked: boolean;
   username: string;
   profile_image_url: string;
   topic_name: string;
@@ -170,5 +171,41 @@ export const deleteComment = async (
   commentId: number
 ): Promise<CommentDeleteResponse> => {
   return deleteRequest<CommentDeleteResponse>(`/community/comments/${commentId}`);
+};
+
+// 게시글 좋아요 응답 타입
+export type PostLikeResponse = {
+  post_id: number;
+  user_id: number;
+  created_at: string;
+};
+
+// 게시글 좋아요 취소 응답 타입
+export type SimpleMessage = {
+  message: string;
+};
+
+/**
+ * 게시글 좋아요
+ *
+ * @param postId - 좋아요할 게시글 ID
+ * @returns Promise<PostLikeResponse> - 좋아요 정보
+ */
+export const likePost = async (
+  postId: number
+): Promise<PostLikeResponse> => {
+  return postRequest<PostLikeResponse, never>(`/community/posts/${postId}/like`);
+};
+
+/**
+ * 게시글 좋아요 취소
+ *
+ * @param postId - 좋아요 취소할 게시글 ID
+ * @returns Promise<SimpleMessage> - 취소 결과 메시지
+ */
+export const unlikePost = async (
+  postId: number
+): Promise<SimpleMessage> => {
+  return deleteRequest<SimpleMessage>(`/community/posts/${postId}/like`);
 };
 
