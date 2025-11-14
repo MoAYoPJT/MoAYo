@@ -27,6 +27,7 @@ import CommunityListPage from '../pages/Community';
 import CommunityPostDetailPage from '../pages/Community/Posts/Detail';
 import CommunityTopicsPage from '../pages/Community/Topics';
 import CommunityPostNewPage from '../pages/Community/Posts/New';
+import CommunityPostEditPage from '../pages/Community/Posts/Edit';
 import CommunityTopicFeedPage from '../pages/Community/TopicFeed';
 import TopicPostsList from '../pages/Community/TopicFeed/TopicPostsList';
 import TopicPostDetailRoute from '../pages/Community/TopicFeed/TopicPostDetailRoute';
@@ -75,6 +76,10 @@ const AppRouter = () => {
       <Route
         path="/community/posts/:postId"
         element={<CommunityPostDetailPage />}
+      />
+      <Route
+        path="/community/posts/:postId/edit"
+        element={<CommunityPostEditPage />}
       />
       <Route path="/community/topics" element={<CommunityTopicsPage />} />
       <Route

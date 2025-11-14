@@ -1,4 +1,4 @@
-import { getRequest } from './requests';
+import { getRequest, patchRequest } from './requests';
 
 export interface CommunityPostAttachment {
   id: number;
@@ -69,5 +69,69 @@ export const getCommunityPosts = async ({
 
   return await getRequest<CommunityPostsResponse>(
     `/community/posts?${params.toString()}`
+  );
+};
+
+export interface UpdateCommunityPostParams {
+  topic_id?: number;
+  title?: string;
+  content?: string;
+  announcement_id?: number | null;
+  insert_files?: File[];
+  delete_files?: number[];
+}
+
+/**
+ * 게시글 수정
+ * @param post_id 수정할 게시글 ID
+ * @param params 수정할 게시글 정보
+ * @returns 수정된 게시글 정보
+ */
+export const updateCommunityPost = async (
+  post_id: number,
+  params: UpdateCommunityPostParams
+): Promise<CommunityPostItem> => {
+  const formData = new FormData();
+
+  // 선택적 필드 추가
+  if (params.topic_id !== undefined) {
+    formData.append('topic_id', String(params.topic_id));
+  }
+  if (params.title !== undefined) {
+    formData.append('title', params.title);
+  }
+  if (params.content !== undefined) {
+    formData.append('content', params.content);
+  }
+  if (params.announcement_id !== undefined) {
+    if (params.announcement_id === null) {
+      formData.append('announcement_id', '');
+    } else {
+      formData.append('announcement_id', String(params.announcement_id));
+    }
+  }
+
+  // 파일 추가
+  if (params.insert_files && params.insert_files.length > 0) {
+    params.insert_files.forEach((file) => {
+      formData.append('insert_files', file);
+    });
+  }
+
+  // 삭제할 파일 ID 목록
+  if (params.delete_files && params.delete_files.length > 0) {
+    params.delete_files.forEach((fileId) => {
+      formData.append('delete_files', String(fileId));
+    });
+  }
+
+  return await patchRequest<CommunityPostItem>(
+    `/community/posts/${post_id}`,
+    formData,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    }
   );
 };
