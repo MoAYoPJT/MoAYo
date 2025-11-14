@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from ..announcements.models import Announcement
 from ..announcements.constants import AnnouncementStatus
 from ..keyword.models import Keyword
-from .models import CrawlLog
+from ..crawling.models import CrawlLog
 from .schemas import BatchClassifyItemResponse
 from ..announcements.exceptions import db_query_failed
 
