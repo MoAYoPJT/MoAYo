@@ -16,7 +16,6 @@ class AnnouncementItemResponse(BaseModel):
     title: str | None = None
     summary: str | None = None
     location: str | None = None
-    region_name: str | None = None
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     thumbnail_url: str | None = None
@@ -35,7 +34,6 @@ class NoticeSearchItem(BaseModel):
     title: str | None = None
     summary: str | None = None
     location: str | None = None
-    region_code: str | None = None
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     thumbnail_url: str | None = None
@@ -64,7 +62,6 @@ class AnnouncementDetailResponse(BaseModel):
     title: str | None = None
     content_text: str | None = None
     location: str | None = None
-    region_code: str | None = None
     origin_url: str
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
@@ -88,7 +85,7 @@ class AnnouncementDetailResponse(BaseModel):
 
 
 class AnnouncementSearchRequest(BaseModel):
-    keyword: constr(min_length=0, max_length=100)
+    find: Optional[constr(min_length=0, max_length=100)] = Field(default="", description="검색어")
     search_type: AnnouncementSearchType = AnnouncementSearchType.TITLE_AND_CONTENT
     page: int = Field(1, ge=1)
     page_size: int = Field(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
@@ -99,7 +96,7 @@ class AnnouncementSearchRequest(BaseModel):
 
 
 class AnnouncementSearchResponse(BaseModel):
-    keyword: str
+    find: str = Field(..., description="검색어 (빈 문자열일 수 있음)")
     search_type: AnnouncementSearchType
     sort_by: AnnouncementSortType
     keyword_ids: Optional[List[int]] = Field(

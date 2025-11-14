@@ -208,5 +208,7 @@ async def _build_comment_response(comment: Comment) -> CommentResponse:
         parent_comment_id=comment.parent_comment_id,
         username=comment.user.username,
         profile_image_url=comment.user.profile_image.image_url if comment.user.profile_image else None,
+        experience_level=comment.user.experience_level,
+        reliability_score=comment.user.reliability_score,
         replies=replies
     )

@@ -7,6 +7,10 @@ RUN apk update \
     && apk add --no-cache \
         build-base \
         tzdata \
+        libxml2-dev \
+        libxslt-dev \
+        gcc \
+        musl-dev \
     && rm -rf /var/cache/apk/*
 
 ENV TZ=Asia/Seoul
