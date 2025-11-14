@@ -68,6 +68,8 @@ class PostResponse(BaseModel):
     # 작성자 정보
     username: str = Field(..., description="작성자 이름")
     profile_image_url: Optional[str] = Field(None, description="프로필 이미지 URL")
+    experience_level: int = Field(..., description="작성자 경험치/레벨")
+    reliability_score: int = Field(..., description="작성자 신뢰도/매너온도")
 
     # 주제 정보
     topic_name: str = Field(..., description="주제명")
