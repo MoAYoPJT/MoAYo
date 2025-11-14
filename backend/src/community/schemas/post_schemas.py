@@ -2,7 +2,7 @@
 커뮤니티 스키마 - 게시글 관련
 """
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 
 from pydantic import BaseModel, Field
 
@@ -12,7 +12,8 @@ __all__ = [
     "PostResponse",
     "PostListResponse",
     "PostPaginationMeta",
-    "PostLikeResponse"
+    "PostLikeResponse",
+    "PostAttachmentResponse"
 ]
 
 
@@ -21,7 +22,6 @@ class PostCreate(BaseModel):
     topic_id: int = Field(..., description="주제 ID")
     title: str = Field(..., min_length=1, max_length=200, description="제목")
     content: str = Field(..., min_length=1, description="내용")
-    image_url: Optional[str] = Field(None, description="이미지 URL")
     announcement_id: Optional[int] = Field(None, description="연결할 공지사항 ID")
 
     class Config:
@@ -29,25 +29,41 @@ class PostCreate(BaseModel):
             "example": {
                 "topic_id": 1,
                 "title": "게시글 제목",
-                "content": "게시글 내용입니다.",
-                "image_url": "https://example.com/image.jpg"
+                "content": "게시글 내용입니다."
             }
         }
 
 
 class PostUpdate(BaseModel):
     """게시글 수정 요청 스키마"""
+    topic_id: Optional[int] = Field(None, description="주제 ID (변경 시)")
     title: Optional[str] = Field(None, min_length=1, max_length=200, description="제목")
     content: Optional[str] = Field(None, min_length=1, description="내용")
-    image_url: Optional[str] = Field(None, description="이미지 URL")
+    announcement_id: Optional[int] = Field(None, description="연결할 공지사항 ID (None으로 설정하면 연결 해제)")
 
     class Config:
         json_schema_extra = {
             "example": {
+                "topic_id": 2,
                 "title": "수정된 제목",
-                "content": "수정된 내용입니다."
+                "content": "수정된 내용입니다.",
+                "announcement_id": 123
             }
         }
+
+
+class PostAttachmentResponse(BaseModel):
+    """게시글 첨부파일 응답 스키마"""
+    id: int = Field(..., description="첨부파일 ID")
+    file_url: str = Field(..., description="파일 URL")
+    filename: str = Field(..., description="파일명")
+    file_type: str = Field(..., description="파일 유형")
+    content_type: str = Field(..., description="MIME 타입")
+    file_size: int = Field(..., description="파일 크기 (bytes)")
+    created_at: datetime = Field(..., description="생성 시각")
+
+    class Config:
+        from_attributes = True
 
 
 class PostResponse(BaseModel):
@@ -57,13 +73,14 @@ class PostResponse(BaseModel):
     user_id: int = Field(..., description="작성자 ID")
     title: str = Field(..., description="제목")
     content: str = Field(..., description="내용")
-    image_url: Optional[str] = Field(None, description="이미지 URL")
+    attachments: List[PostAttachmentResponse] = Field(default_factory=list, description="첨부파일 목록")
     created_at: datetime = Field(..., description="생성 시각")
     likes_count: int = Field(..., description="좋아요 수")
     comments_count: int = Field(..., description="댓글 수")
     views_count: int = Field(..., description="조회 수")
     is_notice: bool = Field(..., description="공지글 여부")
     is_edited: bool = Field(..., description="수정 여부")
+    is_liked: bool = Field(False, description="현재 사용자가 좋아요를 눌렀는지 여부")
 
     # 작성자 정보
     username: str = Field(..., description="작성자 이름")

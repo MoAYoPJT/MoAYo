@@ -9,7 +9,8 @@ __all__ = [
     "TopicNotFoundException",
     "PostLikeAlreadyExistsException",
     "CommentLikeAlreadyExistsException",
-    "UnauthorizedActionException"
+    "UnauthorizedActionException",
+    "FileUploadException"
 ]
 
 
@@ -64,4 +65,13 @@ class UnauthorizedActionException(HTTPException):
         super().__init__(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"이 작업을 수행할 권한이 없습니다: {action}"
+        )
+
+
+class FileUploadException(HTTPException):
+    """파일 업로드 실패인 경우"""
+    def __init__(self, filename: str, reason: str):
+        super().__init__(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"파일 업로드 실패: {filename} - {reason}"
         )
