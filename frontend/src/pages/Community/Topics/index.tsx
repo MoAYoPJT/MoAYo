@@ -77,7 +77,7 @@ const CommunityTopicsPage = () => {
         type: 'success',
         title: '관심 토픽이 저장되었습니다.',
       });
-      navigate('/community');
+    navigate('/community');
     } catch (error) {
       console.error('관심 토픽 저장 실패:', error);
       toaster.create({
@@ -112,18 +112,18 @@ const CommunityTopicsPage = () => {
             </Text>
           </Center>
         ) : (
-          <Box
-            display="grid"
-            gridTemplateColumns={{
-              base: 'repeat(3, 100px)',
-              md: 'repeat(4, 100px)',
-            }}
-            justifyContent="center"
-            columnGap="80px"
-            rowGap="50px"
-          >
+        <Box
+          display="grid"
+          gridTemplateColumns={{
+            base: 'repeat(3, 100px)',
+            md: 'repeat(4, 100px)',
+          }}
+          justifyContent="center"
+          columnGap="80px"
+          rowGap="50px"
+        >
             {topics.map((topic) => {
-              const isSelected = selectedTopics.has(topic.id);
+            const isSelected = selectedTopics.has(topic.id);
               const topicMeta = COMMUNITY_TOPICS.find(
                 (meta) => meta.name === topic.name
               );
@@ -131,52 +131,52 @@ const CommunityTopicsPage = () => {
               const interestCount =
                 topic.interest_count ?? topicMeta?.postCount ?? 0;
 
-              return (
-                <VStack
-                  key={topic.id}
-                  gap={2}
-                  cursor="pointer"
-                  onClick={() => handleTopicClick(topic.id)}
-                  transition="all 0.2s"
-                  _hover={{
-                    transform: 'translateY(-2px)',
-                  }}
+            return (
+              <VStack
+                key={topic.id}
+                gap={2}
+                cursor="pointer"
+                onClick={() => handleTopicClick(topic.id)}
+                transition="all 0.2s"
+                _hover={{
+                  transform: 'translateY(-2px)',
+                }}
                   align="center"
-                >
-                  <Image
+              >
+                <Image
                     src={iconSrc}
-                    alt={topic.name}
-                    w="100px"
-                    h="100px"
-                    objectFit="cover"
-                    rounded="full"
-                    bg={isSelected ? 'orange.400' : 'gray.100'}
-                    transition="all 0.2s"
-                    filter={isSelected ? 'none' : 'opacity(0.3)'}
-                    opacity={isSelected ? 1 : 0.7}
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
+                  alt={topic.name}
+                  w="100px"
+                  h="100px"
+                  objectFit="cover"
+                  rounded="full"
+                  bg={isSelected ? 'orange.400' : 'gray.100'}
+                  transition="all 0.2s"
+                  filter={isSelected ? 'none' : 'opacity(0.3)'}
+                  opacity={isSelected ? 1 : 0.7}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
                   <VStack gap={0} align="center" textAlign="center">
-                    <Text
-                      textStyle="body-md"
-                      fontWeight="600"
-                      color={isSelected ? 'gray.700' : 'gray.400'}
-                    >
-                      {topic.name}
-                    </Text>
-                    <Text
-                      textStyle="body-sm"
-                      color={isSelected ? 'gray.500' : 'gray.400'}
-                    >
+                  <Text
+                    textStyle="body-md"
+                    fontWeight="600"
+                    color={isSelected ? 'gray.700' : 'gray.400'}
+                  >
+                    {topic.name}
+                  </Text>
+                  <Text
+                    textStyle="body-sm"
+                    color={isSelected ? 'gray.500' : 'gray.400'}
+                  >
                       관심 {interestCount.toLocaleString()}명
-                    </Text>
-                  </VStack>
+                  </Text>
                 </VStack>
-              );
-            })}
-          </Box>
+              </VStack>
+            );
+          })}
+        </Box>
         )}
 
         {errorMessage && !isLoading && (
