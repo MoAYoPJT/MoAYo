@@ -19,6 +19,8 @@ from .users.router import router as users
 from .admin.router import router as admin
 from .announcements.router import router as announcements
 from .bookmark.router import router as bookmark
+from .gpu.router import router as gpu
+
 from .keyword.router import router as keyword
 from .crawling.router import router as crawling
 from .crawling.scheduler import init_scheduler, start_scheduler, load_schedules_from_json
@@ -113,6 +115,7 @@ app.include_router(users, prefix="/api/users", tags=["users"])
 app.include_router(admin, prefix="/api/admin", tags=["admin"])
 app.include_router(announcements, prefix="/api/announcements", tags=["announcements"])
 app.include_router(bookmark, prefix="/api/bookmark", tags=["bookmark"])
+app.include_router(gpu, prefix="/api/gpu", tags=["gpu"])
 app.include_router(keyword, prefix="/api/notifications", tags=["keywords"])
 app.include_router(crawling, prefix="/api/crawling", tags=["crawling"])
 app.include_router(community, prefix="/api/community", tags=["community"])
