@@ -94,8 +94,18 @@ def select_columns_for_list():
     )
 
 
-def _build_search_filter(keyword: str, search_type: AnnouncementSearchType):
-    pattern = f"%{keyword}%"
+def _build_search_filter(find: str, search_type: AnnouncementSearchType):
+    """
+    검색어와 검색 타입에 따라 필터 조건을 생성합니다.
+    
+    Args:
+        find: 검색어
+        search_type: 검색할 필드 유형
+    
+    Returns:
+        SQLAlchemy 필터 조건
+    """
+    pattern = f"%{find}%"
 
     if search_type == AnnouncementSearchType.TITLE:
         return Announcement.title.ilike(pattern)
@@ -174,7 +184,7 @@ async def fetch_latest_by_type(
 
 async def search_announcements(
     db: AsyncSession,
-    keyword: str,
+    find: str,
     search_type: AnnouncementSearchType,
     sort_by: AnnouncementSortType,
     page: int,
@@ -187,7 +197,7 @@ async def search_announcements(
     
     Args:
         db: 데이터베이스 세션
-        keyword: 검색어 (빈 문자열이면 검색어 필터 미적용)
+        find: 검색어 (빈 문자열이면 검색어 필터 미적용)
         search_type: 검색할 필드 유형 (title, content, title_content, origin_url)
         sort_by: 정렬 기준 (recent: 최신순, popular: 조회수순)
         page: 페이지 번호 (1부터 시작)
@@ -201,7 +211,7 @@ async def search_announcements(
     Returns:
         AnnouncementSearchResponse: 검색 결과와 페이지네이션 메타데이터
     """
-    keyword = keyword.strip()
+    find = find.strip()
     normalized_keyword_ids: Optional[list[int]] = None
     if keyword_ids:
         normalized_keyword_ids = list(dict.fromkeys(int(kid) for kid in keyword_ids))
@@ -209,8 +219,8 @@ async def search_announcements(
             normalized_keyword_ids = None
 
     logger.info(
-        "공지/행사 검색 요청: keyword=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s, announcement_type=%s",
-        keyword,
+        "공지/행사 검색 요청: find=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s, announcement_type=%s",
+        find,
         search_type.value,
         sort_by.value,
         page,
@@ -220,8 +230,8 @@ async def search_announcements(
     )
 
     filter_conditions = []
-    if keyword:
-        filter_conditions.append(_build_search_filter(keyword, search_type))
+    if find:
+        filter_conditions.append(_build_search_filter(find, search_type))
 
     if sort_by == AnnouncementSortType.POPULAR:
         recent_year_filter = Announcement.posted_at >= func.now() - text("INTERVAL '1 year'")
@@ -267,8 +277,8 @@ async def search_announcements(
         rows = (await db.execute(list_stmt)).mappings().all()
     except SQLAlchemyError as exc:
         logger.exception(
-            "공지/행사 검색 중 DB 오류 발생: keyword=%s, search_type=%s",
-            keyword,
+            "공지/행사 검색 중 DB 오류 발생: find=%s, search_type=%s",
+            find,
             search_type.value,
         )
         raise db_query_failed("검색 중 데이터베이스 오류가 발생했습니다.") from exc
@@ -288,15 +298,15 @@ async def search_announcements(
     ]
 
     logger.info(
-        "공지/행사 검색 성공: keyword=%s, type=%s, returned=%d, total=%d",
-        keyword,
+        "공지/행사 검색 성공: find=%s, type=%s, returned=%d, total=%d",
+        find,
         search_type.value,
         len(items),
         total,
     )
 
     return AnnouncementSearchResponse(
-        keyword=keyword,
+        find=find,
         search_type=search_type,
         keyword_ids=normalized_keyword_ids,
         sort_by=sort_by,
