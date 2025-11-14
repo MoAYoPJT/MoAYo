@@ -264,11 +264,11 @@ const CommunityPostDetailPage = () => {
                   size="xs"
                   w="auto"
                   h="28px"
-                  px={2}
+                  px={1}
                 >
                   <HStack gap={1}>
                     <LuPencil size={12} />
-                    <Text fontSize="xs">수정하기</Text>
+                    <Text fontSize="xs">수정</Text>
                   </HStack>
                 </BaseButton>
                 <BaseButton
@@ -278,12 +278,12 @@ const CommunityPostDetailPage = () => {
                   size="xs"
                   w="auto"
                   h="28px"
-                  px={2}
+                  px={1}
                   disabled={isDeleting}
                 >
                   <HStack gap={1} color="red.500">
                     <LuTrash2 size={12} />
-                    <Text fontSize="xs">삭제하기</Text>
+                    <Text fontSize="xs">삭제</Text>
                   </HStack>
                 </BaseButton>
               </HStack>
@@ -414,7 +414,7 @@ const CommunityPostDetailPage = () => {
               comments.map((comment, index) => (
                 <Box key={comment.id}>
                   <VStack align="stretch" gap={3} py={4}>
-                    <HStack gap={3} align="center" justify="space-between">
+                    <HStack gap={3} align="flex-end" justify="space-between">
                       <HStack gap={3} align="center">
                         <Avatar.Root size="sm" bg="gray.100">
                           {comment.profile_image_url ? (
@@ -425,20 +425,22 @@ const CommunityPostDetailPage = () => {
                           ) : null}
                           <Avatar.Fallback name={comment.username} />
                         </Avatar.Root>
-                        <Text
-                          textStyle="body-md"
-                          fontWeight="600"
-                          color="gray.700"
-                        >
-                          {comment.username}
-                        </Text>
-                        <Text textStyle="body-sm" color="gray.500">
-                          {formatCommentDate(comment.created_at)}
-                        </Text>
+                        <VStack align="stretch" gap={0}>
+                          <Text
+                            textStyle="body-md"
+                            fontWeight="600"
+                            color="gray.700"
+                          >
+                            {comment.username}
+                          </Text>
+                          <Text fontSize="xs" color="gray.400" mt="-4px">
+                            {formatCommentDate(comment.created_at)}
+                          </Text>
+                        </VStack>
                       </HStack>
                       {/* 본인 댓글인 경우 수정/삭제 버튼 표시 */}
                       {currentUserId === comment.user_id && (
-                        <HStack gap={0}>
+                        <HStack gap={0} justify="flex-end">
                           {editingCommentId === comment.id ? (
                             <>
                               <BaseButton
