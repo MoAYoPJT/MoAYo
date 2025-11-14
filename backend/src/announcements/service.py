@@ -32,6 +32,7 @@ from .constants import (
     AnnouncementType,
     AnnouncementSearchType,
     AnnouncementSortType,
+    AnnouncementStatus,
 )
 from .exceptions import db_query_failed, announcement_not_found
 
@@ -136,6 +137,7 @@ async def fetch_latest_by_type(
         select(*SELECT_COLUMNS)
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == a_type.value)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
 
     # 지역 필터 추가
@@ -202,6 +204,9 @@ async def search_announcements(
     )
 
     filter_conditions = []
+    # PUBLISHED 상태만 조회
+    filter_conditions.append(Announcement.status == AnnouncementStatus.PUBLISHED.value)
+
     if keyword:
         filter_conditions.append(_build_search_filter(keyword, search_type))
 
@@ -328,7 +333,7 @@ async def search_notice(
     # 총 개수 조회
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.NOTICE.value
-    )
+    ).where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     if region_code:
         count_stmt = count_stmt.where(Announcement.location == region_code)
 
@@ -339,6 +344,7 @@ async def search_notice(
         select(*NOTICE_SELECT_COLUMNS)
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == AnnouncementType.NOTICE.value)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
 
     # 지역 필터 추가
@@ -423,7 +429,7 @@ async def search_festival(
 
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.FESTIVAL.value
-    )
+    ).where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     if region_name:
         count_stmt = count_stmt.where(Announcement.location == region_name)
 
@@ -433,6 +439,7 @@ async def search_festival(
         select(*FESTIVAL_SELECT_COLUMNS)
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.announcement_type == AnnouncementType.FESTIVAL.value)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
 
     # 지역 필터 추가
@@ -511,6 +518,7 @@ async def get_announcement_detail(
         )
         .outerjoin(RC, RC.region_code == Announcement.location)
         .where(Announcement.id == announcement_id)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
 
     try:
