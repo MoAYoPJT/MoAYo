@@ -27,14 +27,9 @@ import {
   type CommunityPostItem,
   type CommunityPostsMeta,
 } from '@/api/communityPosts';
+import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 
 const PAGE_SIZE = 10;
-
-const hotTopics: HotTopicItem[] = COMMUNITY_TOPICS.slice(0, 5).map((topic) => ({
-  id: topic.id,
-  name: topic.name,
-  href: `/community?topic=${topic.id}`,
-}));
 
 const CommunityListPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
@@ -42,6 +37,8 @@ const CommunityListPage = () => {
   const [isMyTopicsLoading, setIsMyTopicsLoading] = useState(true);
   const [myTopicsError, setMyTopicsError] = useState<string | null>(null);
   const authUser = useAuthStore((state) => state.user);
+  const { topics: streamedHotTopics, lastUpdatedAt: hotTopicsUpdatedAt } =
+    useHotTopicsStream();
   const myTopicIds = useMemo(
     () => myTopics.map((topic) => topic.id),
     [myTopics]
@@ -54,6 +51,30 @@ const CommunityListPage = () => {
     page_size: PAGE_SIZE,
     total: 0,
   });
+
+  const hotTopicItems = useMemo<HotTopicItem[]>(() => {
+    if (streamedHotTopics.length > 0) {
+      return streamedHotTopics.slice(0, 5).map((topic) => ({
+        id: topic.topic_id,
+        name: topic.topic_name,
+        rank: topic.rank,
+        href: `/community/topics/${topic.topic_id}`,
+      }));
+    }
+    return COMMUNITY_TOPICS.slice(0, 5).map((topic) => ({
+      id: topic.id,
+      name: topic.name,
+      href: `/community/topics/${topic.id}`,
+    }));
+  }, [streamedHotTopics]);
+
+  const hotTopicsUpdatedLabel = useMemo(() => {
+    if (!hotTopicsUpdatedAt) return null;
+    const date = new Date(hotTopicsUpdatedAt);
+    if (Number.isNaN(date.getTime())) return null;
+    const hours = String(date.getHours()).padStart(2, '0');
+    return `${hours}:00 기준`;
+  }, [hotTopicsUpdatedAt]);
 
   useEffect(() => {
     if (!isMyTopicsLoading) {
@@ -332,7 +353,10 @@ const CommunityListPage = () => {
             top={{ lg: '100px' }}
             alignSelf={{ base: 'stretch', lg: 'flex-start' }}
           >
-            <HotTopicCard topics={hotTopics} />
+            <HotTopicCard
+              topics={hotTopicItems}
+              lastUpdatedLabel={hotTopicsUpdatedLabel}
+            />
           </Box>
         </Flex>
       </VStack>

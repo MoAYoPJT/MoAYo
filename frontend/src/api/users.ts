@@ -13,6 +13,9 @@ export interface UserProfileResponse {
   bio: string | null;
   email_opt_in: boolean;
   location: string | null;
+  role: string;
+  experience_level: number;
+  reliability_score: number;
 }
 
 /**

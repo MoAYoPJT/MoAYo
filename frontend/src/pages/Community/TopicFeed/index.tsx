@@ -25,6 +25,8 @@ import {
   type CommunityPostItem,
   type CommunityPostsMeta,
 } from '@/api/communityPosts';
+import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
+import { getUserProfile } from '@/api/users';
 import { getTopicIconByName, COMMUNITY_TOPICS } from '@/constants/topics';
 import PostListItem from '@/components/features/community/PostListItem';
 import BaseButton from '@/components/common/basebutton/BaseButton';
@@ -44,6 +46,8 @@ const CommunityTopicFeedPage = () => {
   const { topicId } = useParams<{ topicId: string }>();
   const navigate = useNavigate();
   const authUser = useAuthStore((state) => state.user);
+  const { topics: streamedHotTopics, lastUpdatedAt: hotTopicsUpdatedAt } =
+    useHotTopicsStream();
   const [topic, setTopic] = useState<CommunityTopicResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -60,6 +64,7 @@ const CommunityTopicFeedPage = () => {
     total: 0,
   });
   const [isPostsLoading, setIsPostsLoading] = useState(false);
+  const [reliabilityScore, setReliabilityScore] = useState<number | null>(null);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -107,6 +112,28 @@ const CommunityTopicFeedPage = () => {
 
     fetchTopics();
   }, [topicId]);
+
+  useEffect(() => {
+    if (!authUser) {
+      setReliabilityScore(null);
+      return;
+    }
+
+    const fetchUserReliability = async () => {
+      try {
+        const profile = await getUserProfile();
+        setReliabilityScore(
+          typeof profile.reliability_score === 'number'
+            ? profile.reliability_score
+            : null
+        );
+      } catch (error) {
+        console.error('사용자 프로필 조회 실패:', error);
+      }
+    };
+
+    fetchUserReliability();
+  }, [authUser]);
 
   useEffect(() => {
     const fetchPosts = async () => {
@@ -159,20 +186,43 @@ const CommunityTopicFeedPage = () => {
       : 0
   );
 
-  const hotTopicItems = useMemo<HotTopicItem[]>(
-    () =>
-      COMMUNITY_TOPICS.slice(0, 5).map((topicItem) => ({
-        id: topicItem.id,
-        name: topicItem.name,
-      })),
-    []
-  );
+  const hotTopicItems = useMemo<HotTopicItem[]>(() => {
+    if (streamedHotTopics.length > 0) {
+      return streamedHotTopics.slice(0, 5).map((topicItem) => ({
+        id: topicItem.topic_id,
+        name: topicItem.topic_name,
+        rank: topicItem.rank,
+      }));
+    }
+    return COMMUNITY_TOPICS.slice(0, 5).map((topicItem) => ({
+      id: topicItem.id,
+      name: topicItem.name,
+    }));
+  }, [streamedHotTopics]);
+
+  const hotTopicsUpdatedLabel = useMemo(() => {
+    if (!hotTopicsUpdatedAt) return null;
+    const date = new Date(hotTopicsUpdatedAt);
+    if (Number.isNaN(date.getTime())) return null;
+    const hours = String(date.getHours()).padStart(2, '0');
+    return `${hours}:00 기준`;
+  }, [hotTopicsUpdatedAt]);
 
   const defaultCategoryId = useMemo(() => {
     if (!topic) return null;
     const matched = COMMUNITY_TOPICS.find((item) => item.name === topic.name);
     return matched?.id ?? null;
   }, [topic]);
+
+  const clampedReliabilityScore = Math.min(
+    Math.max(reliabilityScore ?? 0, 0),
+    100
+  );
+
+  const reliabilityDisplay =
+    reliabilityScore !== null && !Number.isNaN(reliabilityScore)
+      ? reliabilityScore
+      : null;
 
   const handleToggleSubscribe = async () => {
     if (!topicId) return;
@@ -356,7 +406,9 @@ const CommunityTopicFeedPage = () => {
                           fontWeight="semibold"
                           color="brand.500"
                         >
-                          50
+                          {reliabilityDisplay !== null
+                            ? reliabilityDisplay
+                            : '--'}
                         </Text>
                         <Text
                           fontSize="md"
@@ -370,7 +422,7 @@ const CommunityTopicFeedPage = () => {
                     <Box mt={3} h="3" bg="gray.100" borderRadius="full">
                       <Box
                         h="full"
-                        w="50%"
+                        w={`${clampedReliabilityScore}%`}
                         bg="brand.500"
                         borderRadius="full"
                       />
@@ -379,6 +431,7 @@ const CommunityTopicFeedPage = () => {
                   <HotTopicCard
                     title="HOT TOPIC"
                     topics={hotTopicItems}
+                    lastUpdatedLabel={hotTopicsUpdatedLabel}
                     onTopicClick={(hotTopic) =>
                       navigate(`/community/topics/${hotTopic.id}`)
                     }
