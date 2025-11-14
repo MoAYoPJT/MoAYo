@@ -2,16 +2,19 @@
 커뮤니티 라우터 - 주제 관련
 """
 import logging
+import asyncio
+import json
 from typing import List
 
 from fastapi import APIRouter, Depends, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.dependencies import get_current_user
 from src.auth.models import User
 from ...database import get_db
 from ..schemas import TopicResponse, TopicInterestSyncRequest, TopicInterestSyncResponse, TopicSimpleResponse
-from ..services.topic_service import get_topics, get_topics_with_interest_count, update_topic_interests, get_user_topic_interests
+from ..services.topic_service import get_topics, get_topics_with_interest_count, update_topic_interests, get_user_topic_interests, get_hot_topics
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -105,4 +108,45 @@ async def update_my_topic_interests(
 
     return await update_topic_interests(
         db=db, user_id=current_user.id, payload=request
+    )
+
+#Hot topic
+@router.get("/hot-topics/stream")
+async def stream_hot_topics(
+    db: AsyncSession = Depends(get_db),
+    update_interval: int = 3600  # 기본 60분(3600초)마다 업데이트
+):
+    """
+    SSE를 통해 실시간으로 핫토픽 순위를 스트리밍
+    """
+    async def event_generator():
+        """SSE 이벤트 생성기"""
+        try:
+            while True:
+                # 핫토픽 데이터 조회
+                hot_topics = await get_hot_topics(db, days=7, limit=5)
+                
+                # JSON 형식으로 데이터 전송
+                data = hot_topics.model_dump_json()
+                yield f"data: {data}\n\n"
+                
+                # 지정된 간격만큼 대기
+                await asyncio.sleep(update_interval)
+                
+        except asyncio.CancelledError:
+            logger.info("핫토픽 SSE 스트림 종료")
+            raise
+        except Exception as e:
+            logger.error(f"핫토픽 SSE 스트림 오류: {e}", exc_info=True)
+            error_data = json.dumps({"error": str(e)})
+            yield f"data: {error_data}\n\n"
+    
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no"
+        }
     )
