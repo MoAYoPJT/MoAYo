@@ -27,6 +27,7 @@ import CommunityListPage from '../pages/Community';
 import CommunityPostDetailPage from '../pages/Community/Posts/Detail';
 import CommunityTopicsPage from '../pages/Community/Topics';
 import CommunityPostNewPage from '../pages/Community/Posts/New';
+import CommunityTopicFeedPage from '../pages/Community/TopicFeed';
 
 // Admin Pages
 import AdminLayout from '../pages/Admin/AdminLayout';
@@ -73,7 +74,11 @@ const AppRouter = () => {
         path="/community/posts/:postId"
         element={<CommunityPostDetailPage />}
       />
-      <Route path="/community/topics/" element={<CommunityTopicsPage />} />
+      <Route path="/community/topics" element={<CommunityTopicsPage />} />
+      <Route
+        path="/community/topics/:topicId"
+        element={<CommunityTopicFeedPage />}
+      />
 
       {/* Admin Routes - 중첩 라우팅 */}
       <Route path="/admin" element={<AdminLayout />}>

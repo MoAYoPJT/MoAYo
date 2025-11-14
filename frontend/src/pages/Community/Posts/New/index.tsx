@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Box,
   Text,
@@ -23,8 +23,19 @@ interface ImageFile {
 
 const CommunityPostNewPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = (location.state as {
+    categoryId?: string | null;
+    topicName?: string | null;
+  } | null) ?? { categoryId: null, topicName: null };
+  const initialCategoryId = locationState.categoryId;
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [category, setCategory] = useState<string[]>(['GENERAL_INFO']);
+  const [category, setCategory] = useState<string[]>([
+    initialCategoryId &&
+    COMMUNITY_TOPICS.some((topic) => topic.id === initialCategoryId)
+      ? initialCategoryId
+      : 'GENERAL_INFO',
+  ]);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [images, setImages] = useState<ImageFile[]>([]);
