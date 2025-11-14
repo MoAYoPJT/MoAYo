@@ -94,6 +94,48 @@ export const createPost = async (
   );
 };
 
+/**
+ * 게시글 수정 (FormData 방식)
+ *
+ * @param postId - 수정할 게시글 ID
+ * @param postData - 게시글 수정 데이터
+ * @returns Promise<PostDetailResponse> - 수정된 게시글 정보
+ */
+export const updatePost = async (
+  postId: number,
+  postData: PostCreateFormData
+): Promise<PostDetailResponse> => {
+  const formData = new FormData();
+  
+  // topic_id는 변경 시에만 보냄 (선택적)
+  if (postData.topic_id !== undefined) {
+    formData.append('topic_id', postData.topic_id.toString());
+  }
+  
+  formData.append('title', postData.title);
+  formData.append('content', postData.content);
+  
+  // attachments는 새 첨부 파일들 (기존 첨부파일을 대체)
+  // 배열로 보내야 하므로 각 파일을 attachments 필드에 추가
+  if (postData.attachments && postData.attachments.length > 0) {
+    postData.attachments.forEach((file) => {
+      formData.append('attachments', file);
+    });
+  }
+  // attachments가 빈 배열이거나 없으면 attachments 필드를 보내지 않음
+  // 백엔드에서 attachments가 없으면 기존 파일을 유지하도록 처리되어야 함
+  
+  // announcement_id가 있으면 추가 (None으로 설정하면 연결 해제)
+  if (postData.announcement_id !== undefined) {
+    formData.append('announcement_id', postData.announcement_id.toString());
+  }
+  
+  return patchRequest<PostDetailResponse, FormData>(
+    `/community/posts/${postId}`,
+    formData
+  );
+};
+
 // 게시글 삭제 응답 타입
 export type PostDeleteResponse = {
   message: string;
