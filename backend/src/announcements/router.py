@@ -142,7 +142,7 @@ async def search_festival_endpoint(
     },
 )
 async def search_announcements_endpoint(
-    keyword: str | None = Query(None, min_length=0, max_length=100),
+    find: str | None = Query(None, min_length=0, max_length=100, description="검색어"),
     search_type: AnnouncementSearchType = AnnouncementSearchType.TITLE_AND_CONTENT,
     sort_by: AnnouncementSortType = AnnouncementSortType.RECENT,
     page: int = Query(1, ge=1),
@@ -153,13 +153,14 @@ async def search_announcements_endpoint(
     announcement_type: AnnouncementType | None = Query(
         None, description="공지사항 타입 필터 (NOTICE: 공지만, FESTIVAL: 행사만, None: 전체)"
     ),
+    region: str | None = Query(None, description="지역명 (예: '서울특별시 성동구')"),
     db: AsyncSession = Depends(get_db),
 ):
     """
     검색어/키워드 필터와 정렬 옵션을 조합해 공지·행사 목록을 조회합니다.
 
     **파라미터 설명:**
-    - `keyword` (str, optional): 검색어. 비워두면 검색어 필터는 적용되지 않고 다른 필터만 적용됩니다.
+    - `find` (str, optional): 검색어. 비워두면 검색어 필터는 적용되지 않고 다른 필터만 적용됩니다.
     - `search_type` (AnnouncementSearchType): 검색할 필드 유형.
       - `title`: 제목만 검색
       - `content`: 본문만 검색
@@ -175,23 +176,26 @@ async def search_announcements_endpoint(
       - `None` 또는 파라미터 생략: 전체 (공지 + 행사)
       - `NOTICE`: 공지사항만 필터링
       - `FESTIVAL`: 행사만 필터링
+    - `region` (str, optional): 지역명 필터 (예: '서울특별시 성동구')
 
     **사용 예시:**
-    - 전체 검색: `/api/announcements/search?keyword=축제`
-    - 공지만 검색: `/api/announcements/search?keyword=축제&announcement_type=NOTICE`
-    - 행사만 검색: `/api/announcements/search?keyword=축제&announcement_type=FESTIVAL`
+    - 전체 검색: `/api/announcements/search?find=축제`
+    - 공지만 검색: `/api/announcements/search?find=축제&announcement_type=NOTICE`
+    - 행사만 검색: `/api/announcements/search?find=축제&announcement_type=FESTIVAL`
     - 타입 필터만 (검색어 없이): `/api/announcements/search?announcement_type=FESTIVAL`
+    - 지역 필터: `/api/announcements/search?find=축제&region=서울특별시 성동구`
     """
-    keyword_value = keyword.strip() if keyword else ""
+    find_value = find.strip() if find else ""
     return await search_announcements(
         db=db,
-        keyword=keyword_value,
+        find=find_value,
         search_type=search_type,
         sort_by=sort_by,
         page=page,
         page_size=page_size,
         keyword_ids=keyword_ids,
         announcement_type=announcement_type,
+        region=region,
     )
 
 
