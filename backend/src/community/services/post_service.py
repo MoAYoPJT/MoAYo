@@ -221,6 +221,8 @@ async def _build_post_response(post: Post) -> PostResponse:
         is_edited=post.is_edited,
         username=post.user.username,
         profile_image_url=post.user.profile_image.image_url if post.user.profile_image else None,
+        experience_level=post.user.experience_level,
+        reliability_score=post.user.reliability_score,
         topic_name=post.topic.name,
         announcement_id=post.announcement_id,
         announcement_title=announcement_title,

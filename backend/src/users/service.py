@@ -96,6 +96,8 @@ async def get_current_user_info(current_user: User, db: AsyncSession) -> UserPro
             email_opt_in=current_user.email_opt_in,
             location=current_user.location,
             role=current_user.role,
+            experience_level=current_user.experience_level,
+            reliability_score=current_user.reliability_score,
         )
     except Exception as e:
         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
@@ -196,6 +198,8 @@ async def get_current_user_info(current_user: User, db: AsyncSession) -> UserPro
             email_opt_in=current_user.email_opt_in,
             location=current_user.location,
             role=current_user.role,
+            experience_level=current_user.experience_level,
+            reliability_score=current_user.reliability_score,
         )
     except Exception as e:
         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
@@ -249,6 +253,8 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
             email_opt_in=db_user.email_opt_in,
             location=db_user.location,
             role=db_user.role,
+            experience_level=db_user.experience_level,
+            reliability_score=db_user.reliability_score,
         )
     except Exception:
         logger.exception("사용자 프로필 업데이트 중 오류 발생: user_id=%s", user_id)
@@ -518,6 +524,8 @@ async def _build_profile_response(db: AsyncSession, db_user: DBUser) -> UserProf
         email_opt_in=db_user.email_opt_in,
         location=db_user.location,
         role=db_user.role,
+        experience_level=db_user.experience_level,
+        reliability_score=db_user.reliability_score,
     )
 
 
