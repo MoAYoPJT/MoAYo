@@ -7,7 +7,7 @@ import {
   Spinner,
   Center,
 } from '@chakra-ui/react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import PostListItem from '@/components/features/community/PostListItem';
 import CommonPagination from '@/components/common/pagination/Pagination';
@@ -32,6 +32,7 @@ import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 const PAGE_SIZE = 10;
 
 const CommunityListPage = () => {
+  const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
   const [myTopics, setMyTopics] = useState<CommunityTopicResponse[]>([]);
   const [isMyTopicsLoading, setIsMyTopicsLoading] = useState(true);
@@ -322,6 +323,9 @@ const CommunityListPage = () => {
                               post.announcement_content ?? undefined
                             }
                             isLiked={post.is_liked}
+                            onClick={() =>
+                              navigate(`/community/posts/${post.id}`)
+                            }
                           />
                         </Box>
                       );
