@@ -153,6 +153,7 @@ async def search_announcements_endpoint(
     announcement_type: AnnouncementType | None = Query(
         None, description="공지사항 타입 필터 (NOTICE: 공지만, FESTIVAL: 행사만, None: 전체)"
     ),
+    region: str | None = Query(None, description="지역명 (예: '서울특별시 성동구')"),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -175,12 +176,14 @@ async def search_announcements_endpoint(
       - `None` 또는 파라미터 생략: 전체 (공지 + 행사)
       - `NOTICE`: 공지사항만 필터링
       - `FESTIVAL`: 행사만 필터링
+    - `region` (str, optional): 지역명 필터 (예: '서울특별시 성동구')
 
     **사용 예시:**
     - 전체 검색: `/api/announcements/search?find=축제`
     - 공지만 검색: `/api/announcements/search?find=축제&announcement_type=NOTICE`
     - 행사만 검색: `/api/announcements/search?find=축제&announcement_type=FESTIVAL`
     - 타입 필터만 (검색어 없이): `/api/announcements/search?announcement_type=FESTIVAL`
+    - 지역 필터: `/api/announcements/search?find=축제&region=서울특별시 성동구`
     """
     find_value = find.strip() if find else ""
     return await search_announcements(
@@ -192,6 +195,7 @@ async def search_announcements_endpoint(
         page_size=page_size,
         keyword_ids=keyword_ids,
         announcement_type=announcement_type,
+        region=region,
     )
 
 

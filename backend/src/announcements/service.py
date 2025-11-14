@@ -191,6 +191,7 @@ async def search_announcements(
     page_size: int,
     keyword_ids: Optional[Sequence[int]] = None,
     announcement_type: Optional[AnnouncementType] = None,
+    region: Optional[str] = None,
 ) -> AnnouncementSearchResponse:
     """
     제목/본문/출처 조건에 따라 공지/행사 게시물을 검색한다.
@@ -207,6 +208,7 @@ async def search_announcements(
             - None: 전체 (공지 + 행사)
             - AnnouncementType.NOTICE: 공지사항만
             - AnnouncementType.FESTIVAL: 행사만
+        region: 지역명 필터 (선택사항, 예: '서울특별시 성동구')
     
     Returns:
         AnnouncementSearchResponse: 검색 결과와 페이지네이션 메타데이터
@@ -219,7 +221,7 @@ async def search_announcements(
             normalized_keyword_ids = None
 
     logger.info(
-        "공지/행사 검색 요청: find=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s, announcement_type=%s",
+        "공지/행사 검색 요청: find=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s, announcement_type=%s, region=%s",
         find,
         search_type.value,
         sort_by.value,
@@ -227,6 +229,7 @@ async def search_announcements(
         page_size,
         normalized_keyword_ids,
         announcement_type.value if announcement_type else None,
+        region,
     )
 
     filter_conditions = []
@@ -240,6 +243,10 @@ async def search_announcements(
     # announcement_type 필터링 조건 추가
     if announcement_type:
         filter_conditions.append(Announcement.announcement_type == announcement_type.value)
+
+    # 지역 필터링 조건 추가
+    if region:
+        filter_conditions.append(Announcement.location == region)
 
     # 키워드 필터링 조건 추가
     if normalized_keyword_ids:
