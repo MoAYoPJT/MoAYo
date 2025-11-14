@@ -5,12 +5,13 @@ import {
   Text,
   VStack,
   Container,
+  type ContainerProps,
   HStack,
   Avatar,
-  Image,
   Input,
   Separator,
   Icon,
+  Button,
 } from '@chakra-ui/react';
 import { FaHeart } from 'react-icons/fa';
 import { LuPencil, LuTrash2 } from 'react-icons/lu';
@@ -39,7 +40,19 @@ import {
 // 임시로 수정 버튼이 항상 표시되도록 설정
 // 실제 구현 시 /users/me API를 호출하여 user_id를 가져와야 함
 
-const CommunityPostDetailPage = () => {
+type CommunityPostDetailPageProps = {
+  containerProps?: ContainerProps;
+  showBackLink?: boolean;
+  backLinkLabel?: string;
+  onBackClick?: () => void;
+};
+
+const CommunityPostDetailPage = ({
+  containerProps,
+  showBackLink = true,
+  backLinkLabel = '뒤로가기',
+  onBackClick,
+}: CommunityPostDetailPageProps) => {
   const { postId } = useParams<{ postId: string }>();
   const navigate = useNavigate();
   const [comment, setComment] = useState('');
@@ -109,9 +122,24 @@ const CommunityPostDetailPage = () => {
     return formatDate(dateString);
   };
 
+  const baseContainerProps: ContainerProps = {
+    maxW: '4xl',
+    pt: 10,
+    pb: 28,
+    ...(containerProps ?? {}),
+  };
+  const contentPaddingX = containerProps?.px ?? { base: 4, md: 8 };
+  const handleBackNavigation = () => {
+    if (onBackClick) {
+      onBackClick();
+      return;
+    }
+    navigate('/community');
+  };
+
   if (isLoading) {
     return (
-      <Container maxW="4xl" pt={10} pb={28}>
+      <Container {...baseContainerProps}>
         <Box textAlign="center" py={12}>
           <Text textStyle="body-md" color="gray.500">
             로딩 중...
@@ -123,7 +151,7 @@ const CommunityPostDetailPage = () => {
 
   if (!postData) {
     return (
-      <Container maxW="4xl" pt={10} pb={28}>
+      <Container {...baseContainerProps}>
         <Box textAlign="center" py={12}>
           <Text textStyle="body-md" color="gray.500">
             게시글을 찾을 수 없습니다.
@@ -286,10 +314,26 @@ const CommunityPostDetailPage = () => {
   };
 
   return (
-    <Container maxW="4xl" pt={10} pb={28}>
+    <Container {...baseContainerProps}>
       <VStack align="stretch" gap={0}>
+        {showBackLink ? (
+          <Box px={contentPaddingX} mb={2}>
+            <Button
+              variant="ghost"
+              color="gray.500"
+              bg="transparent"
+              _hover={{ bg: 'transparent', color: 'gray.700' }}
+              _active={{ bg: 'transparent' }}
+              _focus={{ outline: 'none', boxShadow: 'none' }}
+              onClick={handleBackNavigation}
+              px={0}
+            >
+              {backLinkLabel}
+            </Button>
+          </Box>
+        ) : null}
         {/* 게시글 헤더 */}
-        <Box px={{ base: 4, md: 8 }} pb={4}>
+        <Box px={contentPaddingX} pb={4}>
           <VStack align="stretch" gap={4}>
             {/* 제목과 수정 버튼 */}
             <HStack justify="space-between" align="flex-start">
@@ -366,12 +410,12 @@ const CommunityPostDetailPage = () => {
           </VStack>
         </Box>
 
-        <Box px={{ base: 4, md: 8 }}>
+        <Box px={contentPaddingX}>
           <Separator />
         </Box>
 
         {/* 게시글 본문 */}
-        <Box px={{ base: 4, md: 8 }} py={6} minH="200px">
+        <Box px={contentPaddingX} py={6} minH="200px">
           <VStack align="stretch" gap={6}>
             {/* 본문 텍스트 */}
             <Text
@@ -396,7 +440,7 @@ const CommunityPostDetailPage = () => {
             if (imageAttachments.length === 0) return null;
 
             return (
-              <Box px={{ base: 4, md: 8 }}>
+              <Box px={contentPaddingX}>
                 <ImagePreview
                   images={imageAttachments.map((attachment) => ({
                     id: attachment.id,
@@ -413,7 +457,7 @@ const CommunityPostDetailPage = () => {
           })()}
 
         {/* 좋아요/댓글 수 */}
-        <Box px={{ base: 4, md: 8 }} pb={2}>
+        <Box px={contentPaddingX} pb={2}>
           <HStack gap={6}>
             <PostLikeStat
               count={postData.likes_count}
@@ -425,7 +469,7 @@ const CommunityPostDetailPage = () => {
         </Box>
 
         {/* 댓글 입력란 */}
-        <Box px={{ base: 4, md: 8 }} pt={2}>
+        <Box px={contentPaddingX} pt={2}>
           <VStack align="stretch" gap={3}>
             <HStack gap={3}>
               <Input
@@ -462,7 +506,7 @@ const CommunityPostDetailPage = () => {
         </Box>
 
         {/* 댓글 목록 */}
-        <Box px={{ base: 4, md: 8 }} py={6}>
+        <Box px={contentPaddingX} py={6}>
           <VStack align="stretch" gap={0}>
             {comments.length === 0 ? (
               <Box py={8} textAlign="center">

@@ -2,6 +2,13 @@ import { createSystem, defaultConfig, defineConfig } from '@chakra-ui/react';
 import { typographyTokens } from './typograpy';
 
 const config = defineConfig({
+  globalCss: {
+    ':where(button, button:focus, button:focus-visible, button:focus-within, a, a:focus, a:focus-visible, a:focus-within)':
+      {
+        outline: 'none !important',
+        boxShadow: 'none !important',
+      },
+  },
   theme: {
     tokens: {
       colors: {

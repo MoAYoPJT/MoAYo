@@ -28,7 +28,8 @@ const CommunityPostNewPage = () => {
   const locationState = (location.state as {
     categoryId?: string | null;
     topicName?: string | null;
-  } | null) ?? { categoryId: null, topicName: null };
+    topicId?: number | null;
+  } | null) ?? { categoryId: null, topicName: null, topicId: null };
   const initialCategoryId = locationState.categoryId;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState<string[]>([
@@ -58,9 +59,10 @@ const CommunityPostNewPage = () => {
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       // 이미지 파일인지 확인 (MIME 타입과 확장자 모두 체크)
-      const isImageFile = file.type.startsWith('image/') || 
+      const isImageFile =
+        file.type.startsWith('image/') ||
         /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(file.name);
-      
+
       if (isImageFile) {
         const preview = URL.createObjectURL(file);
         newImages.push({ file, preview });
@@ -103,8 +105,8 @@ const CommunityPostNewPage = () => {
     }
 
     // 프론트엔드 토픽 ID를 백엔드 숫자 ID로 변환
-    const topicId = TOPIC_ID_MAP[selectedCategory];
-    if (!topicId) {
+    const selectedTopicId = TOPIC_ID_MAP[selectedCategory];
+    if (!selectedTopicId) {
       console.error('유효하지 않은 토픽 ID:', selectedCategory);
       return;
     }
@@ -116,7 +118,7 @@ const CommunityPostNewPage = () => {
       const attachmentFiles = images.map((image) => image.file);
 
       const postData = {
-        topic_id: topicId,
+        topic_id: selectedTopicId,
         title: title.trim(),
         content: content.trim(),
         attachments: attachmentFiles.length > 0 ? attachmentFiles : undefined,
@@ -125,9 +127,17 @@ const CommunityPostNewPage = () => {
 
       const response = await createPost(postData);
       console.log('게시글 작성 성공:', response);
-      
+
       // 성공 시 게시글 상세 페이지로 이동
-      navigate(`/community/posts/${response.id}`);
+      if (
+        locationState.topicId &&
+        selectedTopicId &&
+        locationState.topicId === selectedTopicId
+      ) {
+        navigate(`/community/topics/${selectedTopicId}/posts/${response.id}`);
+      } else {
+        navigate(`/community/posts/${response.id}`);
+      }
     } catch (error) {
       console.error('게시글 작성 실패:', error);
       // TODO: 에러 메시지 표시 (토스트 등)
@@ -284,4 +294,3 @@ const CommunityPostNewPage = () => {
 };
 
 export default CommunityPostNewPage;
-

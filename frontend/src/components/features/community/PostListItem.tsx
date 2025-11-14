@@ -8,7 +8,7 @@ import {
   chakra,
 } from '@chakra-ui/react';
 import { Link as RouterLink } from 'react-router-dom';
-import { memo } from 'react';
+import { memo, forwardRef, type ComponentProps } from 'react';
 import { formatRelativeTime } from '@/utils/dateUtils';
 import {
   PostCommentStat,
@@ -42,6 +42,42 @@ export type PostListItemProps = {
 
 const THUMBNAIL_SIZE = 104;
 const AnnouncementLink = chakra(RouterLink);
+type CardButtonProps = ComponentProps<typeof chakra.button>;
+const CardButton = forwardRef<HTMLButtonElement, CardButtonProps>(
+  ({ children, ...rest }, ref) => (
+    <chakra.button
+      ref={ref}
+      outline="none"
+      boxShadow="none"
+      _hover={{ outline: 'none', boxShadow: 'none' }}
+      _active={{ outline: 'none', boxShadow: 'none' }}
+      _focus={{ outline: 'none', boxShadow: 'none' }}
+      _focusVisible={{ outline: 'none', boxShadow: 'none' }}
+      _focusWithin={{ outline: 'none', boxShadow: 'none' }}
+      {...rest}
+    >
+      {children}
+    </chakra.button>
+  )
+);
+CardButton.displayName = 'CardButton';
+
+type CardArticleProps = ComponentProps<typeof chakra.article>;
+const CardArticle = forwardRef<HTMLElement, CardArticleProps>(
+  ({ children, ...rest }, ref) => (
+    <chakra.article
+      ref={ref}
+      outline="none"
+      boxShadow="none"
+      _hover={{ outline: 'none', boxShadow: 'none' }}
+      _focusWithin={{ outline: 'none', boxShadow: 'none' }}
+      {...rest}
+    >
+      {children}
+    </chakra.article>
+  )
+);
+CardArticle.displayName = 'CardArticle';
 
 const PostListItemComponent = ({
   profileImageUrl,
@@ -225,21 +261,21 @@ const PostListItemComponent = ({
 
   if (onClick) {
     return (
-      <chakra.button
+      <CardButton
         {...sharedCardProps}
         type="button"
         onClick={onClick}
         cursor="pointer"
       >
         {cardContent}
-      </chakra.button>
+      </CardButton>
     );
   }
 
   return (
-    <chakra.article {...sharedCardProps} cursor="default">
+    <CardArticle {...sharedCardProps} cursor="default">
       {cardContent}
-    </chakra.article>
+    </CardArticle>
   );
 };
 

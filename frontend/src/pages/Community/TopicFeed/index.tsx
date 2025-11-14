@@ -8,39 +8,33 @@ import {
   Text,
   VStack,
   chakra,
-  Menu,
-  Icon,
   Avatar,
 } from '@chakra-ui/react';
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState, useCallback } from 'react';
+import { Link, useNavigate, useParams, Outlet } from 'react-router-dom';
 import {
   getAllCommunityTopics,
   getMyCommunityTopics,
   syncMyCommunityTopics,
   type CommunityTopicResponse,
 } from '@/api/communityTopics';
-import {
-  getCommunityPosts,
-  type CommunityPostItem,
-  type CommunityPostsMeta,
-} from '@/api/communityPosts';
+import { type CommunityPostsMeta } from '@/api/communityPosts';
 import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 import { getUserProfile } from '@/api/users';
 import { getTopicIconByName, COMMUNITY_TOPICS } from '@/constants/topics';
-import PostListItem from '@/components/features/community/PostListItem';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import HotTopicCard, {
   type HotTopicItem,
 } from '@/components/features/community/HotTopicCard';
-import CommonPagination from '@/components/common/pagination/Pagination';
-import { FiChevronDown } from 'react-icons/fi';
 import { useAuthStore } from '@/stores/authStore';
 
 const SubscribeButton = chakra('button');
-const SortMenuButton = chakra('button');
 
-const PAGE_SIZE = 10;
+export type TopicFeedOutletContext = {
+  topic: CommunityTopicResponse;
+  topicId: number;
+  onPostsMetaUpdate: (meta: CommunityPostsMeta) => void;
+};
 
 const CommunityTopicFeedPage = () => {
   const { topicId } = useParams<{ topicId: string }>();
@@ -55,20 +49,12 @@ const CommunityTopicFeedPage = () => {
   const [initiallySubscribed, setInitiallySubscribed] = useState(false);
   const [myTopicIds, setMyTopicIds] = useState<number[]>([]);
   const [isUpdatingSubscription, setIsUpdatingSubscription] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [sortOrder, setSortOrder] = useState<'latest' | 'popular'>('latest');
-  const [posts, setPosts] = useState<CommunityPostItem[]>([]);
-  const [postsMeta, setPostsMeta] = useState<CommunityPostsMeta>({
-    page: 1,
-    page_size: PAGE_SIZE,
-    total: 0,
-  });
-  const [isPostsLoading, setIsPostsLoading] = useState(false);
+  const [postsMetaSummary, setPostsMetaSummary] =
+    useState<CommunityPostsMeta | null>(null);
   const [reliabilityScore, setReliabilityScore] = useState<number | null>(null);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [topicId]);
+  const handlePostsMetaUpdate = useCallback((meta: CommunityPostsMeta) => {
+    setPostsMetaSummary(meta);
+  }, []);
 
   useEffect(() => {
     const fetchTopics = async () => {
@@ -134,48 +120,6 @@ const CommunityTopicFeedPage = () => {
 
     fetchUserReliability();
   }, [authUser]);
-
-  useEffect(() => {
-    const fetchPosts = async () => {
-      const numericId = Number(topicId);
-      if (!topicId || Number.isNaN(numericId)) {
-        setPosts([]);
-        setPostsMeta({ page: 1, page_size: PAGE_SIZE, total: 0 });
-        return;
-      }
-
-      try {
-        setIsPostsLoading(true);
-        const response = await getCommunityPosts({
-          page: currentPage,
-          page_size: PAGE_SIZE,
-          topic_id: numericId,
-        });
-        setPosts(response.posts);
-        setPostsMeta(response.meta);
-      } catch (error) {
-        console.error('게시글 목록 조회 실패:', error);
-      } finally {
-        setIsPostsLoading(false);
-      }
-    };
-
-    fetchPosts();
-  }, [topicId, currentPage]);
-
-  const sortedPosts = useMemo(() => {
-    if (sortOrder === 'popular') {
-      return [...posts].sort((a, b) => b.likes_count - a.likes_count);
-    }
-    return [...posts].sort(
-      (a, b) =>
-        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
-  }, [posts, sortOrder]);
-
-  const paginatedPosts = sortedPosts;
-
-  const totalCount = postsMeta.total;
 
   const displayInterestCount = Math.max(
     0,
@@ -387,7 +331,8 @@ const CommunityTopicFeedPage = () => {
                           {authUser?.username ?? '로그인 사용자'}
                         </Text>
                         <Text fontSize="sm" color="gray.500" mt={0}>
-                          내 게시글 {postsMeta.total.toLocaleString()}개
+                          내 게시글{' '}
+                          {(postsMetaSummary?.total ?? 0).toLocaleString()}개
                         </Text>
                       </Flex>
                     </HStack>
@@ -445,6 +390,7 @@ const CommunityTopicFeedPage = () => {
                         state: {
                           categoryId: defaultCategoryId,
                           topicName: topic?.name ?? null,
+                          topicId: topic?.id ?? null,
                         },
                       })
                     }
@@ -457,116 +403,15 @@ const CommunityTopicFeedPage = () => {
                   </BaseButton>
                 </Box>
                 <Box flex="1" w="full">
-                  <Flex align="center" justify="space-between" mb={3} gap={4}>
-                    <Text fontSize="2xl" fontWeight="bold">
-                      게시글
-                    </Text>
-                    <Menu.Root>
-                      <Menu.Trigger asChild>
-                        <SortMenuButton
-                          type="button"
-                          display="flex"
-                          alignItems="center"
-                          gap={1}
-                          color="gray.600"
-                          fontSize="sm"
-                          fontWeight="normal"
-                          px={2}
-                          py={1}
-                          bg="transparent"
-                          border="none"
-                          _hover={{ color: 'gray.800' }}
-                          _focus={{ outline: 'none' }}
-                          _focusVisible={{ outline: 'none' }}
-                        >
-                          {sortOrder === 'latest' ? '최신순' : '인기순'}
-                          <Icon as={FiChevronDown} />
-                        </SortMenuButton>
-                      </Menu.Trigger>
-                      <Menu.Positioner>
-                        <Menu.Content>
-                          <Menu.Item
-                            value="latest"
-                            onSelect={() => {
-                              setSortOrder('latest');
-                              setCurrentPage(1);
-                            }}
-                          >
-                            최신순
-                          </Menu.Item>
-                          <Menu.Item
-                            value="popular"
-                            onSelect={() => {
-                              setSortOrder('popular');
-                              setCurrentPage(1);
-                            }}
-                          >
-                            인기순
-                          </Menu.Item>
-                        </Menu.Content>
-                      </Menu.Positioner>
-                    </Menu.Root>
-                  </Flex>
-                  {isPostsLoading ? (
-                    <Center py={20}>
-                      <Spinner size="md" color="orange.400" />
-                    </Center>
-                  ) : paginatedPosts.length > 0 ? (
-                    <>
-                      {paginatedPosts.map((post) => (
-                        <Box
-                          key={post.id}
-                          borderBottom="1px solid"
-                          borderColor="gray.100"
-                          py={3}
-                        >
-                          <PostListItem
-                            nickname={post.username}
-                            title={post.title}
-                            body={post.content}
-                            likeCount={post.likes_count}
-                            commentCount={post.comments_count}
-                            createdAt={post.created_at}
-                            thumbnailUrl={
-                              post.attachments?.[0]?.file_url ?? undefined
-                            }
-                            profileImageUrl={
-                              post.profile_image_url ?? undefined
-                            }
-                            announcementId={post.announcement_id ?? undefined}
-                            announcementTitle={
-                              post.announcement_title ?? undefined
-                            }
-                            announcementContent={
-                              post.announcement_content ?? undefined
-                            }
-                            paddingX={0}
-                            paddingY={5}
-                            isLiked={post.is_liked}
-                          />
-                        </Box>
-                      ))}
-                      <Box borderBottom="1px solid" borderColor="gray.100" />
-                    </>
-                  ) : (
-                    <Center
-                      py={12}
-                      color="gray.500"
-                      flexDirection="column"
-                      gap={0}
-                    >
-                      <Text>앗! 아직 작성된 게시글이 없어요</Text>
-                      <Text>첫 게시글을 작성해보세요</Text>
-                    </Center>
-                  )}
-                  <Flex justify="center" mt={8} mb={12}>
-                    <CommonPagination
-                      count={totalCount}
-                      pageSize={postsMeta.page_size || PAGE_SIZE}
-                      page={currentPage}
-                      onPageChange={setCurrentPage}
+                  {topic ? (
+                    <Outlet
+                      context={{
+                        topic,
+                        topicId: topic.id,
+                        onPostsMetaUpdate: handlePostsMetaUpdate,
+                      }}
                     />
-                  </Flex>
+                  ) : null}
                 </Box>
               </Flex>
             </Box>
