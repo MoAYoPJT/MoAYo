@@ -48,7 +48,7 @@ export interface CommunityPostsResponse {
 export interface GetCommunityPostsParams {
   page?: number;
   page_size?: number;
-  topic_id?: number | string | null;
+  topic_id?: number | string | Array<number | string> | null;
 }
 
 export const getCommunityPosts = async ({
@@ -59,7 +59,11 @@ export const getCommunityPosts = async ({
   const params = new URLSearchParams();
   params.append('page', String(page));
   params.append('page_size', String(page_size));
-  if (topic_id !== undefined && topic_id !== null) {
+  if (Array.isArray(topic_id)) {
+    topic_id
+      .filter((id) => id !== undefined && id !== null)
+      .forEach((id) => params.append('topic_id', String(id)));
+  } else if (topic_id !== undefined && topic_id !== null) {
     params.append('topic_id', String(topic_id));
   }
 

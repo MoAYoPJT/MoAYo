@@ -24,6 +24,7 @@ export type PostListItemProps = {
   likeCount: number;
   commentCount: number;
   thumbnailUrl?: string | null;
+  topicName?: string;
   onClick?: () => void;
   onLikeClick?: () => void;
   onCommentClick?: () => void;
@@ -64,6 +65,7 @@ const PostListItemComponent = ({
   onAnnouncementClick,
   paddingX = '5',
   paddingY = '5',
+  topicName,
 }: PostListItemProps) => {
   const hasThumbnail = Boolean(thumbnailUrl);
   const hasAnnouncement =
@@ -114,9 +116,25 @@ const PostListItemComponent = ({
 
           <Flex align="flex-start" gap="4">
             <VStack align="stretch" gap="2" flex="1">
-              <Text fontSize="lg" fontWeight="bold" color="gray.800">
-                {title}
-              </Text>
+              <HStack align="center" gap="2">
+                <Text fontSize="lg" fontWeight="bold" color="gray.800">
+                  {title}
+                </Text>
+                {topicName ? (
+                  <Text
+                    fontSize="xs"
+                    fontWeight="bold"
+                    color="brand.500"
+                    bg="brand.50"
+                    borderRadius="full"
+                    px={3}
+                    py={1}
+                    flexShrink={0}
+                  >
+                    {topicName}
+                  </Text>
+                ) : null}
+              </HStack>
               <Text fontSize="sm" color="gray.600" lineClamp={3}>
                 {body}
               </Text>
