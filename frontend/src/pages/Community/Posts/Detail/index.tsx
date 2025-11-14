@@ -16,6 +16,8 @@ import { FaHeart } from 'react-icons/fa';
 import { LuPencil, LuTrash2 } from 'react-icons/lu';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import DeleteConfirmModal from '@/components/common/modal/DeleteConfirmModal';
+import ImagePreview from '@/components/common/image/ImagePreview';
+import ImageViewerModal from '@/components/common/image/ImageViewerModal';
 import {
   PostLikeStat,
   PostCommentStat,
@@ -52,6 +54,8 @@ const CommunityPostDetailPage = () => {
   const [deleteCommentModalOpen, setDeleteCommentModalOpen] = useState(false);
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
   const [isDeletingComment, setIsDeletingComment] = useState(false);
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const [imageViewerIndex, setImageViewerIndex] = useState(0);
   // TODO: 실제 user_id 비교 로직 구현 필요
   // 임시로 항상 수정/삭제 버튼이 보이도록 설정
   const currentUserId = 1; // 임시 하드코딩
@@ -378,25 +382,35 @@ const CommunityPostDetailPage = () => {
             >
               {postData.content}
             </Text>
+          </VStack>
+        </Box>
 
-            {/* 게시글 이미지 */}
-            {postData.image_url && (
-              <Box>
-                <Image
-                  src={postData.image_url}
-                  alt="게시글 이미지"
-                  w="100%"
-                  h="auto"
-                  objectFit="contain"
-                  rounded="md"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
+        {/* 이미지 미리보기 */}
+        {postData.attachments &&
+          postData.attachments.length > 0 &&
+          (() => {
+            const imageAttachments = postData.attachments.filter(
+              (attachment) => attachment.file_type === 'image'
+            );
+
+            if (imageAttachments.length === 0) return null;
+
+            return (
+              <Box px={{ base: 4, md: 8 }}>
+                <ImagePreview
+                  images={imageAttachments.map((attachment) => ({
+                    id: attachment.id,
+                    url: attachment.file_url,
+                    alt: attachment.filename,
+                  }))}
+                  onImageClick={(index) => {
+                    setImageViewerIndex(index);
+                    setIsImageViewerOpen(true);
                   }}
                 />
               </Box>
-            )}
-          </VStack>
-        </Box>
+            );
+          })()}
 
         {/* 좋아요/댓글 수 */}
         <Box px={{ base: 4, md: 8 }} pb={2}>
@@ -622,6 +636,18 @@ const CommunityPostDetailPage = () => {
         message="삭제된 댓글은 복구할 수 없어요."
         // warningMessage="삭제된 댓글은 복구할 수 없습니다."
       />
+
+      {/* 이미지 뷰어 모달 */}
+      {postData?.attachments && (
+        <ImageViewerModal
+          isOpen={isImageViewerOpen}
+          onClose={() => setIsImageViewerOpen(false)}
+          images={postData.attachments
+            .filter((attachment) => attachment.file_type === 'image')
+            .map((attachment) => attachment.file_url)}
+          initialIndex={imageViewerIndex}
+        />
+      )}
     </Container>
   );
 };

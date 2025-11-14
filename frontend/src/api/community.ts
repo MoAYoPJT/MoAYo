@@ -1,6 +1,17 @@
 // Community API
 import { getRequest, postRequest, deleteRequest, patchRequest } from './requests';
 
+// 게시글 첨부파일 타입
+export type PostAttachment = {
+  id: number;
+  file_url: string;
+  filename: string;
+  file_type: string;
+  content_type: string;
+  file_size: number;
+  created_at: string;
+};
+
 // 게시글 상세 응답 타입
 export type PostDetailResponse = {
   id: number;
@@ -8,7 +19,7 @@ export type PostDetailResponse = {
   user_id: number;
   title: string;
   content: string;
-  image_url: string;
+  attachments: PostAttachment[];
   created_at: string;
   likes_count: number;
   comments_count: number;
@@ -17,11 +28,13 @@ export type PostDetailResponse = {
   is_edited: boolean;
   is_liked: boolean;
   username: string;
-  profile_image_url: string;
+  profile_image_url: string | null;
+  experience_level: number;
+  reliability_score: number;
   topic_name: string;
-  announcement_id: number;
-  announcement_title: string;
-  announcement_content: string;
+  announcement_id: number | null;
+  announcement_title: string | null;
+  announcement_content: string | null;
 };
 
 // 게시글 생성 요청 타입 (FormData용)

@@ -8,15 +8,14 @@ import {
   HStack,
   Input,
   Textarea,
-  Image,
-  IconButton,
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import Dropdown from '@/components/common/dropdown/Dropdown';
 import ImageFileOnlyModal from '@/components/common/modal/ImageFileOnlyModal';
+import ImagePreview from '@/components/common/image/ImagePreview';
 import { COMMUNITY_TOPICS, TOPIC_ID_MAP } from '@/constants/topics';
 import { createPost } from '@/api/community';
-import { LuPaperclip, LuImage, LuX } from 'react-icons/lu';
+import { LuPaperclip, LuImage } from 'react-icons/lu';
 
 interface ImageFile {
   file: File;
@@ -192,75 +191,14 @@ const CommunityPostNewPage = () => {
 
         {/* 이미지 미리보기 */}
         {images.length > 0 && (
-          <Box
-            overflowX="auto"
-            pb={4}
-            css={{
-              '&::-webkit-scrollbar': {
-                height: '8px',
-              },
-              '&::-webkit-scrollbar-track': {
-                background: 'transparent',
-                borderRadius: '4px',
-              },
-              '&::-webkit-scrollbar-thumb': {
-                background: 'transparent',
-                borderRadius: '4px',
-              },
-              '&:hover::-webkit-scrollbar-thumb': {
-                background: '#cbd5e0',
-              },
-              '&:hover::-webkit-scrollbar-thumb:hover': {
-                background: '#a0aec0',
-              },
-              '&::-webkit-scrollbar-thumb:hover': {
-                background: '#a0aec0',
-              },
-              // Firefox
-              scrollbarWidth: 'thin',
-              scrollbarColor: 'transparent transparent',
-              '&:hover': {
-                scrollbarColor: '#cbd5e0 #f7fafc',
-              },
-            }}
-          >
-            <HStack gap={4} align="flex-start" minW="min-content" pb={2}>
-              {images.map((image, index) => (
-                <Box
-                  key={index}
-                  position="relative"
-                  flexShrink={0}
-                  w="120px"
-                  h="120px"
-                >
-                  <Image
-                    src={image.preview}
-                    alt={`미리보기 ${index + 1}`}
-                    w="100%"
-                    h="100%"
-                    objectFit="cover"
-                    rounded="md"
-                    border="1px solid"
-                    borderColor="gray.200"
-                  />
-                  <IconButton
-                    position="absolute"
-                    top={1}
-                    right={1}
-                    aria-label="이미지 삭제"
-                    size="xs"
-                    rounded="full"
-                    bg="blackAlpha.600"
-                    color="white"
-                    _hover={{ bg: 'blackAlpha.800' }}
-                    onClick={() => handleRemoveImage(index)}
-                  >
-                    <LuX size={12} />
-                  </IconButton>
-                </Box>
-              ))}
-            </HStack>
-          </Box>
+          <ImagePreview
+            images={images.map((image, index) => ({
+              id: index,
+              url: image.preview,
+              alt: `미리보기 ${index + 1}`,
+            }))}
+            onRemove={handleRemoveImage}
+          />
         )}
 
         {/* 하단: 첨부 옵션과 게시 버튼 */}
