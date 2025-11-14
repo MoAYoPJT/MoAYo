@@ -36,36 +36,8 @@ from .crawl_rule_parser import CrawlRuleParser
 # content_extractor_with_rules에서 get_crawl_rule 가져오기
 from .content_extractor_with_rules import get_crawl_rule
 
-# DB에서 크롤링 규칙 가져오기 (확장 가능하도록 유지)
-try:
-    import psycopg2
-    import psycopg2.extras
-    from dotenv import load_dotenv
-
-    # .env 파일 경로 (프로젝트 루트 또는 backend 폴더)
-    env_file = project_root / '.env'
-    if not env_file.exists():
-        env_file = backend_root / '.env'
-
-    if env_file.exists():
-        load_dotenv(env_file)
-
-    # DB 연결 설정
-    raw_host = os.environ.get("POSTGRES_HOST") or os.environ.get("DB_HOST", "localhost")
-    db_host = "localhost" if raw_host == "postgres" else raw_host
-
-    DB_CONFIG = {
-        "host": db_host,
-        "port": int(os.environ.get("POSTGRES_PORT") or os.environ.get("DB_PORT", "5432")),
-        "user": os.environ.get("POSTGRES_USER") or os.environ.get("DB_USER", "karrot"),
-        "password": os.environ.get("POSTGRES_PASSWORD") or os.environ.get("DB_PASSWORD", "karrot"),
-        "database": os.environ.get("POSTGRES_NAME") or os.environ.get("POSTGRES_DB") or os.environ.get("DB_NAME", "karrot_app")
-    }
-
-    DB_AVAILABLE = True
-except ImportError:
-    DB_AVAILABLE = False
-    DB_CONFIG = None
+# DB 관련 코드는 content_extractor_with_rules에서 처리
+# get_crawl_rule 함수가 get_db()를 사용하여 DB 접근
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -618,7 +590,7 @@ def process_item(item: Dict, rule_cache: Dict[str, CrawlRuleParser], source_base
 def main(source_base_url: str = None):
     """
     메인 실행 함수
-    
+
     Args:
         source_base_url: source_sites 테이블의 base_url (상대경로를 절대경로로 변환할 때 사용)
     """

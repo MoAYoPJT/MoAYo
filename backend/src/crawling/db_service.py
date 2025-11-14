@@ -387,7 +387,7 @@ async def save_crawling_results_to_db(
                 start_at=None,
                 end_at=None,
                 announcement_type='NOTICE',
-                status='PUBLISHED',
+                status='PENDING',  # GPU 서버 키워드 분류 완료까지 대기 상태
                 view_count=0
             )
             
