@@ -8,6 +8,10 @@ from uuid import uuid4
 import jwt
 from sqlalchemy import select
 from sqlalchemy import select, or_, update, delete
+import random
+import smtplib
+import ssl
+from email.message import EmailMessage
 
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,9 +19,22 @@ from sqlalchemy.orm import selectinload
 from typing import Optional
 from fastapi import HTTPException, status
 
-from .config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
-from .models import TokenBlacklist, RefreshToken
+from .config import (
+    SECRET_KEY,
+    ALGORITHM,
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+    VERIFICATION_CODE_EXPIRE_MINUTES,
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_USER,
+    SMTP_PASSWORD,
+    FROM_EMAIL,
+    REDIS_URL,
+)
+from .models import TokenBlacklist
 from .models import User as DBUser, RefreshToken
+import redis.asyncio as aioredis
 from .schemas import UserCreate
 from .utils import get_password_hash, verify_password, now_utc, token_fingerprint
 from .exceptions import DuplicateUsernameException, DuplicateEmailException, PasswordNotMatchException
@@ -28,6 +45,14 @@ from .utils import verify_password, get_password_hash
 
 # 로거 설정
 logger = logging.getLogger(__name__)
+
+# Redis: 인증 코드 저장용 클라이언트 (지연 초기화)
+redis_client = None
+if REDIS_URL:
+    try:
+        redis_client = aioredis.from_url(REDIS_URL, encoding="utf-8", decode_responses=True)
+    except Exception:
+        logger.exception("Redis 초기화 실패: %s", REDIS_URL)
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     """
@@ -166,8 +191,16 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
     - PasswordNotMatchException: 비밀번호와 확인용 비밀번호가 일치하지 않을 때 발생합니다.
     - DuplicateUsernameException: 사용자 이름이 이미 존재할 때 발생합니다.
     - DuplicateEmailException: 이메일이 이미 존재할 때 발생합니다.
+    - HTTPException(403): 이메일이 인증되지 않았을 때 발생합니다.
     """
     logger.info("사용자 생성 시작: username=%s, email=%s", user.username, user.email)
+
+    # 0. 이메일 인증 여부 확인 (회원가입 전 필수)
+    email_verified = await is_email_verified(user.email)
+    if not email_verified:
+        logger.warning("인증되지 않은 이메일로 회원가입 시도: %s", user.email)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="이메일 인증이 필요합니다.")
+
     # 1. 비밀번호 일치 여부 확인
     if user.password != user.confirmPassword:
         logger.warning("비밀번호 불일치: username=%s", user.username)
@@ -189,13 +222,16 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
             raise DuplicateEmailException()
 
     # 2.5. 지역(location) 유효성 검사
-    if user.region:
-        region_result = await db.execute(
-            select(RegionCode).where(RegionCode.region_name == user.region)
-        )
-        if not region_result.scalars().first():
-            logger.warning("유효하지 않은 지역 이름으로 사용자 생성 시도: %s", user.region)
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"'{user.region}'은(는) 유효한 지역이 아닙니다.")
+    if not user.location or not user.location.strip():
+        logger.warning("지역(location)이 입력되지 않음: username=%s", user.username)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="지역을 선택해주세요.")
+
+    region_result = await db.execute(
+        select(RegionCode).where(RegionCode.region_name == user.location)
+    )
+    if not region_result.scalars().first():
+        logger.warning("유효하지 않은 지역 이름으로 사용자 생성 시도: %s", user.location)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"'{user.location}'은(는) 유효한 지역이 아닙니다.")
 
     # 2.6. 신뢰도 점수 유효성 검사
     if not (0 <= user.reliability_score <= 100):
@@ -212,14 +248,18 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
         password_hash=hashed_password,
         email_opt_in=user.email_opt_in,
         bio=user.bio,
-        location=user.region,
-        role='user',
+        location=user.location,
+        is_email_verified=True,  # 이미 인증된 이메일이므로 True로 설정
+        role='user'
         reliability_score=user.reliability_score
     )
     # 5. 데이터베이스에 저장
     db.add(db_user)
     await db.commit()
     await db.refresh(db_user)
+
+    # 5.5 회원가입 완료 후 인증된 이메일 키 삭제
+    await mark_email_verification_used(user.email)
 
     # 6. 프로필 이미지 업로드
     if user.profile_image and user.profile_image.filename:
@@ -247,6 +287,8 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
 
         except Exception as e:
             logger.error("프로필 이미지 업로드 실패: user_id=%d, error=%s", db_user.id, str(e))
+            # 프로필 이미지 업로드는 선택사항이므로 계속 진행
+            # 하지만 로그에 기록하여 모니터링 가능하게 함
 
     logger.info("사용자 생성 완료: user_id=%d, username=%s", db_user.id, db_user.username)
     return db_user
@@ -278,6 +320,292 @@ async def is_email_taken(db: AsyncSession, email: str) -> bool:
     if user:
         return True
     return False
+
+
+def _generate_verification_token() -> str:
+    """인증용 UUID 토큰을 생성합니다."""
+    return str(uuid4())
+
+
+async def send_email_verification_code(db: AsyncSession, email: str, base_url: str) -> None:
+    """
+    인증 토큰을 생성하여 Redis에 저장하고 인증 링크를 이메일로 전송합니다.
+
+    사용자는 이메일 내 버튼을 클릭하여 인증을 완료합니다.
+
+    이메일 전송에 실패하면 HTTPException(500)을 발생시킵니다.
+
+    :param db: 데이터베이스 세션
+    :param email: 수신 이메일 주소
+    :param base_url: 인증 링크 기본 URL (요청 헤더로부터 자동 추출)
+    """
+    token = _generate_verification_token()
+
+    # 인증 토큰을 Redis에 저장 (확인 안 됨 상태)
+    # 형식: email_verif_token:{token} -> {email}
+    if not redis_client:
+        logger.error("REDIS_URL이 설정되어 있지 않아 인증 토큰을 저장할 수 없습니다.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 준비가 되어있지 않습니다.")
+
+    # 이전 인증 상태 제거 (새로운 인증 세션 시작)
+    verified_email_key = f"verified_email:{email}"
+    try:
+        await redis_client.delete(verified_email_key)
+        logger.info("이전 인증 상태 제거: %s", email)
+    except Exception as e:
+        logger.exception("이전 인증 상태 제거 실패: %s", str(e))
+
+    redis_token_key = f"email_verif_token:{token}"
+    try:
+        await redis_client.set(redis_token_key, email, ex=VERIFICATION_CODE_EXPIRE_MINUTES * 60)
+    except Exception as e:
+        logger.exception("Redis에 인증 토큰 저장 실패: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 오류")
+
+    # 이메일 내용 구성 (인증 링크 포함)
+    confirmation_url = f"{base_url}/api/auth/email/confirm/{token}"
+    subject = "[서비스] 이메일 인증 완료하기"
+
+    # HTML 형식의 이메일 본문 (주황색 버튼 포함)
+    html_body = f"""
+    <html>
+        <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <!-- Header -->
+                <div style="text-align: center; padding-bottom: 30px; border-bottom: 2px solid #f0f0f0;">
+                    <h1 style="color: #333; margin: 0; font-size: 28px;">이메일 인증</h1>
+                </div>
+
+                <!-- Main Content -->
+                <div style="padding: 30px 0;">
+                    <p style="font-size: 16px; margin-bottom: 10px;">안녕하세요!</p>
+                    <p style="font-size: 16px; margin-bottom: 30px;">
+                        회원가입을 완료하기 위해 아래 버튼을 클릭해주세요.
+                    </p>
+
+                    <!-- Button -->
+                    <div style="text-align: center; margin: 40px 0;">
+                        <a href="{confirmation_url}" style="
+                            display: inline-block;
+                            background-color: #FF8C00;
+                            color: white;
+                            padding: 16px 40px;
+                            text-decoration: none;
+                            border-radius: 8px;
+                            font-size: 18px;
+                            font-weight: bold;
+                            transition: background-color 0.3s ease;
+                            box-shadow: 0 4px 6px rgba(255, 140, 0, 0.3);
+                        " onmouseover="this.style.backgroundColor='#E67E00'" onmouseout="this.style.backgroundColor='#FF8C00'">
+                            인증 완료하기
+                        </a>
+                    </div>
+
+                    <!-- Link -->
+                    <p style="font-size: 14px; color: #666; margin: 30px 0;">
+                        버튼이 작동하지 않으면 아래 링크를 복사하여 주소창에 붙여넣으세요:
+                    </p>
+                    <p style="font-size: 12px; color: #0066cc; word-break: break-all; background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 30px;">
+                        {confirmation_url}
+                    </p>
+
+                    <!-- Info -->
+                    <div style="background-color: #fff3e0; border-left: 4px solid #FF8C00; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                        <p style="font-size: 14px; margin: 0; color: #333;">
+                            <strong>⏰ 유효 기간:</strong> 이 링크는 <strong>{VERIFICATION_CODE_EXPIRE_MINUTES}분</strong>간 유효합니다.
+                        </p>
+                        <p style="font-size: 14px; margin: 10px 0 0 0; color: #333;">
+                            <strong>🔒 보안:</strong> 이 링크를 다른 사람과 공유하지 마세요.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div style="padding-top: 30px; border-top: 2px solid #f0f0f0; text-align: center; color: #999; font-size: 12px;">
+                    <p style="margin: 10px 0;">이 메일은 자동 발송되었습니다. 회신하지 않으셔도 됩니다.</p>
+                    <p style="margin: 5px 0;">© 2025 서비스. 모든 권리 보유.</p>
+                </div>
+            </div>
+        </body>
+    </html>
+    """
+
+    if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
+        logger.warning("SMTP 설정이 되어있지 않습니다. 이메일 전송을 스킵합니다. email=%s token=%s", email, token)
+        return
+
+    msg = EmailMessage()
+    msg.set_content("이메일 클라이언트가 HTML을 지원하지 않습니다. 위 링크를 방문해주세요.")
+    msg.add_alternative(html_body, subtype='html')
+    msg["Subject"] = subject
+    msg["From"] = FROM_EMAIL or SMTP_USER
+    msg["To"] = email
+
+    try:
+        context = ssl.create_default_context()
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.starttls(context=context)
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.send_message(msg)
+        logger.info("인증 이메일 전송 완료: %s (token: %s)", email, token)
+    except Exception as e:
+        logger.exception("이메일 전송 실패: %s", str(e))
+        # 토큰은 Redis에 저장되었으므로, 전송 실패 시에는 호출자가 재시도 가능
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="이메일 전송에 실패했습니다.")
+
+
+async def confirm_email_token(token: str) -> str:
+    """
+    이메일 인증 토큰을 확인하고 인증을 완료합니다.
+
+    토큰이 유효하면 Redis에 인증 완료 표시를 합니다.
+    그 후 SSE를 통해 프론트엔드에 알림이 갑니다.
+
+    :param token: 인증 토큰 (UUID)
+    :return: 인증된 이메일 주소
+    :raises HTTPException(400): 토큰이 없거나 만료된 경우
+    :raises HTTPException(500): Redis 오류
+    """
+    if not redis_client:
+        logger.error("REDIS_URL이 설정되어 있지 않아 토큰을 검증할 수 없습니다.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 준비가 되어있습니다.")
+
+    redis_token_key = f"email_verif_token:{token}"
+    try:
+        email = await redis_client.get(redis_token_key)
+    except Exception as e:
+        logger.exception("Redis에서 인증 토큰 조회 실패: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 오류")
+
+    if not email:
+        # 토큰 없음 또는 만료된 경우
+        logger.warning("유효하지 않거나 만료된 토큰: %s", token)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="유효하지 않거나 만료된 인증 링크입니다.")
+
+    # 인증 토큰 삭제
+    try:
+        await redis_client.delete(redis_token_key)
+    except Exception:
+        logger.exception("Redis에서 인증 토큰 삭제 중 오류 발생: token=%s", token)
+
+    # 인증된 이메일을 별도 Redis 키에 저장 (회원가입 시 검증용)
+    verified_email_key = f"verified_email:{email}"
+    try:
+        await redis_client.set(verified_email_key, "1", ex=VERIFICATION_CODE_EXPIRE_MINUTES * 60)
+    except Exception as e:
+        logger.exception("인증된 이메일 저장 실패: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="인증 서비스 오류")
+
+    logger.info("이메일 인증 완료: %s", email)
+    return email
+
+
+async def verify_email_code(db: AsyncSession, email: str, code: str) -> bool:
+    """
+    [deprecated] 이전 코드 기반 인증 방식. 이제 사용되지 않음.
+    버튼 클릭 기반 인증으로 변경됨 (confirm_email_token 사용).
+    """
+    raise HTTPException(status_code=status.HTTP_410_GONE, detail="이 엔드포인트는 더 이상 사용되지 않습니다. 이메일의 인증 링크를 클릭해주세요.")
+
+
+async def is_email_verified(email: str) -> bool:
+    """
+    이메일이 인증되었는지 확인합니다. (Redis에서 인증된 이메일 키 존재 여부 확인)
+
+    :param email: 확인할 이메일
+    :return: 인증되었으면 True, 아니면 False
+    """
+    if not redis_client:
+        logger.error("REDIS_URL이 설정되어 있지 않습니다.")
+        return False
+
+    verified_email_key = f"verified_email:{email}"
+    try:
+        exists = await redis_client.exists(verified_email_key)
+        return bool(exists)
+    except Exception as e:
+        logger.exception("Redis 인증 확인 실패: %s", str(e))
+        return False
+
+
+async def mark_email_verification_used(email: str) -> None:
+    """
+    회원가입 완료 후 인증된 이메일 키를 삭제합니다.
+    (다시 같은 이메일로 가입하려면 다시 인증해야 함)
+
+    :param email: 삭제할 이메일
+    """
+    if not redis_client:
+        return
+
+    verified_email_key = f"verified_email:{email}"
+    try:
+        await redis_client.delete(verified_email_key)
+    except Exception as e:
+        logger.exception("인증 이메일 삭제 실패: %s", str(e))
+
+
+async def email_verification_sse_stream(email: str):
+    """
+    이메일 인증 완료를 감시하고 SSE 이벤트를 생성합니다.
+    (라우터에서 StreamingResponse에 사용)
+
+    :param email: 모니터링할 이메일 주소
+    :yields: SSE 형식의 이벤트 데이터
+    """
+    import asyncio
+    import json
+
+    max_wait_time = 300  # 최대 5분 대기
+    elapsed = 0
+    check_interval = 1  # 1초마다 확인
+
+    try:
+        while elapsed < max_wait_time:
+            # 이메일이 인증되었는지 확인
+            verified = await is_email_verified(email)
+            if verified:
+                logger.info("SSE: 이메일 인증 완료 감지: %s", email)
+                event_data = {
+                    "type": "email_verified",
+                    "email": email,
+                    "message": "이메일 인증이 완료되었습니다."
+                }
+                # SSE 표준 형식: data: {json}\n\n
+                yield f"data: {json.dumps(event_data)}\n\n"
+                break
+
+            # 30초마다 하트비트 (연결 유지)
+            if elapsed % 30 == 0 and elapsed > 0:
+                yield f": heartbeat\n\n"
+
+            await asyncio.sleep(check_interval)
+            elapsed += check_interval
+        else:
+            # 타임아웃
+            logger.warning("SSE: 이메일 인증 타임아웃: %s", email)
+            timeout_data = {
+                "type": "timeout",
+                "email": email,
+                "message": "인증 대기 시간이 초과되었습니다. 다시 시도해주세요."
+            }
+            yield f"data: {json.dumps(timeout_data)}\n\n"
+    except Exception as e:
+        logger.exception("SSE 스트림 오류: %s", str(e))
+        error_data = {
+            "type": "error",
+            "email": email,
+            "message": "서버 오류가 발생했습니다."
+        }
+        yield f"data: {json.dumps(error_data)}\n\n"
+    except Exception as e:
+        logger.exception("SSE 이벤트 생성 중 오류: %s", str(e))
+        error_data = {
+            "type": "error",
+            "email": email,
+            "message": "인증 상태 확인 중 오류가 발생했습니다."
+        }
+        yield f"data: {json.dumps(error_data)}\n\n"
 
 async def add_token_to_blacklist(db: AsyncSession, token: str) -> None:
     """

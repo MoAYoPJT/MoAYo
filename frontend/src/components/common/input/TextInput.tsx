@@ -23,6 +23,12 @@ interface TextInputProps extends InputProps {
   showDuplicateCheck?: boolean;
   onDuplicateCheck?: () => void;
   duplicateCheckDisabled?: boolean;
+  showEmailVerification?: boolean;
+  onEmailVerification?: () => void;
+  emailVerificationDisabled?: boolean;
+  emailVerificationLoading?: boolean;
+  emailVerificationText?: string;
+  emailVerificationColorPalette?: string;
 }
 
 const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>(
@@ -40,6 +46,12 @@ const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>(
       showDuplicateCheck = false,
       onDuplicateCheck,
       duplicateCheckDisabled = false,
+      showEmailVerification = false,
+      onEmailVerification,
+      emailVerificationDisabled = false,
+      emailVerificationLoading = false,
+      emailVerificationText = "인증",
+      emailVerificationColorPalette = "brand",
       ...rest
     },
     ref
@@ -158,6 +170,23 @@ const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>(
                 alignSelf="flex-end"
               >
                 중복확인
+              </Button>
+            </HStack>
+          ) : showEmailVerification ? (
+            <HStack gap={2} align="center" w="full">
+              <Box flex={1}>{renderInput()}</Box>
+              <Button
+                size="sm"
+                variant="outline"
+                colorPalette={emailVerificationColorPalette}
+                onClick={onEmailVerification}
+                disabled={emailVerificationDisabled}
+                loading={emailVerificationLoading}
+                minW="80px"
+                h="36px"
+                alignSelf="flex-end"
+              >
+                {emailVerificationText}
               </Button>
             </HStack>
           ) : (

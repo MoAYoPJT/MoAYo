@@ -20,9 +20,9 @@ class UserCreate(UserBase):
     """
     password: str
     confirmPassword: str
-    email_opt_in: bool # This should probably be email_opt_in to match the model
+    email_opt_in: bool # 모델 필드와 일치하도록 email_opt_in 사용
     bio: Optional[str] = None
-    region: str
+    location: str
     profile_image: Optional[UploadFile] = None
     reliability_score: int = Field(..., ge=0, le=100, description="Reliability score must be between 0 and 100")
 
@@ -56,6 +56,30 @@ class RefreshTokenRequest(BaseModel):
     리프레시 토큰 요청 스키마
     """
     refresh_token: str
+
+
+class SendEmailCodeRequest(BaseModel):
+    """이메일로 인증 링크를 전송할 때 사용할 요청 스키마"""
+    email: EmailStr
+
+
+class SendEmailCodeResponse(BaseModel):
+    """인증 링크 전송 성공 응답"""
+    message: str
+
+
+class ConfirmEmailTokenResponse(BaseModel):
+    """이메일 인증 링크 확인 결과"""
+    confirmed: bool
+    email: str
+    message: str
+
+
+class EmailVerificationStatusResponse(BaseModel):
+    """이메일 인증 상태 응답"""
+    email: EmailStr
+    verified: bool
+    message: str
 
 class TokenData(BaseModel):
     """

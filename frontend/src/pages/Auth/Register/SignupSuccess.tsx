@@ -2,11 +2,13 @@ import { Box, Heading, Image, Text, VStack } from '@chakra-ui/react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import checkCarrot from '@/assets/imgs/check-carrot.gif';
+import { PAGE_PATHS } from '@/constants/api';
 
 const SignupSuccessPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-
+  
+  // location.state에서 email 추출 (회원가입 완료 시에만 전달됨)
   const email = (location.state as { email?: string } | null)?.email;
 
   return (
@@ -49,7 +51,8 @@ const SignupSuccessPage = () => {
           size="lg"
           w="100%"
           onClick={() => {
-            navigate('/login');
+            // 회원가입 완료 후: 로그인 페이지로 이동
+            navigate(PAGE_PATHS.LOGIN);
           }}
         >
           로그인하러 가기

@@ -99,7 +99,7 @@ const SignupPage = () => {
       formDataToSend.append('email_opt_in', String(finalData.emailAlarm));
       formDataToSend.append('bio', finalData.bio || '');
       formDataToSend.append(
-        'region',
+        'location',
         formatRegionForAPI(finalData.province, finalData.district)
       );
 
