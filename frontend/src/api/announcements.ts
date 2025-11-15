@@ -97,13 +97,13 @@ export const getAllNoticesAPI = async (
     page: page.toString(),
     page_size: pageSize.toString(),
   });
-  
+
   if (region) {
     params.append('region', region);
   }
-  
+
   return getRequest<NoticeSearchResponse>(
-    `/announcements/search/notice?${params.toString()}`
+    `/announcements/notice?${params.toString()}`
   );
 };
 
@@ -125,13 +125,13 @@ export const getAllFestivalsAPI = async (
     page: page.toString(),
     page_size: pageSize.toString(),
   });
-  
+
   if (region) {
     params.append('region', region);
   }
-  
+
   return getRequest<NoticeSearchResponse>(
-    `/announcements/search/festival?${params.toString()}`
+    `/announcements/festival?${params.toString()}`
   );
 };
 
