@@ -16,7 +16,7 @@ import HotTopicCard, {
 } from '@/components/features/community/HotTopicCard';
 import MyTopicList from '@/components/features/community/MyTopicList';
 import noTopicIllustration from '@/assets/imgs/no-topic.png';
-import { COMMUNITY_TOPICS } from '@/constants/topics';
+import { COMMUNITY_TOPICS, getTopicNameById } from '@/constants/topics';
 import {
   getMyCommunityTopics,
   type CommunityTopicResponse,
@@ -57,7 +57,7 @@ const CommunityListPage = () => {
     if (streamedHotTopics.length > 0) {
       return streamedHotTopics.slice(0, 5).map((topic) => ({
         id: topic.topic_id,
-        name: topic.topic_name,
+        name: getTopicNameById(topic.topic_name) ?? topic.topic_name,
         rank: topic.rank,
         href: `/community/topics/${topic.topic_id}`,
       }));
@@ -314,7 +314,10 @@ const CommunityListPage = () => {
                             thumbnailUrl={
                               post.attachments?.[0]?.file_url ?? undefined
                             }
-                            topicName={post.topic_name}
+                            topicName={
+                              getTopicNameById(post.topic_name) ??
+                              post.topic_name
+                            }
                             announcementId={post.announcement_id ?? undefined}
                             announcementTitle={
                               post.announcement_title ?? undefined
