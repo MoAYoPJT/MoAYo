@@ -250,7 +250,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
         bio=user.bio,
         location=user.location,
         is_email_verified=True,  # 이미 인증된 이메일이므로 True로 설정
-        role='user'
+        role='user',
         reliability_score=user.reliability_score
     )
     # 5. 데이터베이스에 저장
