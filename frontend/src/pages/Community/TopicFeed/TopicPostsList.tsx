@@ -1,0 +1,205 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Box,
+  Center,
+  Flex,
+  Menu,
+  Spinner,
+  Text,
+  chakra,
+  Icon,
+} from '@chakra-ui/react';
+import { useNavigate, useOutletContext, useLocation } from 'react-router-dom';
+import { FiChevronDown } from 'react-icons/fi';
+import PostListItem from '@/components/features/community/PostListItem';
+import CommonPagination from '@/components/common/pagination/Pagination';
+import {
+  getCommunityPosts,
+  getMyPosts,
+  type CommunityPostItem,
+  type CommunityPostsMeta,
+} from '@/api/communityPosts';
+import { type TopicFeedOutletContext } from './index';
+
+const SortMenuButton = chakra('button');
+const PAGE_SIZE = 10;
+
+const TopicPostsList = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { topicId, onPostsMetaUpdate } =
+    useOutletContext<TopicFeedOutletContext>();
+
+  // 현재 경로가 /my-posts인지 확인
+  const showMyPosts = location.pathname.includes('/my-posts');
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [sortOrder, setSortOrder] = useState<'latest' | 'popular'>('latest');
+  const [posts, setPosts] = useState<CommunityPostItem[]>([]);
+  const [postsMeta, setPostsMeta] = useState<CommunityPostsMeta>({
+    page: 1,
+    page_size: PAGE_SIZE,
+    total: 0,
+  });
+  const [isPostsLoading, setIsPostsLoading] = useState(false);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [topicId, showMyPosts]);
+
+  useEffect(() => {
+    const fetchPosts = async () => {
+      try {
+        setIsPostsLoading(true);
+        let response;
+
+        if (showMyPosts) {
+          // 내 게시글 조회
+          response = await getMyPosts({
+            page: currentPage,
+            page_size: PAGE_SIZE,
+          });
+        } else {
+          // 토픽별 게시글 조회
+          if (!topicId) return;
+          response = await getCommunityPosts({
+            page: currentPage,
+            page_size: PAGE_SIZE,
+            topic_id: topicId,
+          });
+        }
+
+        setPosts(response.posts);
+        setPostsMeta(response.meta);
+        onPostsMetaUpdate(response.meta);
+      } catch (error) {
+        console.error('게시글 목록 조회 실패:', error);
+      } finally {
+        setIsPostsLoading(false);
+      }
+    };
+
+    fetchPosts();
+  }, [topicId, currentPage, onPostsMetaUpdate, showMyPosts]);
+
+  const sortedPosts = useMemo(() => {
+    if (sortOrder === 'popular') {
+      return [...posts].sort((a, b) => b.likes_count - a.likes_count);
+    }
+    return [...posts].sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  }, [posts, sortOrder]);
+
+  const totalCount = postsMeta.total;
+
+  return (
+    <Box>
+      <Flex align="center" justify="space-between" mb={3} gap={4}>
+        <Text fontSize="2xl" fontWeight="bold">
+          {showMyPosts ? '내 게시글' : '게시글'}
+        </Text>
+        <Menu.Root>
+          <Menu.Trigger asChild>
+            <SortMenuButton
+              type="button"
+              display="flex"
+              alignItems="center"
+              gap={1}
+              color="gray.600"
+              fontSize="sm"
+              fontWeight="normal"
+              px={2}
+              py={1}
+              bg="transparent"
+              border="none"
+              _hover={{ color: 'gray.800' }}
+              _focus={{ outline: 'none' }}
+              _focusVisible={{ outline: 'none' }}
+            >
+              {sortOrder === 'latest' ? '최신순' : '인기순'}
+              <Icon as={FiChevronDown} />
+            </SortMenuButton>
+          </Menu.Trigger>
+          <Menu.Positioner>
+            <Menu.Content>
+              <Menu.Item
+                value="latest"
+                onSelect={() => {
+                  setSortOrder('latest');
+                  setCurrentPage(1);
+                }}
+              >
+                최신순
+              </Menu.Item>
+              <Menu.Item
+                value="popular"
+                onSelect={() => {
+                  setSortOrder('popular');
+                  setCurrentPage(1);
+                }}
+              >
+                인기순
+              </Menu.Item>
+            </Menu.Content>
+          </Menu.Positioner>
+        </Menu.Root>
+      </Flex>
+
+      {isPostsLoading ? (
+        <Center py={20}>
+          <Spinner size="md" color="orange.400" />
+        </Center>
+      ) : sortedPosts.length > 0 ? (
+        <>
+          {sortedPosts.map((post) => (
+            <Box
+              key={post.id}
+              borderBottom="1px solid"
+              borderColor="gray.100"
+              py={3}
+            >
+              <PostListItem
+                nickname={post.username}
+                title={post.title}
+                body={post.content}
+                likeCount={post.likes_count}
+                commentCount={post.comments_count}
+                createdAt={post.created_at}
+                thumbnailUrl={post.attachments?.[0]?.file_url ?? undefined}
+                profileImageUrl={post.profile_image_url ?? undefined}
+                announcementId={post.announcement_id ?? undefined}
+                announcementTitle={post.announcement_title ?? undefined}
+                announcementContent={post.announcement_content ?? undefined}
+                paddingX={0}
+                paddingY={5}
+                isLiked={post.is_liked}
+                onClick={() =>
+                  navigate(`/community/topics/${topicId}/posts/${post.id}`)
+                }
+              />
+            </Box>
+          ))}
+          <Box borderBottom="1px solid" borderColor="gray.100" />
+        </>
+      ) : (
+        <Center py={12} color="gray.500" flexDirection="column" gap={0}>
+          <Text>앗! 아직 작성된 게시글이 없어요</Text>
+          <Text>첫 게시글을 작성해보세요</Text>
+        </Center>
+      )}
+
+      <Flex justify="center" mt={8} mb={12}>
+        <CommonPagination
+          count={totalCount}
+          pageSize={postsMeta.page_size || PAGE_SIZE}
+          page={currentPage}
+          onPageChange={setCurrentPage}
+        />
+      </Flex>
+    </Box>
+  );
+};
+
+export default TopicPostsList;

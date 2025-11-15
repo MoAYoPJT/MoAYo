@@ -27,6 +27,10 @@ import CommunityListPage from '../pages/Community';
 import CommunityPostDetailPage from '../pages/Community/Posts/Detail';
 import CommunityTopicsPage from '../pages/Community/Topics';
 import CommunityPostNewPage from '../pages/Community/Posts/New';
+import CommunityPostEditPage from '../pages/Community/Posts/Edit';
+import CommunityTopicFeedPage from '../pages/Community/TopicFeed';
+import TopicPostsList from '../pages/Community/TopicFeed/TopicPostsList';
+import TopicPostDetailRoute from '../pages/Community/TopicFeed/TopicPostDetailRoute';
 
 // Admin Pages
 import AdminLayout from '../pages/Admin/AdminLayout';
@@ -73,7 +77,19 @@ const AppRouter = () => {
         path="/community/posts/:postId"
         element={<CommunityPostDetailPage />}
       />
-      <Route path="/community/topics/" element={<CommunityTopicsPage />} />
+      <Route
+        path="/community/posts/:postId/edit"
+        element={<CommunityPostEditPage />}
+      />
+      <Route path="/community/topics" element={<CommunityTopicsPage />} />
+      <Route
+        path="/community/topics/:topicId"
+        element={<CommunityTopicFeedPage />}
+      >
+        <Route index element={<TopicPostsList />} />
+        <Route path="my-posts" element={<TopicPostsList />} />
+        <Route path="posts/:postId" element={<TopicPostDetailRoute />} />
+      </Route>
 
       {/* Admin Routes - 중첩 라우팅 */}
       <Route path="/admin" element={<AdminLayout />}>

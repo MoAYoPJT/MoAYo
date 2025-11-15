@@ -140,7 +140,40 @@ async def get_posts_paginated(
     # 전체 개수 조회
     count_query = select(func.count()).select_from(query.subquery())
     total_result = await db.execute(count_query)
-    total = int(total_result.scalar() or 0)
+    total = total_result.scalar() or 0
+
+    # 페이지네이션 적용
+    query = query.offset((page - 1) * page_size).limit(page_size)
+    query = query.order_by(Post.is_notice.desc(), Post.created_at.desc())
+
+    result = await db.execute(query)
+    posts = result.scalars().all()
+
+    post_responses = []
+    for post in posts:
+        post_responses.append(await _build_post_response(post))
+
+    meta = PostPaginationMeta(page=page, page_size=page_size, total=total)
+    return PostListResponse(posts=post_responses, meta=meta)
+
+
+async def get_my_posts_paginated(
+    db: AsyncSession,
+    user_id: int,
+    page: int = 1,
+    page_size: int = 10
+) -> PostListResponse:
+    """사용자의 게시글 목록 조회 (페이지네이션)"""
+    query = select(Post).options(
+        joinedload(Post.topic),
+        joinedload(Post.user).joinedload(User.profile_image),
+        joinedload(Post.announcement)
+    ).where(Post.user_id == user_id)
+
+    # 전체 개수 조회
+    count_query = select(func.count()).select_from(query.subquery())
+    total_result = await db.execute(count_query)
+    total = total_result.scalar() or 0
 
     # 페이지네이션 적용
     query = query.offset((page - 1) * page_size).limit(page_size)
@@ -157,7 +190,7 @@ async def get_posts_paginated(
     return PostListResponse(posts=post_responses, meta=meta)
 
 
-async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: PostUpdate, attachments: Optional[List[UploadFile]] = None, size_limit: int = 5 * 1024 * 1024) -> PostResponse:
+async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: PostUpdate, insert_files: Optional[List[UploadFile]] = None, delete_files: Optional[List[int]] = None, size_limit: int = 100 * 1024 * 1024) -> PostResponse:
     """게시글 수정"""
     logger.info(f"게시글 수정 시도: post_id={post_id}, user_id={user_id}")
 
@@ -209,24 +242,34 @@ async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: P
     if update_data:
         update_data['is_edited'] = True
 
-    # 기존 첨부파일 모두 삭제 (전체 교체)
-    await db.execute(
-        delete(PostAttachment).where(PostAttachment.post_id == post_id)
-    )
+    # 첨부파일 처리
+    # 삭제할 파일 검증 및 삭제
+    if delete_files:
+        # 삭제할 파일이 해당 게시글의 첨부파일인지 확인
+        existing_attachments = await db.execute(
+            select(PostAttachment.id).where(
+                PostAttachment.post_id == post_id,
+                PostAttachment.id.in_(delete_files)
+            )
+        )
+        existing_ids = {row[0] for row in existing_attachments.fetchall()}
+        invalid_ids = set(delete_files) - existing_ids
+        if invalid_ids:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=400, detail=f"Invalid attachment IDs to delete: {list(invalid_ids)}")
 
-    if update_data:
+        # 유효한 파일들 삭제
         await db.execute(
-            update(Post).where(Post.id == post_id).values(**update_data)
+            delete(PostAttachment).where(
+                PostAttachment.post_id == post_id,
+                PostAttachment.id.in_(delete_files)
+            )
         )
         await db.commit()
 
-        # 업데이트된 게시글 다시 조회
-        result = await db.execute(query)
-        post = result.scalar_one_or_none()
-
-    # 새 첨부파일 처리
-    if attachments:
-        attachments_data = await process_attachments(attachments, post_id, size_limit)
+    # 새 파일 추가
+    if insert_files:
+        attachments_data = await process_attachments(insert_files, post_id, size_limit)
         for attachment_data in attachments_data:
             attachment = PostAttachment(
                 post_id=post_id,
@@ -238,6 +281,16 @@ async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: P
             )
             db.add(attachment)
         await db.commit()
+
+    if update_data:
+        await db.execute(
+            update(Post).where(Post.id == post_id).values(**update_data)
+        )
+        await db.commit()
+
+        # 업데이트된 게시글 다시 조회
+        result = await db.execute(query)
+        post = result.scalar_one_or_none()
 
     # 게시글 다시 조회 (첨부파일 포함)
     result = await db.execute(

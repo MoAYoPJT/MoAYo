@@ -13,8 +13,18 @@ import {
   IconButton,
   Icon,
   Spinner,
+  Image,
+  Dialog,
+  Portal,
 } from '@chakra-ui/react';
-import { LuCamera, LuX } from 'react-icons/lu';
+import { LuCamera, LuX, LuChevronRight } from 'react-icons/lu';
+import { Info } from 'lucide-react';
+import carrot1 from '@/assets/imgs/carrot/carrot1.png';
+import carrot2 from '@/assets/imgs/carrot/carrot2.png';
+import carrot3 from '@/assets/imgs/carrot/carrot3.png';
+import carrot4 from '@/assets/imgs/carrot/carrot4.png';
+import carrot5 from '@/assets/imgs/carrot/carrot5.png';
+import carrot6 from '@/assets/imgs/carrot/carrot6.png';
 import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import RegionSelector from '@/components/common/region/RegionSelector';
@@ -62,6 +72,8 @@ const MyPageHome = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [shouldDeleteProfileImage, setShouldDeleteProfileImage] =
     useState(false);
+  const [reliabilityScore, setReliabilityScore] = useState<number | null>(null);
+  const [isReliabilityModalOpen, setIsReliabilityModalOpen] = useState(false);
 
   // 프로필 정보 조회
   useEffect(() => {
@@ -92,6 +104,13 @@ const MyPageHome = () => {
         setProfileImagePreview(profileData.profileUrl);
         setProfileImageFile(null);
         setShouldDeleteProfileImage(false);
+
+        // 신선도 정보 설정
+        setReliabilityScore(
+          typeof userProfile.reliability_score === 'number'
+            ? userProfile.reliability_score
+            : null
+        );
       } catch (error) {
         console.error('프로필 정보 조회 실패:', error);
       } finally {
@@ -199,8 +218,8 @@ const MyPageHome = () => {
           </Text>
           <Separator mt={2} mb={8} borderColor="gray.400" borderWidth="1px" />
           {/* Profile Section */}
-          <Flex gap={4} mb={8} align="start">
-            <Box flexShrink={0} minW="120px" w="10%" position="relative">
+          <Flex gap={12} align="start" mb={8}>
+            <Box flexShrink={0} minW="120px" w="120px" position="relative">
               <Avatar.Root width="120px" height="120px">
                 <Avatar.Image
                   src={profileImagePreview || profile.profileUrl || undefined}
@@ -273,32 +292,138 @@ const MyPageHome = () => {
                 </Box>
               )}
             </Box>
-            <VStack align="stretch" gap={1} flex={1}>
-              <Text fontSize="sm" color="gray.600" fontWeight="medium">
-                닉네임
-              </Text>
-              <Input
-                value={profile.name}
-                onChange={(e) =>
-                  setProfile({ ...profile, name: e.target.value })
-                }
-                fontSize="md"
-                bg="white"
-                borderColor="gray.300"
-                _hover={{ borderColor: 'gray.400' }}
-                _focus={{
-                  borderColor: 'blue.500',
-                  boxShadow: '0 0 0 1px #3182ce',
-                }}
-              />
-            </VStack>
-            <VStack align="stretch" gap={1} flex={1}>
-              <Text fontSize="sm" color="gray.600" fontWeight="medium">
-                이메일
-              </Text>
-              <Text fontSize="md" color="gray.400">
-                {profile.email || '-'}
-              </Text>
+
+            {/* 신선도와 닉네임+이메일을 하나의 박스에 */}
+            <VStack align="flex-start" gap={4} flex={1}>
+              {/* 신선도 Section */}
+              <VStack align="flex-start" gap={2} w="full">
+                <HStack align="center" justify="space-between" gap={2} w="full">
+                  <HStack align="center" gap={2}>
+                    <Text fontSize="lg" fontWeight="semibold" color="gray.600">
+                      신선도
+                    </Text>
+                    <IconButton
+                      variant="ghost"
+                      size="sm"
+                      aria-label="신선도 정보"
+                      onClick={() => setIsReliabilityModalOpen(true)}
+                      colorPalette="gray"
+                      cursor="pointer"
+                      bg="transparent"
+                      _hover={{ bg: 'transparent', opacity: 0.7 }}
+                    >
+                      <Icon as={Info} boxSize={4} color="gray.400" />
+                    </IconButton>
+                  </HStack>
+                  <HStack gap={1} align="baseline">
+                    <Text
+                      fontSize="2xl"
+                      fontWeight="semibold"
+                      color="brand.500"
+                    >
+                      {reliabilityScore !== null &&
+                      !Number.isNaN(reliabilityScore)
+                        ? reliabilityScore
+                        : '--'}
+                    </Text>
+                    <Text fontSize="md" color="gray.700" fontWeight="semibold">
+                      /100
+                    </Text>
+                  </HStack>
+                </HStack>
+                <Box position="relative" w="full" py={2}>
+                  <Box
+                    h="3"
+                    bg="gray.100"
+                    borderRadius="full"
+                    position="relative"
+                  >
+                    <Box
+                      h="full"
+                      w={`${Math.min(
+                        Math.max(reliabilityScore ?? 0, 0),
+                        100
+                      )}%`}
+                      bg="brand.500"
+                      borderRadius="full"
+                    />
+                    {/* 현재 단계에 맞는 당근 이미지 */}
+                    {reliabilityScore !== null &&
+                      !Number.isNaN(reliabilityScore) && (
+                        <Box
+                          position="absolute"
+                          right={`${
+                            100 -
+                            Math.min(Math.max(reliabilityScore ?? 0, 0), 100)
+                          }%`}
+                          top="5%"
+                          transform="translate(50%, -50%)"
+                          w="50px"
+                          h="50px"
+                        >
+                          <Image
+                            src={
+                              reliabilityScore >= 96
+                                ? carrot6
+                                : reliabilityScore >= 81
+                                ? carrot5
+                                : reliabilityScore >= 61
+                                ? carrot4
+                                : reliabilityScore >= 41
+                                ? carrot3
+                                : reliabilityScore >= 21
+                                ? carrot2
+                                : carrot1
+                            }
+                            alt="현재 당근 단계"
+                            w="full"
+                            h="full"
+                            objectFit="contain"
+                          />
+                        </Box>
+                      )}
+                  </Box>
+                </Box>
+              </VStack>
+
+              {/* 닉네임과 이메일 */}
+              <HStack align="center" gap={4} w="full">
+                <Text
+                  fontSize="sm"
+                  color="gray.600"
+                  fontWeight="medium"
+                  minW="60px"
+                >
+                  닉네임
+                </Text>
+                <Input
+                  value={profile.name}
+                  onChange={(e) =>
+                    setProfile({ ...profile, name: e.target.value })
+                  }
+                  fontSize="md"
+                  bg="white"
+                  borderColor="gray.300"
+                  flex={1}
+                  mr={4}
+                  _hover={{ borderColor: 'gray.400' }}
+                  _focus={{
+                    borderColor: 'blue.500',
+                    boxShadow: '0 0 0 1px #3182ce',
+                  }}
+                />
+                <Text
+                  fontSize="sm"
+                  color="gray.600"
+                  fontWeight="medium"
+                  minW="60px"
+                >
+                  이메일
+                </Text>
+                <Text fontSize="md" color="gray.400" flex={1}>
+                  {profile.email || '-'}
+                </Text>
+              </HStack>
             </VStack>
           </Flex>
 
@@ -472,6 +597,170 @@ const MyPageHome = () => {
           </Box>
         </Box>
       </Box>
+
+      {/* 신선도 설명 모달 */}
+      <Dialog.Root
+        open={isReliabilityModalOpen}
+        onOpenChange={(details) => setIsReliabilityModalOpen(details.open)}
+        placement="center"
+        size="lg"
+      >
+        <Portal>
+          <Dialog.Backdrop />
+          <Dialog.Positioner>
+            <Dialog.Content p={0} borderRadius="xl" overflow="hidden">
+              <VStack align="stretch" gap={0}>
+                {/* 오렌지색 헤더 */}
+                <Box bg="brand.500" p={8} color="white" position="relative">
+                  <Dialog.CloseTrigger asChild>
+                    <IconButton
+                      variant="ghost"
+                      aria-label="닫기"
+                      position="absolute"
+                      top={4}
+                      right={4}
+                      color="white"
+                      bg="transparent"
+                      _hover={{ bg: 'transparent', opacity: 0.7 }}
+                    >
+                      <Icon as={LuX} boxSize={5} />
+                    </IconButton>
+                  </Dialog.CloseTrigger>
+                  <Text fontSize="2xl" fontWeight="bold" mb={5}>
+                    신선도
+                  </Text>
+                  <Box w="20px" h="0.5px" bg="white" mb={4} />
+                  <Text fontSize="sm" lineHeight="1.6">
+                    신선도는 유저가 얼마나 유용한 정보를 나누고, 이웃과 활발히
+                    소통하는가를 보여주는 지표예요.
+                    <br />
+                    활동을 통해 신선도를 올려 당근을 진화시켜 보세요
+                  </Text>
+                </Box>
+
+                {/* 당근 진화 단계 */}
+                <Box p={8} bg="white">
+                  <HStack
+                    align="center"
+                    justify="center"
+                    gap={2}
+                    flexWrap="wrap"
+                    w="full"
+                  >
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot1}
+                        alt="못먹는 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="gray.700"
+                      >
+                        못먹는 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot2}
+                        alt="흙묻은 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="brown.600"
+                      >
+                        흙묻은 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot3}
+                        alt="세척 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="orange.400"
+                      >
+                        세척 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot4}
+                        alt="유기농 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="orange.500"
+                      >
+                        유기농 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot5}
+                        alt="황금 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="yellow.500"
+                      >
+                        황금 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot6}
+                        alt="유니콘 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="cyan.500"
+                      >
+                        유니콘 당근
+                      </Text>
+                    </VStack>
+                  </HStack>
+                </Box>
+              </VStack>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
     </Flex>
   );
 };

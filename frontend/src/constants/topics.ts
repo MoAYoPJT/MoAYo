@@ -29,6 +29,22 @@ export const TOPIC_NAMES: Record<string, string> = {
   SPORTS: '스포츠',
 } as const;
 
+// 프론트엔드 토픽 ID를 백엔드 숫자 ID로 매핑
+export const TOPIC_ID_MAP: Record<string, number> = {
+  YOUTH_JOB: 1,
+  FAMILY: 2,
+  HEALTH: 3,
+  CULTURE_FESTIVAL: 4,
+  HOUSING: 5,
+  TRAFFIC: 6,
+  ENVIRONMENT: 7,
+  SMALL_BUSINESS: 8,
+  VOLUNTEER: 9,
+  GENERAL_INFO: 10,
+  PETS: 11,
+  SPORTS: 12,
+} as const;
+
 const DEFAULT_TOPIC_ICON = '/images/topic_temp.png';
 
 const topicIconMap: Record<keyof typeof TOPIC_NAMES, string> = {
@@ -45,6 +61,7 @@ const topicIconMap: Record<keyof typeof TOPIC_NAMES, string> = {
   PETS: topicPetsIcon,
   SPORTS: DEFAULT_TOPIC_ICON,
 };
+
 // 토픽 목록
 export const COMMUNITY_TOPICS: Topic[] = [
   {
