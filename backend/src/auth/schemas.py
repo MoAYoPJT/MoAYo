@@ -4,7 +4,7 @@ Pydantic 스키마
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from fastapi import UploadFile
 
 class UserBase(BaseModel):
@@ -24,6 +24,7 @@ class UserCreate(UserBase):
     bio: Optional[str] = None
     region: str
     profile_image: Optional[UploadFile] = None
+    reliability_score: int = Field(..., ge=0, le=100, description="Reliability score must be between 0 and 100")
 
 class User(UserBase):
     """
@@ -38,6 +39,7 @@ class User(UserBase):
     updated_at: datetime | None = None
     bio: Optional[str] = None
     location: Optional[str] = None
+    reliability_score: int = Field(..., ge=0, le=100, description="Reliability score must be between 0 and 100")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -48,7 +50,6 @@ class Token(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
-
 
 class RefreshTokenRequest(BaseModel):
     """
@@ -69,7 +70,6 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
 
-
 class PasswordChangeRequest(BaseModel):
     """
     비밀번호 변경 요청 스키마
@@ -77,7 +77,6 @@ class PasswordChangeRequest(BaseModel):
     old_password: str
     new_password: str
     confirm_password: str
-
 
 class SimpleMessage(BaseModel):
     message: str
