@@ -1,4 +1,5 @@
 from typing import Optional
+from datetime import datetime
 
 from fastapi import Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,6 +8,7 @@ from ..database import get_db
 from ..auth.dependencies import get_current_active_user
 from ..auth.models import User
 from . import service, schemas, exceptions, constants
+from .constants import CrawlLogSearchField
 
 async def get_site_by_id_dependency(
     site_id: int,
@@ -32,23 +34,20 @@ async def get_site_by_id_dependency(
 
 def get_pagination_params(
     page: int = Query(1, ge=1, description="페이지 번호 (1부터 시작)"),
-    page_size: int = Query(constants.DEFAULT_PAGE_SIZE, ge=1, le=constants.MAX_PAGE_SIZE, description="페이지당 항목 수")
+    page_size: int = Query(
+        constants.DEFAULT_PAGE_SIZE,
+        ge=1,
+        le=constants.MAX_PAGE_SIZE,
+        description="페이지당 항목 수",
+    ),
 ) -> dict:
     """
     페이지네이션 파라미터 의존성
 
-    Args:
-        page (int): 조회할 페이지 번호 (1부터 시작).
-        page_size (int): 페이지당 반환할 항목의 수.
-
     Returns:
-        dict: 페이지네이션 파라미터 (skip, limit).
-
-    Note:
-        I/O 작업이 없으므로 동기 함수로 정의
+        dict: 페이지와 페이지 크기
     """
-    skip = (page - 1) * page_size
-    return {"skip": skip, "limit": page_size}
+    return {"page": page, "page_size": page_size}
 
 def get_site_filter_params(
     is_active: Optional[bool] = Query(None, description="활성 상태 필터")
@@ -66,6 +65,30 @@ def get_site_filter_params(
         I/O 작업이 없으므로 동기 함수로 정의
     """
     return {"is_active": is_active}
+
+
+def get_crawl_log_filter_params(
+    level: Optional[str] = Query(None, description="로그 레벨 (INFO/WARNING/ERROR 등)"),
+    crawl_job_id: Optional[int] = Query(None, ge=1, description="크롤링 작업 ID"),
+    find: Optional[str] = Query(None, min_length=1, max_length=255, description="로그 메시지 검색어"),
+    start_at: Optional[datetime] = Query(None, description="조회 시작 시각 (ISO8601)"),
+    end_at: Optional[datetime] = Query(None, description="조회 종료 시각 (ISO8601)"),
+    search_field: CrawlLogSearchField = Query(
+        CrawlLogSearchField.ALL,
+        description="검색 대상 (ALL, MESSAGE, SITE_NAME)"
+    ),
+) -> dict:
+    """
+    크롤링 로그 필터 파라미터 의존성
+    """
+    return {
+        "level": level,
+        "crawl_job_id": crawl_job_id,
+        "find": find,
+        "start_at": start_at,
+        "end_at": end_at,
+        "search_field": search_field,
+    }
 
 async def get_admin_user(
     current_user: User = Depends(get_current_active_user)
