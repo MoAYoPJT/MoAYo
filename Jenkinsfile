@@ -4,7 +4,7 @@ pipeline {
     stages {
         stage('Clone') {
             steps {
-                git branch: 'master', // will be updated
+                git branch: 'develop', // will be updated
                 credentialsId: 'jeonghyunheo',
                 url: 'https://lab.ssafy.com/s13-final/S13P31S301.git'
             }
@@ -31,7 +31,7 @@ pipeline {
             echo 'Pipeline finished.'
             // cleanWs() is good practice. It removes the source code 
             // from the workspace but does NOT stop your Docker containers.
-            // cleanWs()
+            cleanWs()
         }
         success {
             echo 'Pipeline succeeded!'
