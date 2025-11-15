@@ -10,6 +10,7 @@ const menuItems: MenuItem[] = [
   { label: '프로필 설정', path: '/mypage' },
   { label: '북마크된 글', path: '/mypage/bookmark' },
   { label: '키워드', path: '/mypage/keyword' },
+  { label: '비밀번호 설정', path: '/mypage/password' },
 ];
 
 const MyPageSidebar = () => {
