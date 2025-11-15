@@ -878,6 +878,10 @@ async def reset_user_password(db: AsyncSession, email: str, new_password: str, c
             logger.warning("비밀번호 재설정 - 사용자 없음: %s", email)
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용자를 찾을 수 없습니다.")
 
+        if verify_password(new_password, db_user.password_hash):
+            logger.warning("새 비밀번호가 이전 비밀번호와 동일: email=%s", email)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="새 비밀번호가 이전 비밀번호와 동일합니다.")
+
         db_user.password_hash = get_password_hash(new_password)
         await revoke_refresh_token(db, db_user.id)
         await db.commit()

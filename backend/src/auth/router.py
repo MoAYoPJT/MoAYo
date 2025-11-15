@@ -441,6 +441,10 @@ async def complete_password_reset(
 ):
     """
     비밀번호를 재설정합니다.
+
+    **검증 사항**:
+    - 새 비밀번호와 확인 비밀번호가 일치해야 함
+    - 새 비밀번호가 이전 비밀번호와 달라야 함
     """
     try:
         logger.info("비밀번호 재설정 완료 요청: %s", email)
