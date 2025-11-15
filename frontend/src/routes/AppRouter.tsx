@@ -87,6 +87,7 @@ const AppRouter = () => {
         element={<CommunityTopicFeedPage />}
       >
         <Route index element={<TopicPostsList />} />
+        <Route path="my-posts" element={<TopicPostsList />} />
         <Route path="posts/:postId" element={<TopicPostDetailRoute />} />
       </Route>
 

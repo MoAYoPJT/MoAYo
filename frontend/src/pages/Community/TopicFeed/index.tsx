@@ -235,9 +235,14 @@ const CommunityTopicFeedPage = () => {
               </Text>
             </Link>
             <Text aria-hidden="true">&gt;</Text>
-            <Text color="gray.600" fontWeight="medium">
-              {topic.name}
-            </Text>
+            <Link
+              to={`/community/topics/${topicId}`}
+              style={{ textDecoration: 'none' }}
+            >
+              <Text color="gray.600" fontWeight="medium">
+                {topic.name}
+              </Text>
+            </Link>
           </Flex>
 
           <VStack align="stretch" gap={0} mx={{ base: '-pageX', md: '-pageX' }}>
@@ -266,12 +271,17 @@ const CommunityTopicFeedPage = () => {
                     bg="orange.400"
                   />
                   <VStack align="flex-start" gap={0}>
-                    <Text
-                      fontSize={{ base: '2xl', md: '3xl' }}
-                      fontWeight="bold"
+                    <Link
+                      to={`/community/topics/${topicId}`}
+                      style={{ textDecoration: 'none' }}
                     >
-                      {topic.name}
-                    </Text>
+                      <Text
+                        fontSize={{ base: '2xl', md: '3xl' }}
+                        fontWeight="bold"
+                      >
+                        {topic.name}
+                      </Text>
+                    </Link>
                     <Text color="gray.600">
                       관심 {displayInterestCount.toLocaleString()}명
                     </Text>
@@ -330,10 +340,20 @@ const CommunityTopicFeedPage = () => {
                         <Text fontWeight="bold" color="gray.800">
                           {authUser?.username ?? '로그인 사용자'}
                         </Text>
-                        <Text fontSize="sm" color="gray.500" mt={0}>
-                          내 게시글{' '}
-                          {(postsMetaSummary?.total ?? 0).toLocaleString()}개
-                        </Text>
+                        <Link
+                          to={`/community/topics/${topicId}/my-posts`}
+                          style={{ textDecoration: 'none' }}
+                        >
+                          <Text
+                            fontSize="sm"
+                            color="gray.500"
+                            mt={0}
+                            cursor="pointer"
+                          >
+                            내 게시글{' '}
+                            {(postsMetaSummary?.total ?? 0).toLocaleString()}개
+                          </Text>
+                        </Link>
                       </Flex>
                     </HStack>
                     <Box mt={4} mb={4} h="1px" bg="gray.100" w="full" />

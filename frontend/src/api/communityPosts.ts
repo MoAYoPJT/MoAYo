@@ -72,6 +72,30 @@ export const getCommunityPosts = async ({
   );
 };
 
+export interface GetMyPostsParams {
+  page?: number;
+  page_size?: number;
+}
+
+/**
+ * 현재 사용자의 게시글 목록 조회
+ * 백엔드 API: GET /api/community/posts/my
+ * @param params 페이지네이션 파라미터
+ * @returns 사용자의 게시글 목록과 페이지네이션 메타데이터
+ */
+export const getMyPosts = async ({
+  page = 1,
+  page_size = 10,
+}: GetMyPostsParams = {}): Promise<CommunityPostsResponse> => {
+  const params = new URLSearchParams();
+  params.append('page', String(page));
+  params.append('page_size', String(page_size));
+
+  return await getRequest<CommunityPostsResponse>(
+    `/community/posts/my?${params.toString()}`
+  );
+};
+
 export interface UpdateCommunityPostParams {
   topic_id?: number;
   title?: string;

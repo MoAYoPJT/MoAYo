@@ -9,12 +9,13 @@ import {
   chakra,
   Icon,
 } from '@chakra-ui/react';
-import { useNavigate, useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext, useLocation } from 'react-router-dom';
 import { FiChevronDown } from 'react-icons/fi';
 import PostListItem from '@/components/features/community/PostListItem';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import {
   getCommunityPosts,
+  getMyPosts,
   type CommunityPostItem,
   type CommunityPostsMeta,
 } from '@/api/communityPosts';
@@ -25,8 +26,12 @@ const PAGE_SIZE = 10;
 
 const TopicPostsList = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { topicId, onPostsMetaUpdate } =
     useOutletContext<TopicFeedOutletContext>();
+
+  // 현재 경로가 /my-posts인지 확인
+  const showMyPosts = location.pathname.includes('/my-posts');
 
   const [currentPage, setCurrentPage] = useState(1);
   const [sortOrder, setSortOrder] = useState<'latest' | 'popular'>('latest');
@@ -40,18 +45,30 @@ const TopicPostsList = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [topicId]);
+  }, [topicId, showMyPosts]);
 
   useEffect(() => {
     const fetchPosts = async () => {
-      if (!topicId) return;
       try {
         setIsPostsLoading(true);
-        const response = await getCommunityPosts({
-          page: currentPage,
-          page_size: PAGE_SIZE,
-          topic_id: topicId,
-        });
+        let response;
+
+        if (showMyPosts) {
+          // 내 게시글 조회
+          response = await getMyPosts({
+            page: currentPage,
+            page_size: PAGE_SIZE,
+          });
+        } else {
+          // 토픽별 게시글 조회
+          if (!topicId) return;
+          response = await getCommunityPosts({
+            page: currentPage,
+            page_size: PAGE_SIZE,
+            topic_id: topicId,
+          });
+        }
+
         setPosts(response.posts);
         setPostsMeta(response.meta);
         onPostsMetaUpdate(response.meta);
@@ -63,7 +80,7 @@ const TopicPostsList = () => {
     };
 
     fetchPosts();
-  }, [topicId, currentPage, onPostsMetaUpdate]);
+  }, [topicId, currentPage, onPostsMetaUpdate, showMyPosts]);
 
   const sortedPosts = useMemo(() => {
     if (sortOrder === 'popular') {
@@ -81,7 +98,7 @@ const TopicPostsList = () => {
     <Box>
       <Flex align="center" justify="space-between" mb={3} gap={4}>
         <Text fontSize="2xl" fontWeight="bold">
-          게시글
+          {showMyPosts ? '내 게시글' : '게시글'}
         </Text>
         <Menu.Root>
           <Menu.Trigger asChild>
@@ -158,7 +175,9 @@ const TopicPostsList = () => {
                 paddingX={0}
                 paddingY={5}
                 isLiked={post.is_liked}
-                onClick={() => navigate(`posts/${post.id}`)}
+                onClick={() =>
+                  navigate(`/community/topics/${topicId}/posts/${post.id}`)
+                }
               />
             </Box>
           ))}
@@ -184,4 +203,3 @@ const TopicPostsList = () => {
 };
 
 export default TopicPostsList;
-
