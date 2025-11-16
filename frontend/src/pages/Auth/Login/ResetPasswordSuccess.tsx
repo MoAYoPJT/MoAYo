@@ -26,7 +26,9 @@ const ResetPasswordSuccess = () => {
 
           {/* Title */}
           <Heading as="h1" size="lg" mb={3} color="gray.800">
-            비밀번호 재설정 완료
+            비밀번호
+            <br />
+            재설정 완료
           </Heading>
 
           {/* Message */}

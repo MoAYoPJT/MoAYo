@@ -135,3 +135,18 @@ export const sendEmailVerificationCode = async (
   );
   return response;
 };
+
+/**
+ * 비밀번호 재설정 링크 전송 API 호출
+ * @param email 비밀번호 재설정 링크를 받을 이메일 주소
+ * @returns 전송 응답 메시지
+ */
+export const sendPasswordResetEmail = async (
+  email: string
+): Promise<SendEmailCodeResponse> => {
+  const response = await postRequest<SendEmailCodeResponse, SendEmailCodeRequest>(
+    '/auth/password/forgot',
+    { email }
+  );
+  return response;
+};

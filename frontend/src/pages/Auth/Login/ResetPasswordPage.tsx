@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { VStack, Box, Container, Flex, Heading, Icon } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import TextInput from '@/components/common/input/TextInput';
-import { checkEmail, sendEmailVerificationCode } from '@/api/register';
+import { checkEmail, sendPasswordResetEmail } from '@/api/register';
 import Modal from '@/components/common/modal/Modal';
 import { FiUser } from 'react-icons/fi';
 
@@ -153,7 +153,7 @@ const ResetPasswordPage = () => {
         return;
       }
       
-      await sendEmailVerificationCode(email);
+      await sendPasswordResetEmail(email);
       
       setIsEmailVerificationModalOpen(true);
       setEmailWaitingForVerification(email);
@@ -197,7 +197,6 @@ const ResetPasswordPage = () => {
       }
 
       navigate('/reset-password/success');
-      navigate('/login');
     } catch (error) {
       console.error('비밀번호 재설정 실패:', error);
       alert('비밀번호 재설정에 실패했습니다. 다시 시도해주세요.');
@@ -251,23 +250,25 @@ const ResetPasswordPage = () => {
               />
 
               <TextInput
-                label="비밀번호"
+                label="새 비밀번호"
                 type="password"
                 value={newPassword}
                 onChange={handlePasswordChange}
                 placeholder="비밀번호를 입력하세요"
                 errorText={passwordError}
                 required
+                disabled={!isEmailVerified}
               />
 
               <TextInput
-                label="비밀번호 확인"
+                label="새 비밀번호 확인"
                 type="password"
                 value={confirmPassword}
                 onChange={handleConfirmPasswordChange}
                 placeholder="비밀번호를 다시 입력하세요"
                 errorText={confirmPasswordError}
                 required
+                disabled={!isEmailVerified}
               />
             </VStack>
 
@@ -277,7 +278,7 @@ const ResetPasswordPage = () => {
               size="lg"
               w="100%"
             >
-              다음 →
+              완료
             </BaseButton>
 
             <Modal
