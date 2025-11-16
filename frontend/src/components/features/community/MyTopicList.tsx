@@ -1,7 +1,7 @@
 import { Box, Text, VStack, Wrap, WrapItem, Image } from '@chakra-ui/react';
 import { Link } from 'react-router-dom';
 import type { CommunityTopicResponse } from '@/api/communityTopics';
-import { getTopicIconByName } from '@/constants/topics';
+import { getTopicIconByName, getTopicNameById } from '@/constants/topics';
 
 interface MyTopicListProps {
   topics: CommunityTopicResponse[];
@@ -44,7 +44,7 @@ const MyTopicList = ({ topics }: MyTopicListProps) => {
                 />
                 <VStack gap={0} align="center" textAlign="center">
                   <Text textStyle="body-md" fontWeight="700" color="gray.700">
-                    {topic.name}
+                    {getTopicNameById(topic.name) ?? topic.name}
                   </Text>
                   <Text textStyle="body-sm" color="gray.500">
                     관심 {topic.interest_count.toLocaleString()}명

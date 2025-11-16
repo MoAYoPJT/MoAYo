@@ -21,7 +21,7 @@ import {
 import { type CommunityPostsMeta } from '@/api/communityPosts';
 import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 import { getUserProfile } from '@/api/users';
-import { getTopicIconByName, COMMUNITY_TOPICS } from '@/constants/topics';
+import { getTopicIconByName, COMMUNITY_TOPICS, getTopicNameById } from '@/constants/topics';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import HotTopicCard, {
   type HotTopicItem,
@@ -134,7 +134,7 @@ const CommunityTopicFeedPage = () => {
     if (streamedHotTopics.length > 0) {
       return streamedHotTopics.slice(0, 5).map((topicItem) => ({
         id: topicItem.topic_id,
-        name: topicItem.topic_name,
+        name: getTopicNameById(topicItem.topic_name) ?? topicItem.topic_name,
         rank: topicItem.rank,
       }));
     }
@@ -240,7 +240,7 @@ const CommunityTopicFeedPage = () => {
               style={{ textDecoration: 'none' }}
             >
               <Text color="gray.600" fontWeight="medium">
-                {topic.name}
+                {getTopicNameById(topic.name) ?? topic.name}
               </Text>
             </Link>
           </Flex>
@@ -279,7 +279,7 @@ const CommunityTopicFeedPage = () => {
                         fontSize={{ base: '2xl', md: '3xl' }}
                         fontWeight="bold"
                       >
-                        {topic.name}
+                        {getTopicNameById(topic.name) ?? topic.name}
                       </Text>
                     </Link>
                     <Text color="gray.600">
