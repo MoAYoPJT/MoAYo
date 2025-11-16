@@ -171,21 +171,13 @@ const BookmarkPage = () => {
 
       <Box flex={1} py={8} px={12} bg="white">
         <Box maxW="960px" mx="auto">
-          <Flex
-            align="center"
-            justify="space-between"
-            flexWrap="wrap"
-            gap={4}
-            mb={4}
-          >
-            <Text fontSize="2xl" fontWeight="bold" mb={0} whiteSpace="nowrap">
-              북마크한 공지사항
-              <Text fontSize="2xl" fontWeight="medium" mb={0} as="span">
-                을 확인하세요
-              </Text>
+          <Text fontSize="2xl" fontWeight="bold" mb={0} whiteSpace="nowrap">
+            북마크한 공지사항
+            <Text fontSize="2xl" fontWeight="medium" mb={0} as="span">
+              을 확인하세요
             </Text>
-          </Flex>
-          <Separator mb={8} borderColor="gray.400" borderWidth="1px" />
+          </Text>
+          <Separator mt={2} mb={8} borderColor="gray.400" borderWidth="1px" />
 
           {isInitialLoading ? (
             <Center py={20}>
