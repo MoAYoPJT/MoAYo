@@ -11,10 +11,12 @@ from ...database import get_db
 from ...auth.models import User
 from ...auth.dependencies import get_optional_user, get_current_user
 from ..schemas import (
-    PostCreate, PostUpdate, PostResponse, PostListResponse, SimpleMessage
+    PostCreate, PostUpdate, PostResponse, PostListResponse, SimpleMessage,
+    PostSearchType
 )
 from ..services.post_service import (
-    create_post, get_post, get_posts_paginated, get_my_posts_paginated, update_post, delete_post
+    create_post, get_post, get_posts_paginated, get_my_posts_paginated, update_post, delete_post,
+    search_posts
 )
 
 # 로거 설정
@@ -124,29 +126,29 @@ async def get_my_posts(
     return await get_my_posts_paginated(db, current_user.id, page, page_size)
 
 
-@router.get("/posts/{post_id}", status_code=status.HTTP_200_OK, response_model=PostResponse)
-async def get_post_endpoint(
-    post_id: int,
+@router.get("/posts/search", status_code=status.HTTP_200_OK, response_model=PostListResponse)
+async def search_posts_endpoint(
+    find: str = Query("", min_length=0, max_length=100, description="검색어(빈값 허용)"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=50),
+    topic_id: int | None = Query(None, description="특정 토픽 내 검색 시 지정"),
+    sort_by: str = Query("recent", pattern="^(recent|popular)$", description="정렬: recent|popular"),
+    search_type: PostSearchType = Query(PostSearchType.TITLE_AND_CONTENT, description="검색 타입: title|content|title_content"),
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user)
 ):
     """
-    **역할**: 특정 게시글을 조회합니다. (조회수가 증가합니다)\n
-    **사용처**: 게시글 상세 페이지에서 게시글 내용을 표시할 때 사용됩니다.\n
-    **권한**: 없음 (공개)\n
-
-    **Args**:
-    - `post_id` (int): 조회할 게시글 ID.
-
-    **Returns**:
-    - `PostResponse`: 게시글 상세 정보.
-
-    **Raises**:
-    - `HTTPException` (404): 해당 ID의 게시글을 찾을 수 없는 경우.
+    **역할**: 게시글 검색 (전체/토픽별)\n
+    **정렬**: recent(최신순), popular(조회수순)\n
     """
-    logger.info(f"게시글 조회 API 호출: post_id={post_id}")
-    current_user_id = current_user.id if current_user else None
-    return await get_post(db, post_id, current_user_id)
+    return await search_posts(
+        db=db,
+        find=find,
+        page=page,
+        page_size=page_size,
+        topic_id=topic_id,
+        sort_by=sort_by,
+        search_type=search_type,
+    )
 
 
 @router.patch("/posts/{post_id}", status_code=status.HTTP_200_OK, response_model=PostResponse)
@@ -221,3 +223,28 @@ async def delete_post_endpoint(
     """
     logger.info(f"게시글 삭제 API 호출: post_id={post_id}, user_id={current_user.id}")
     return await delete_post(db, post_id, current_user.id)
+
+
+@router.get("/posts/{post_id}", status_code=status.HTTP_200_OK, response_model=PostResponse)
+async def get_post_endpoint(
+    post_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user)
+):
+    """
+    **역할**: 특정 게시글을 조회합니다. (조회수가 증가합니다)\n
+    **사용처**: 게시글 상세 페이지에서 게시글 내용을 표시할 때 사용됩니다.\n
+    **권한**: 없음 (공개)\n
+
+    **Args**:
+    - `post_id` (int): 조회할 게시글 ID.
+
+    **Returns**:
+    - `PostResponse`: 게시글 상세 정보.
+
+    **Raises**:
+    - `HTTPException` (404): 해당 ID의 게시글을 찾을 수 없는 경우.
+    """
+    logger.info(f"게시글 조회 API 호출: post_id={post_id}")
+    current_user_id = current_user.id if current_user else None
+    return await get_post(db, post_id, current_user_id)

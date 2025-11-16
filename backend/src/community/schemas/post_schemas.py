@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Optional, List
 
 from pydantic import BaseModel, Field
+from enum import Enum
 
 __all__ = [
     "PostCreate",
@@ -13,7 +14,8 @@ __all__ = [
     "PostListResponse",
     "PostPaginationMeta",
     "PostLikeResponse",
-    "PostAttachmentResponse"
+    "PostAttachmentResponse",
+    "PostSearchType",
 ]
 
 
@@ -112,6 +114,12 @@ class PostListResponse(BaseModel):
     posts: list[PostResponse] = Field(..., description="게시글 목록")
     meta: PostPaginationMeta = Field(..., description="페이지네이션 메타 정보")
 
+
+class PostSearchType(str, Enum):
+    """게시글 검색 타입"""
+    TITLE = "title"
+    CONTENT = "content"
+    TITLE_AND_CONTENT = "title_content"
 
 class PostLikeResponse(BaseModel):
     """게시글 좋아요 응답 스키마"""
