@@ -15,9 +15,9 @@ from ..models import Post, Topic, Comment, PostAttachment
 from ...auth.models import User
 from ...aws.s3_service import upload_post_attachment, generate_presigned_url, extract_s3_key_from_url
 from ..schemas import (
-    PostCreate, PostUpdate, PostResponse, PostListResponse, PostPaginationMeta, SimpleMessage, PostAttachmentResponse,
-    PostSearchType
+    PostCreate, PostUpdate, PostResponse, PostListResponse, PostPaginationMeta, SimpleMessage, PostAttachmentResponse
 )
+from ..constants import PostSearchType, PostSortType
 from ..exceptions import (
     PostNotFoundException, TopicNotFoundException, UnauthorizedActionException, FileUploadException
 )
@@ -198,7 +198,7 @@ async def search_posts(
     page: int = 1,
     page_size: int = 10,
     topic_id: Optional[int] = None,
-    sort_by: str = "recent",  # "recent" | "popular"
+    sort_by: PostSortType = PostSortType.RECENT,  # recent|views|likes|comments
     search_type: PostSearchType = PostSearchType.TITLE_AND_CONTENT,
 ) -> PostListResponse:
     """게시글 검색 (전체/토픽별) - 제목/본문/제목+본문 검색, 최신순/인기순 정렬, PostResponse로 반환"""
@@ -223,9 +223,13 @@ async def search_posts(
     total = (await db.execute(count_stmt)).scalar() or 0
 
     # order
-    if sort_by == "popular":
+    if sort_by == PostSortType.VIEWS:
         order_cols = [Post.views_count.desc(), Post.created_at.desc()]
-    else:
+    elif sort_by == PostSortType.LIKES:
+        order_cols = [Post.likes_count.desc(), Post.created_at.desc()]
+    elif sort_by == PostSortType.COMMENTS:
+        order_cols = [Post.comments_count.desc(), Post.created_at.desc()]
+    else:  # recent
         order_cols = [Post.created_at.desc()]
 
     query = (

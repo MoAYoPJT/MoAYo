@@ -12,8 +12,8 @@ from ...auth.models import User
 from ...auth.dependencies import get_optional_user, get_current_user
 from ..schemas import (
     PostCreate, PostUpdate, PostResponse, PostListResponse, SimpleMessage,
-    PostSearchType
 )
+from ..constants import PostSearchType, PostSortType
 from ..services.post_service import (
     create_post, get_post, get_posts_paginated, get_my_posts_paginated, update_post, delete_post,
     search_posts
@@ -132,13 +132,13 @@ async def search_posts_endpoint(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=50),
     topic_id: int | None = Query(None, description="특정 토픽 내 검색 시 지정"),
-    sort_by: str = Query("recent", pattern="^(recent|popular)$", description="정렬: recent|popular"),
+    sort_by: PostSortType = Query(PostSortType.RECENT, description="정렬: recent|views|likes|comments"),
     search_type: PostSearchType = Query(PostSearchType.TITLE_AND_CONTENT, description="검색 타입: title|content|title_content"),
     db: AsyncSession = Depends(get_db),
 ):
     """
     **역할**: 게시글 검색 (전체/토픽별)\n
-    **정렬**: recent(최신순), popular(조회수순)\n
+    **정렬**: recent(최신순) | views(조회수순) | likes(좋아요순) | comments(댓글수순)
     """
     return await search_posts(
         db=db,
