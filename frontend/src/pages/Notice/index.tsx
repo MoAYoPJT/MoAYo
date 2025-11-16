@@ -23,6 +23,7 @@ import {
   type NoticeListItem,
 } from '@/mocks/api';
 import {
+  searchAnnouncementsAPI,
   getAllNoticesAPI,
   type NoticeSearchResponse,
 } from '@/api/announcements';
@@ -31,6 +32,23 @@ import CommonPagination from '@/components/common/pagination/Pagination';
 import { useRegionStore } from '@/stores/regionStore';
 import { LIST_PAGE_SIZE } from '@/constants/pagination';
 
+// 카테고리 → 백엔드 keyword_id 매핑 (필요 시 값 수정)
+const CATEGORY_KEYWORD_MAP: Record<string, number> = {
+  전체: 0, // 사용 안 함
+  '행사/이벤트': 1,
+  '교육/강좌': 2,
+  '모집/채용': 3,
+  '복지/지원금': 4,
+  '안전/재난': 5,
+  '행정/제도': 6,
+  '교통/도로': 7,
+  '건강/보건': 8,
+  '환경/청소': 9,
+  '주거/부동산': 10,
+  '시설/공공서비스': 11,
+  '출산/육아': 12,
+};
+
 const NoticeListPage = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -38,7 +56,9 @@ const NoticeListPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [keyword, setKeyword] = useState('');
+  const [submittedKeyword, setSubmittedKeyword] = useState('');
   const [category, setCategory] = useState('전체');
+  const [sortBy, setSortBy] = useState<'popular' | 'latest'>('latest');
   const categoryOptions: DropdownOption[] = [
     { label: '전체', value: '전체' },
     { label: '행사/이벤트', value: '행사/이벤트' },
@@ -78,12 +98,33 @@ const NoticeListPage = () => {
           const paginatedData = allData.slice(startIndex, endIndex);
           setNotices(paginatedData);
         } else {
-          // region 파라미터 전달
-          const response: NoticeSearchResponse = await getAllNoticesAPI(
-            currentPage,
-            LIST_PAGE_SIZE,
-            region
-          );
+          // 검색/정렬 기반 조회 (공지사항만). 실패 시 기본 목록 API로 폴백
+          let response: NoticeSearchResponse;
+          try {
+            response = await searchAnnouncementsAPI({
+              page: currentPage,
+              page_size: LIST_PAGE_SIZE,
+              region,
+              announcement_type: 'NOTICE',
+              find: submittedKeyword || undefined,
+              search_type: 'title_content',
+              sort_by: sortBy === 'popular' ? 'popular' : 'recent',
+              keyword_ids:
+                category !== '전체'
+                  ? [CATEGORY_KEYWORD_MAP[category]].filter((v) => v && v > 0)
+                  : undefined,
+            });
+          } catch (e) {
+            console.warn(
+              '[NoticeList] search endpoint failed. Falling back to /announcements/notice.',
+              e
+            );
+            response = await getAllNoticesAPI(
+              currentPage,
+              LIST_PAGE_SIZE,
+              region
+            );
+          }
           setTotalCount(response.meta.total);
 
           // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
@@ -110,7 +151,8 @@ const NoticeListPage = () => {
     };
 
     fetchNotices();
-  }, [useMockAPI, currentPage, region]);
+    // CATEGORY_KEYWORD_MAP은 정적 상수이므로 의존성에서 제외
+  }, [useMockAPI, currentPage, region, submittedKeyword, sortBy, category]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
@@ -174,12 +216,25 @@ const NoticeListPage = () => {
                 h="36px"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const params: Record<string, string> = { page: '1' };
+                    if (keyword.trim()) params.find = keyword.trim();
+                    setSearchParams(params);
+                    setSubmittedKeyword(keyword.trim());
+                  }
+                }}
                 placeholder="검색어를 입력하세요"
                 bg="white"
               />
             </InputGroup>
             <BaseButton
-              onClick={() => {}}
+              onClick={() => {
+                const params: Record<string, string> = { page: '1' };
+                if (keyword) params.find = keyword;
+                setSearchParams(params);
+                setSubmittedKeyword(keyword.trim());
+              }}
               colorPalette="brand"
               size="sm"
               w="auto"
@@ -198,7 +253,12 @@ const NoticeListPage = () => {
                   { label: '최신순', value: 'latest' },
                 ]}
                 size="sm"
-                defaultValue={['popular']}
+                value={[sortBy]}
+                onValueChange={(details) =>
+                  setSortBy(
+                    (details.value[0] as 'popular' | 'latest') ?? 'latest'
+                  )
+                }
                 fullWidth
                 controlProps={{
                   h: '36px',
