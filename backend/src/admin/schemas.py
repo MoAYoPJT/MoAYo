@@ -155,8 +155,9 @@ class SiteListResponse(BaseModel):
 
     model_config = {"from_attributes": True}
 
-
+# 스케줄 관리
 class CrawlingScheduleItem(BaseModel):
+    """스케줄 항목"""
     region_pattern: str = Field(..., min_length=1, description="지역 패턴 (예: '서울')")
     hour: int = Field(..., ge=0, le=23, description="크롤링 실행 시각(시)")
     minute: int = Field(..., ge=0, le=59, description="크롤링 실행 시각(분)")
@@ -164,8 +165,10 @@ class CrawlingScheduleItem(BaseModel):
 
 
 class CrawlingScheduleListResponse(BaseModel):
+    """스케줄 목록 응답"""
     schedules: List[CrawlingScheduleItem]
 
 
 class CrawlingScheduleUpdateRequest(BaseModel):
+    """스케줄 전체 덮어쓰기 요청"""
     schedules: List[CrawlingScheduleItem] = Field(..., description="전체 스케줄 목록")

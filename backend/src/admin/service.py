@@ -2,7 +2,6 @@ from typing import List, Optional
 from datetime import datetime
 import logging
 import json
-from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
@@ -13,8 +12,6 @@ from . import models, schemas, exceptions, utils, constants
 
 # 로거 설정
 logger = logging.getLogger(__name__)
-
-SCHEDULE_FILE_PATH = Path(__file__).resolve().parents[1] / "crawling" / "schedules.json"
 
 async def get_site_by_id(db: AsyncSession, site_id: int) -> Optional[models.SourceSite]:
     """
@@ -333,34 +330,36 @@ async def get_sites_count(db: AsyncSession, is_active: Optional[bool] = None) ->
     return len(result.scalars().all())
 
 
+# ===== 스케줄 관리 (파일 기반, DB 연동 제거) =====
 def _load_schedules_from_file() -> list[dict]:
-    if not SCHEDULE_FILE_PATH.exists():
-        logger.warning("크롤링 스케줄 파일이 존재하지 않아 새로 생성됩니다: %s", SCHEDULE_FILE_PATH)
+    """스케줄 파일 로드"""
+    path = constants.SCHEDULE_FILE_PATH
+    if not path.exists():
+        logger.warning("크롤링 스케줄 파일이 없어 기본값으로 처리: %s", path)
         return []
     try:
-        with SCHEDULE_FILE_PATH.open("r", encoding="utf-8") as fp:
+        with path.open("r", encoding="utf-8") as fp:
             data = json.load(fp)
         return data.get("schedules", [])
     except (json.JSONDecodeError, OSError) as exc:
-        logger.error("크롤링 스케줄 파일을 읽는 중 오류: %s", exc)
-        from fastapi import HTTPException
-
-        raise HTTPException(status_code=500, detail="크롤링 스케줄 파일을 읽을 수 없습니다.") from exc
+        logger.error("스케줄 파일 읽기 오류: %s", exc)
+        raise exceptions.ScheduleFileReadError()
 
 
 def _write_schedules_to_file(schedules: list[dict]) -> None:
-    SCHEDULE_FILE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    """스케줄 파일 저장 (원자적 교체는 필요 시 추가)"""
+    path = constants.SCHEDULE_FILE_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with SCHEDULE_FILE_PATH.open("w", encoding="utf-8") as fp:
+        with path.open("w", encoding="utf-8") as fp:
             json.dump({"schedules": schedules}, fp, ensure_ascii=False, indent=2)
     except OSError as exc:
-        logger.error("크롤링 스케줄 파일을 저장하는 중 오류: %s", exc)
-        from fastapi import HTTPException
-
-        raise HTTPException(status_code=500, detail="크롤링 스케줄 파일을 저장할 수 없습니다.") from exc
+        logger.error("스케줄 파일 저장 오류: %s", exc)
+        raise exceptions.ScheduleFileWriteError()
 
 
 async def get_crawling_schedules() -> list[schemas.CrawlingScheduleItem]:
+    """스케줄 목록 조회"""
     schedules_data = _load_schedules_from_file()
     return [schemas.CrawlingScheduleItem.model_validate(item) for item in schedules_data]
 
@@ -368,7 +367,11 @@ async def get_crawling_schedules() -> list[schemas.CrawlingScheduleItem]:
 async def update_crawling_schedules(
     payload: schemas.CrawlingScheduleUpdateRequest,
 ) -> list[schemas.CrawlingScheduleItem]:
+    """
+    스케줄 전체 갱신: 파일만 업데이트 (DB 연동 없음)
+    - 관리자 요청으로 들어온 스케줄 목록을 그대로 저장합니다.
+    """
     schedules_payload = [item.model_dump() for item in payload.schedules]
     _write_schedules_to_file(schedules_payload)
-    logger.info("크롤링 스케줄 파일이 업데이트되었습니다. count=%d", len(schedules_payload))
+    logger.info("스케줄 파일 업데이트 완료: count=%d", len(schedules_payload))
     return payload.schedules

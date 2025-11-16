@@ -1,4 +1,5 @@
 from enum import Enum
+from pathlib import Path
 
 class SiteStatus(str, Enum):
     """사이트 상태 열거형"""
@@ -15,3 +16,7 @@ DEFAULT_SITE_STATUS = SiteStatus.ACTIVE
 MAX_SITE_NAME_LENGTH = 255
 MAX_SITE_DESCRIPTION_LENGTH = 1000
 MAX_CRAWL_RULE_JSON_SIZE = 10000  # JSON 크기 제한 (바이트)
+
+# 파일 경로 상수
+# - 크롤링 스케줄 JSON 파일 경로
+SCHEDULE_FILE_PATH: Path = Path(__file__).resolve().parents[1] / "crawling" / "schedules.json"
