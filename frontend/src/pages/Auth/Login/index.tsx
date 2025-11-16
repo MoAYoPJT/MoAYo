@@ -195,7 +195,7 @@ const LoginPage = () => {
                   _hover={{ textDecoration: 'underline' }}
                   cursor="pointer"
                 >
-                  비밀번호 찾기
+                  비밀번호 재설정
                 </Link>
               </HStack>
 
