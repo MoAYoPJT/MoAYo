@@ -4,18 +4,13 @@ import {
   Stack,
   VStack,
   Flex,
-  HStack,
-  Input,
-  InputGroup,
 } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
 import type React from 'react';
-// import { NativeSelect } from '@chakra-ui/react';
-import { LuSearch } from 'react-icons/lu';
-import BaseButton from '@/components/common/basebutton/BaseButton';
-import Dropdown, {
-  type DropdownOption,
-} from '@/components/common/dropdown/Dropdown';
+import SearchFilterBar, {
+  type SearchFilterBarProps,
+} from '@/components/common/searchfilter/SearchFilterBar';
+import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import {
@@ -181,94 +176,29 @@ const NoticeListPage = () => {
           />
         </Box>
 
-        {/* 검색 및 정렬 영역 - UI만 구현 */}
-        <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-          <HStack gap={3}>
-            <Box w={{ base: '40%', md: '200px' }}>
-              <Dropdown
-                options={categoryOptions}
-                size="sm"
-                value={[category]}
-                onValueChange={(details) =>
-                  setCategory(details.value[0] ?? '전체')
-                }
-                fullWidth
-                controlProps={{
-                  h: '36px',
-                  bg: 'white',
-                  borderColor: 'gray.300',
-                  rounded: 'md',
-                  _hover: { borderColor: 'gray.300', boxShadow: 'none' },
-                  _focus: { borderColor: 'gray.300', boxShadow: 'none' },
-                  _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
-                }}
-              />
-            </Box>
-            <InputGroup
-              maxW={{ base: '100%', md: '480px' }}
-              startElement={
-                <Box as="span" color="gray.400">
-                  <LuSearch size={18} />
-                </Box>
-              }
-            >
-              <Input
-                h="36px"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const params: Record<string, string> = { page: '1' };
-                    if (keyword.trim()) params.find = keyword.trim();
-                    setSearchParams(params);
-                    setSubmittedKeyword(keyword.trim());
-                  }
-                }}
-                placeholder="검색어를 입력하세요"
-                bg="white"
-              />
-            </InputGroup>
-            <BaseButton
-              onClick={() => {
-                const params: Record<string, string> = { page: '1' };
-                if (keyword) params.find = keyword;
-                setSearchParams(params);
-                setSubmittedKeyword(keyword.trim());
-              }}
-              colorPalette="brand"
-              size="sm"
-              w="auto"
-              h="36px"
-            >
-              검색
-            </BaseButton>
-          </HStack>
-
-          {/* 정렬 선택 - 인기순 / 최신순 */}
-          <HStack gap={0} align="center">
-            <Box w="100px">
-              <Dropdown
-                options={[
-                  { label: '인기순', value: 'popular' },
-                  { label: '최신순', value: 'latest' },
-                ]}
-                size="sm"
-                value={[sortBy]}
-                onValueChange={(details) =>
-                  setSortBy(
-                    (details.value[0] as 'popular' | 'latest') ?? 'latest'
-                  )
-                }
-                fullWidth
-                controlProps={{
-                  h: '36px',
-                  bg: 'white',
-                  rounded: 'md',
-                }}
-              />
-            </Box>
-          </HStack>
-        </Flex>
+        {/* 검색 및 정렬 영역 */}
+        <SearchFilterBar
+          categoryOptions={categoryOptions}
+          category={category}
+          onCategoryChange={(newCategory) => setCategory(newCategory)}
+          keyword={keyword}
+          onKeywordChange={setKeyword}
+          onSearch={(searchKeyword) => {
+            const params: Record<string, string> = { page: '1' };
+            if (searchKeyword) params.find = searchKeyword;
+            setSearchParams(params);
+            setSubmittedKeyword(searchKeyword);
+          }}
+          searchPlaceholder="검색어를 입력하세요"
+          sortOptions={[
+            { label: '인기순', value: 'popular' },
+            { label: '최신순', value: 'latest' },
+          ]}
+          sortBy={sortBy}
+          onSortChange={(newSort) =>
+            setSortBy((newSort as 'popular' | 'latest') ?? 'latest')
+          }
+        />
 
         {/* 공지사항 목록 */}
         <Stack>
