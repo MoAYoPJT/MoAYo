@@ -196,3 +196,38 @@ async def delete_site(
     await service.delete_site(db, site_id)
     logger.info(f"사이트 삭제 API 완료: site_id={site_id}")
     return {"message": "사이트가 성공적으로 삭제되었습니다", "id": site_id}
+
+
+@router.get(
+    "/crawling/schedules",
+    response_model=schemas.CrawlingScheduleListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="크롤링 스케줄 조회",
+)
+async def get_crawling_schedules(
+    admin_user: User = Depends(get_admin_user),
+):
+    """
+    **역할**: 현재 설정된 크롤링 스케줄 목록을 반환합니다.\n
+    **권한**: 관리자 전용
+    """
+    schedules = await service.get_crawling_schedules()
+    return schemas.CrawlingScheduleListResponse(schedules=schedules)
+
+
+@router.put(
+    "/crawling/schedules",
+    response_model=schemas.CrawlingScheduleListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="크롤링 스케줄 업데이트",
+)
+async def update_crawling_schedules(
+    payload: schemas.CrawlingScheduleUpdateRequest,
+    admin_user: User = Depends(get_admin_user),
+):
+    """
+    **역할**: 관리자 대시보드에서 편집한 크롤링 스케줄을 저장합니다.\n
+    **주의**: 전체 스케줄 목록을 덮어쓰므로 저장 전 최신 상태를 확인해야 합니다.
+    """
+    updated = await service.update_crawling_schedules(payload)
+    return schemas.CrawlingScheduleListResponse(schedules=updated)

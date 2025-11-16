@@ -154,3 +154,18 @@ class SiteListResponse(BaseModel):
     size: int = Field(..., description="페이지 크기")
 
     model_config = {"from_attributes": True}
+
+
+class CrawlingScheduleItem(BaseModel):
+    region_pattern: str = Field(..., min_length=1, description="지역 패턴 (예: '서울')")
+    hour: int = Field(..., ge=0, le=23, description="크롤링 실행 시각(시)")
+    minute: int = Field(..., ge=0, le=59, description="크롤링 실행 시각(분)")
+    enabled: bool = Field(True, description="스케줄 활성 여부")
+
+
+class CrawlingScheduleListResponse(BaseModel):
+    schedules: List[CrawlingScheduleItem]
+
+
+class CrawlingScheduleUpdateRequest(BaseModel):
+    schedules: List[CrawlingScheduleItem] = Field(..., description="전체 스케줄 목록")

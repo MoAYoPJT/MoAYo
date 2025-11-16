@@ -184,7 +184,7 @@ async def get_my_posts_paginated(
 
     post_responses = []
     for post in posts:
-        post_responses.append(await _build_post_response(post, current_user_id))
+        post_responses.append(await _build_post_response(post, user_id))
 
     meta = PostPaginationMeta(page=page, page_size=page_size, total=total)
     return PostListResponse(posts=post_responses, meta=meta)
