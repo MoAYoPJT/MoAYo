@@ -69,8 +69,8 @@ const AnnouncementCard = forwardRef<HTMLDivElement, AnnouncementCardProps>(
                 {displaySource && (
                   <Tag.Root
                     size="sm"
-                    bg="brand.500"
-                    color="white"
+                    bg="gray.100"
+                    color="gray.700"
                     borderRadius="full"
                     border="none"
                     flexShrink={0}
