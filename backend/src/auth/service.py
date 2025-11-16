@@ -32,6 +32,7 @@ from .config import (
     FROM_EMAIL,
     REDIS_URL,
 )
+from .constants import DEFAULT_RELIABILITY_SCORE
 from .models import TokenBlacklist
 from .models import User as DBUser, RefreshToken
 import redis.asyncio as aioredis
@@ -233,10 +234,8 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
         logger.warning("유효하지 않은 지역 이름으로 사용자 생성 시도: %s", user.location)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"'{user.location}'은(는) 유효한 지역이 아닙니다.")
 
-    # 2.6. 신뢰도 점수 유효성 검사
-    if not (0 <= user.reliability_score <= 100):
-        logger.warning("유효하지 않은 신뢰도 점수: %d", user.reliability_score)
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="신뢰도 점수는 0과 100 사이여야 합니다.")
+    # 2.6. 신뢰도 기본값 지정
+    reliability_score = DEFAULT_RELIABILITY_SCORE
 
     # 3. 비밀번호 해싱
     hashed_password = get_password_hash(user.password)
@@ -251,7 +250,7 @@ async def create_user(db: AsyncSession, user: UserCreate) -> DBUser:
         location=user.location,
         is_email_verified=True,  # 이미 인증된 이메일이므로 True로 설정
         role='user',
-        reliability_score=user.reliability_score
+        reliability_score=reliability_score
     )
     # 5. 데이터베이스에 저장
     db.add(db_user)
