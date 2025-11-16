@@ -167,7 +167,9 @@ async def get_my_posts_paginated(
     query = select(Post).options(
         joinedload(Post.topic),
         joinedload(Post.user).joinedload(User.profile_image),
-        joinedload(Post.announcement)
+        joinedload(Post.announcement),
+        selectinload(Post.attachments),   # 추가
+        selectinload(Post.likes)          # 추가
     ).where(Post.user_id == user_id)
 
     # 전체 개수 조회
