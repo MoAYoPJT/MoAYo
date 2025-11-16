@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS posts (
     content TEXT NOT NULL,
     image_url VARCHAR(500),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     likes_count INTEGER NOT NULL DEFAULT 0,
     comments_count INTEGER NOT NULL DEFAULT 0,
     views_count INTEGER NOT NULL DEFAULT 0,
@@ -120,7 +121,16 @@ CREATE INDEX IF NOT EXISTS ix_post_likes_user_id ON post_likes(user_id);
 CREATE INDEX IF NOT EXISTS ix_comment_likes_comment_id ON comment_likes(comment_id);
 CREATE INDEX IF NOT EXISTS ix_comment_likes_user_id ON comment_likes(user_id);
 
--- Create triggers for updated_at (assuming update_updated_at_column function exists)
+-- Create function for updating updated_at
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Create triggers for updated_at
 CREATE TRIGGER update_topics_updated_at BEFORE UPDATE ON topics
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
@@ -129,6 +139,28 @@ CREATE TRIGGER update_posts_updated_at BEFORE UPDATE ON posts
 
 CREATE TRIGGER update_comments_updated_at BEFORE UPDATE ON comments
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- Add post_attachments table for multiple file uploads
+CREATE TABLE IF NOT EXISTS post_attachments (
+    id BIGSERIAL PRIMARY KEY,
+    post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    file_url VARCHAR(500) NOT NULL,
+    filename VARCHAR(255),
+    file_type VARCHAR(50) NOT NULL DEFAULT 'image',
+    content_type VARCHAR(100),
+    file_size INTEGER,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Indexes for performance
+CREATE INDEX IF NOT EXISTS idx_post_attachments_post_id ON post_attachments (post_id);
+CREATE INDEX IF NOT EXISTS idx_post_attachments_created_at ON post_attachments (created_at DESC);
+
+-- Add comment
+COMMENT ON TABLE post_attachments IS 'Post attachments for multiple file uploads (images, documents, etc.)';
+COMMENT ON COLUMN post_attachments.file_type IS 'Type of attachment: image, document, video, etc.';
+COMMENT ON COLUMN post_attachments.content_type IS 'MIME type of the file';
+COMMENT ON COLUMN post_attachments.file_size IS 'File size in bytes';
 
 \c karrot_app;
 
@@ -171,3 +203,4 @@ INSERT INTO keywords (keyword) VALUES
 ('주거/부동산'),
 ('시설/공공서비스'),
 ('출산/육아');
+

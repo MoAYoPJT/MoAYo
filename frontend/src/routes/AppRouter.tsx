@@ -12,6 +12,7 @@ import MainPage from '../pages/Main';
 import MyPageHome from '../pages/MyPage';
 import BookmarkPage from '../pages/MyPage/Bookmark';
 import KeywordPage from '../pages/MyPage/Keyword';
+import PasswordPage from '../pages/MyPage/Password';
 
 // Notice Pages
 import NoticeListPage from '../pages/Notice';
@@ -27,6 +28,10 @@ import CommunityListPage from '../pages/Community';
 import CommunityPostDetailPage from '../pages/Community/Posts/Detail';
 import CommunityTopicsPage from '../pages/Community/Topics';
 import CommunityPostNewPage from '../pages/Community/Posts/New';
+import CommunityPostEditPage from '../pages/Community/Posts/Edit';
+import CommunityTopicFeedPage from '../pages/Community/TopicFeed';
+import TopicPostsList from '../pages/Community/TopicFeed/TopicPostsList';
+import TopicPostDetailRoute from '../pages/Community/TopicFeed/TopicPostDetailRoute';
 
 // Admin Pages
 import AdminLayout from '../pages/Admin/AdminLayout';
@@ -54,6 +59,7 @@ const AppRouter = () => {
       <Route path="/mypage" element={<MyPageHome />} />
       <Route path="/mypage/bookmark" element={<BookmarkPage />} />
       <Route path="/mypage/keyword" element={<KeywordPage />} />
+      <Route path="/mypage/password" element={<PasswordPage />} />
 
       {/* Notice Routes */}
       <Route path="/notice" element={<NoticeListPage />} />
@@ -73,7 +79,19 @@ const AppRouter = () => {
         path="/community/posts/:postId"
         element={<CommunityPostDetailPage />}
       />
-      <Route path="/community/topics/" element={<CommunityTopicsPage />} />
+      <Route
+        path="/community/posts/:postId/edit"
+        element={<CommunityPostEditPage />}
+      />
+      <Route path="/community/topics" element={<CommunityTopicsPage />} />
+      <Route
+        path="/community/topics/:topicId"
+        element={<CommunityTopicFeedPage />}
+      >
+        <Route index element={<TopicPostsList />} />
+        <Route path="my-posts" element={<TopicPostsList />} />
+        <Route path="posts/:postId" element={<TopicPostDetailRoute />} />
+      </Route>
 
       {/* Admin Routes - 중첩 라우팅 */}
       <Route path="/admin" element={<AdminLayout />}>

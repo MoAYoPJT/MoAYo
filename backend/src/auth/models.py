@@ -31,7 +31,7 @@ class User(Base):
     location: Mapped[Optional[str]] = mapped_column(String(64))
     email_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False)
     experience_level: Mapped[int] = mapped_column(Integer, default=0, nullable=False, comment="경험치/레벨")
-    reliability_score: Mapped[int] = mapped_column(Integer, default=100, nullable=False, comment="신뢰도/매너온도")
+    reliability_score: Mapped[int] = mapped_column(Integer, default=20, nullable=False, comment="신뢰도/매너온도")
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[Optional[DateTime]] = mapped_column(DateTime(timezone=True), onupdate=func.now())
 

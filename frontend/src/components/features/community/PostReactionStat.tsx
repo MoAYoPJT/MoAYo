@@ -48,6 +48,9 @@ const PostReactionStatComponent = ({
       aria-disabled={isDisabled}
       opacity={isDisabled ? 0.6 : 1}
       className={className}
+      padding={0}
+      margin={0}
+      minW="auto"
     >
       <Icon as={icon} boxSize="4" color={iconColor} aria-hidden />
       <Text fontSize="sm" fontWeight="medium" lineHeight="1">

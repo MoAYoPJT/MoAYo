@@ -31,6 +31,7 @@ from .constants import (
     AnnouncementType,
     AnnouncementSearchType,
     AnnouncementSortType,
+    AnnouncementStatus,
 )
 from .exceptions import db_query_failed, announcement_not_found
 
@@ -104,8 +105,18 @@ def select_columns_for_list():
     )
 
 
-def _build_search_filter(keyword: str, search_type: AnnouncementSearchType):
-    pattern = f"%{keyword}%"
+def _build_search_filter(find: str, search_type: AnnouncementSearchType):
+    """
+    검색어와 검색 타입에 따라 필터 조건을 생성합니다.
+    
+    Args:
+        find: 검색어
+        search_type: 검색할 필드 유형
+    
+    Returns:
+        SQLAlchemy 필터 조건
+    """
+    pattern = f"%{find}%"
 
     if search_type == AnnouncementSearchType.TITLE:
         return Announcement.title.ilike(pattern)
@@ -151,6 +162,7 @@ async def fetch_latest_by_type(
     stmt = (
         select(*SELECT_COLUMNS)
         .where(Announcement.announcement_type == a_type.value)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
 
     if region_candidates:
@@ -187,20 +199,21 @@ async def fetch_latest_by_type(
 
 async def search_announcements(
     db: AsyncSession,
-    keyword: str,
+    find: str,
     search_type: AnnouncementSearchType,
     sort_by: AnnouncementSortType,
     page: int,
     page_size: int,
     keyword_ids: Optional[Sequence[int]] = None,
     announcement_type: Optional[AnnouncementType] = None,
+    region: Optional[str] = None,
 ) -> AnnouncementSearchResponse:
     """
     제목/본문/출처 조건에 따라 공지/행사 게시물을 검색한다.
     
     Args:
         db: 데이터베이스 세션
-        keyword: 검색어 (빈 문자열이면 검색어 필터 미적용)
+        find: 검색어 (빈 문자열이면 검색어 필터 미적용)
         search_type: 검색할 필드 유형 (title, content, title_content, origin_url)
         sort_by: 정렬 기준 (recent: 최신순, popular: 조회수순)
         page: 페이지 번호 (1부터 시작)
@@ -210,11 +223,12 @@ async def search_announcements(
             - None: 전체 (공지 + 행사)
             - AnnouncementType.NOTICE: 공지사항만
             - AnnouncementType.FESTIVAL: 행사만
+        region: 지역명 필터 (선택사항, 예: '서울특별시 성동구')
     
     Returns:
         AnnouncementSearchResponse: 검색 결과와 페이지네이션 메타데이터
     """
-    keyword = keyword.strip()
+    find = find.strip()
     normalized_keyword_ids: Optional[list[int]] = None
     if keyword_ids:
         normalized_keyword_ids = list(dict.fromkeys(int(kid) for kid in keyword_ids))
@@ -222,19 +236,24 @@ async def search_announcements(
             normalized_keyword_ids = None
 
     logger.info(
-        "공지/행사 검색 요청: keyword=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s, announcement_type=%s",
-        keyword,
+        "공지/행사 검색 요청: find=%s, search_type=%s, sort_by=%s, page=%d, size=%d, keyword_ids=%s, announcement_type=%s, region=%s",
+        find,
         search_type.value,
         sort_by.value,
         page,
         page_size,
         normalized_keyword_ids,
         announcement_type.value if announcement_type else None,
+        region,
     )
 
     filter_conditions = []
-    if keyword:
-        filter_conditions.append(_build_search_filter(keyword, search_type))
+
+    # PUBLISHED 상태만 조회
+    filter_conditions.append(Announcement.status == AnnouncementStatus.PUBLISHED.value)
+
+    if find:
+        filter_conditions.append(_build_search_filter(find, search_type))
 
     if sort_by == AnnouncementSortType.POPULAR:
         recent_year_filter = Announcement.posted_at >= func.now() - text("INTERVAL '1 year'")
@@ -243,6 +262,10 @@ async def search_announcements(
     # announcement_type 필터링 조건 추가
     if announcement_type:
         filter_conditions.append(Announcement.announcement_type == announcement_type.value)
+
+    # 지역 필터링 조건 추가
+    if region:
+        filter_conditions.append(Announcement.location == region)
 
     # 키워드 필터링 조건 추가
     if normalized_keyword_ids:
@@ -280,8 +303,8 @@ async def search_announcements(
         rows = (await db.execute(list_stmt)).mappings().all()
     except SQLAlchemyError as exc:
         logger.exception(
-            "공지/행사 검색 중 DB 오류 발생: keyword=%s, search_type=%s",
-            keyword,
+            "공지/행사 검색 중 DB 오류 발생: find=%s, search_type=%s",
+            find,
             search_type.value,
         )
         raise db_query_failed("검색 중 데이터베이스 오류가 발생했습니다.") from exc
@@ -301,15 +324,15 @@ async def search_announcements(
     ]
 
     logger.info(
-        "공지/행사 검색 성공: keyword=%s, type=%s, returned=%d, total=%d",
-        keyword,
+        "공지/행사 검색 성공: find=%s, type=%s, returned=%d, total=%d",
+        find,
         search_type.value,
         len(items),
         total,
     )
 
     return AnnouncementSearchResponse(
-        keyword=keyword,
+        find=find,
         search_type=search_type,
         keyword_ids=normalized_keyword_ids,
         sort_by=sort_by,
@@ -370,9 +393,11 @@ async def get_notice(
     # 총 개수 조회 (지역 필터 포함)
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.NOTICE.value
-    )
+    ).where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
+
     if region_name:
         count_stmt = count_stmt.where(Announcement.location == region_name)
+
 
     # 목록 조회 (필요 컬럼만 선택, RegionCode 조인 없음)
     NOTICE_SELECT_COLUMNS = select_columns_for_notice_get()
@@ -380,6 +405,7 @@ async def get_notice(
     list_stmt = (
         select(*NOTICE_SELECT_COLUMNS)
         .where(Announcement.announcement_type == AnnouncementType.NOTICE.value)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
     if region_candidates:
         list_stmt = list_stmt.where(Announcement.location.in_(region_candidates))
@@ -477,7 +503,7 @@ async def get_festival(
     # 총 개수 조회
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.FESTIVAL.value
-    )
+    ).where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     if region_name:
         count_stmt = count_stmt.where(Announcement.location == region_name)
 
@@ -486,6 +512,7 @@ async def get_festival(
     list_stmt = (
         select(*FESTIVAL_SELECT_COLUMNS)
         .where(Announcement.announcement_type == AnnouncementType.FESTIVAL.value)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
     if region_candidates:
         list_stmt = list_stmt.where(Announcement.location.in_(region_candidates))
@@ -568,6 +595,7 @@ async def get_announcement_detail(
             Announcement.id,
         )
         .where(Announcement.id == announcement_id)
+        .where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
     )
 
     try:
