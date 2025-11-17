@@ -28,10 +28,10 @@ const ListHeader = ({
       <Text fontSize="sm" color="gray.600">
         총 {totalCount}개
       </Text>
-      <Box w="100px">
+      <Box minW="90px">
         <Dropdown
           options={sortOptions}
-          size="sm"
+          size="xs"
           value={sortBy ? [sortBy] : []}
           onValueChange={(details) => {
             onSortChange(details.value[0] ?? '');
@@ -41,6 +41,7 @@ const ListHeader = ({
             h: '36px',
             bg: 'white',
             rounded: 'md',
+            fontSize: 'sm',
           }}
         />
       </Box>
