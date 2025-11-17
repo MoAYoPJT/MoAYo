@@ -189,12 +189,13 @@ const LoginPage = () => {
                   </Checkbox.Label>
                 </Checkbox.Root>
                 <Link
-                  href="#"
+                  onClick={() => navigate('/reset-password')}
                   color="brand.500"
                   textStyle="body-sm"
                   _hover={{ textDecoration: 'underline' }}
+                  cursor="pointer"
                 >
-                  비밀번호 찾기
+                  비밀번호 재설정
                 </Link>
               </HStack>
 

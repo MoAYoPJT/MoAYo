@@ -1,5 +1,6 @@
 import { Box, Heading, Image, Text, VStack } from '@chakra-ui/react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import checkCarrot from '@/assets/imgs/check-carrot.gif';
 import { PAGE_PATHS } from '@/constants/api';
@@ -10,6 +11,10 @@ const SignupSuccessPage = () => {
   
   // location.state에서 email 추출 (회원가입 완료 시에만 전달됨)
   const email = (location.state as { email?: string } | null)?.email;
+
+  useEffect(() => {
+  localStorage.removeItem('verified_email');
+}, []);
 
   return (
     <Box

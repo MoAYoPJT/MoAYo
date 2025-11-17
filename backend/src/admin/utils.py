@@ -81,9 +81,40 @@ def sanitize_site_description(description: str) -> str:
 
     return description
 
+def validate_crawl_rule_json_for_schema(v: Any) -> Optional[Dict[str, Any]]:
+    """
+    크롤링 규칙 JSON 검증 (Pydantic field_validator용)
+    
+    Args:
+        v: 검증할 값 (dict, str, None 등)
+    
+    Returns:
+        Optional[Dict[str, Any]]: 검증된 JSON 객체 또는 None
+    
+    Raises:
+        ValueError: 유효하지 않은 JSON 형식인 경우
+    """
+    import json
+    
+    if v is None:
+        return None
+
+    # JSON 객체 검증
+    if isinstance(v, dict):
+        return v
+
+    # 문자열인 경우 JSON 파싱 시도
+    if isinstance(v, str):
+        try:
+            return json.loads(v)
+        except json.JSONDecodeError:
+            raise ValueError('crawl_rule_json은 유효한 JSON 형식이어야 합니다')
+
+    raise ValueError('crawl_rule_json은 dict 또는 JSON 문자열이어야 합니다')
+
 def validate_crawl_rule_json(crawl_rule_json: Dict[str, Any]) -> Dict[str, Any]:
     """
-    크롤링 규칙 JSON 검증 및 정리
+    크롤링 규칙 JSON 검증 및 정리 (서비스 로직용)
 
     Args:
         crawl_rule_json: 검증할 크롤링 규칙 JSON

@@ -102,6 +102,8 @@ def select_columns_for_list():
         Announcement.posted_at,
         Announcement.announcement_type,
         Announcement.thumbnail_url,
+        Announcement.start_at,
+        Announcement.end_at,
     )
 
 
@@ -187,6 +189,8 @@ async def fetch_latest_by_type(
             posted_at=r.get("posted_at"),
             announcement_type=r.get("announcement_type"),
             thumbnail_url=r.get("thumbnail_url"),
+            start_at=r.get("start_at") if r.get("announcement_type") == AnnouncementType.FESTIVAL.value else None,
+            end_at=r.get("end_at") if r.get("announcement_type") == AnnouncementType.FESTIVAL.value else None,
         )
         for r in rows
     ]
@@ -314,10 +318,11 @@ async def search_announcements(
             title=row.get("title"),
             summary=row.get("summary"),
             location=row.get("location"),
-            region_name=row.get("location"),
             posted_at=row.get("posted_at"),
             announcement_type=row.get("announcement_type"),
             thumbnail_url=row.get("thumbnail_url"),
+            start_at=row.get("start_at") if row.get("announcement_type") == AnnouncementType.FESTIVAL.value else None,
+            end_at=row.get("end_at") if row.get("announcement_type") == AnnouncementType.FESTIVAL.value else None,
         )
         for row in rows
     ]
@@ -467,6 +472,8 @@ def select_columns_for_festival_get():
         Announcement.announcement_type,
         Announcement.thumbnail_url,
         Announcement.view_count,
+        Announcement.start_at,
+        Announcement.end_at,
     )
 
 
@@ -543,6 +550,8 @@ async def get_festival(
             announcement_type=r.get("announcement_type"),
             thumbnail_url=r.get("thumbnail_url"),
             view_count=r.get("view_count"),
+            start_at=r.get("start_at"),  # FESTIVAL이므로 항상 포함
+            end_at=r.get("end_at"),  # FESTIVAL이므로 항상 포함
         )
         for r in rows
     ]
