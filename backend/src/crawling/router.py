@@ -7,6 +7,7 @@ import logging
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from typing import Dict
 from .service import run_crawling_test
 from .schemas import (
     CrawlingTestRequest,
@@ -68,4 +69,19 @@ async def test_crawling(
 
     logger.info(f"크롤링 테스트 API 완료: success={result.get('success')}")
     return CrawlingTestResponse(**result)
+
+
+@router.post("/test/festival", response_model=Dict)
+async def test_festival_crawling(
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    축제 크롤링 테스트 엔드포인트
+    
+    실행 시간: 약 1-2분 (max_pages=1)
+    """
+    from .scheduler_service import crawl_all_festivals_integrated
+
+    result = await crawl_all_festivals_integrated(db)
+    return result
 

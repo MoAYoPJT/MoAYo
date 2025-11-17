@@ -101,6 +101,12 @@
       "hour": 4,
       "minute": 0,
       "enabled": true
+    },
+    {
+      "region_pattern": "축제",
+      "hour": 6,
+      "minute": 0,
+      "enabled": true
     }
   ]
 }
