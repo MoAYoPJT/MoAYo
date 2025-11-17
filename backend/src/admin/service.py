@@ -113,6 +113,8 @@ async def create_site(db: AsyncSession, site_data: schemas.SiteCreateRequest) ->
         # 데이터 검증 및 정리 (먼저 수행)
         payload_dict = site_data.model_dump()
         crawling_sites_payload = payload_dict.pop('crawling_sites', None)
+        # crawl_rule_json 처리: 빈 dict {}는 유지, 필드가 없으면 None
+        default_crawl_rule_json = payload_dict.pop('crawl_rule_json', None)
         validated_data = utils.format_site_response_data(payload_dict)
 
         logger.debug(f"데이터 검증 완료: validated_url={validated_data['base_url']}")
@@ -127,7 +129,7 @@ async def create_site(db: AsyncSession, site_data: schemas.SiteCreateRequest) ->
         db_site = models.SourceSite(
             name=validated_data['name'],
             base_url=validated_data['base_url'],
-            region_code=validated_data.get('region_code')
+            region_name=validated_data.get('region_name')
         )
 
         db.add(db_site)
@@ -137,13 +139,18 @@ async def create_site(db: AsyncSession, site_data: schemas.SiteCreateRequest) ->
         if crawling_sites_payload:
             children = []
             for item in crawling_sites_payload:
+                # crawl_rule_json 처리: 빈 dict {}는 유지, 필드가 없으면 기본값 사용
+                if 'crawl_rule_json' in item:
+                    crawl_rule_json = item['crawl_rule_json']  # None이든 {}든 그대로 사용
+                else:
+                    crawl_rule_json = default_crawl_rule_json
                 children.append(
                     models.CrawlingSite(
                         site_id=db_site.id,
                         crawlsite_name=item['crawlsite_name'],
                         crawlsite_url=utils.normalize_url(item['crawlsite_url']),
                         category=item.get('category'),
-                        crawl_rule_json=item.get('crawl_rule_json'),
+                        crawl_rule_json=crawl_rule_json,
                         is_active=item.get('is_active', True)
                     )
                 )
@@ -206,6 +213,8 @@ async def update_site(
     # 데이터 검증 및 정리 (먼저 수행)
     update_dict = update_data.model_dump(exclude_unset=True)
     crawling_sites_payload = update_dict.pop('crawling_sites', None)
+    # crawl_rule_json 처리: 빈 dict {}는 유지, 필드가 없으면 None
+    default_crawl_rule_json = update_dict.pop('crawl_rule_json', None)
     validated_data = utils.format_site_response_data(update_dict)
 
     # URL 변경 시 중복 검사 (정규화된 URL로 검사)
@@ -246,19 +255,27 @@ async def update_site(
                     child.crawlsite_url = utils.normalize_url(item['crawlsite_url'])
                     if 'category' in item:
                         child.category = item['category']
+                    # crawl_rule_json 처리: 빈 dict {}는 유지, 필드가 없으면 기본값 사용
                     if 'crawl_rule_json' in item:
                         child.crawl_rule_json = item['crawl_rule_json']
+                    elif default_crawl_rule_json is not None:
+                        child.crawl_rule_json = default_crawl_rule_json
                     if 'is_active' in item:
                         child.is_active = item['is_active']
                     seen_ids.add(child_id)
                 else:
                     # 신규 항목 생성
+                    # crawl_rule_json 처리: 빈 dict {}는 유지, 필드가 없으면 기본값 사용
+                    if 'crawl_rule_json' in item:
+                        crawl_rule_json = item['crawl_rule_json']  # None이든 {}든 그대로 사용
+                    else:
+                        crawl_rule_json = default_crawl_rule_json
                     new_child = models.CrawlingSite(
                         site_id=site_id,
                         crawlsite_name=item['crawlsite_name'],
                         crawlsite_url=utils.normalize_url(item['crawlsite_url']),
                         category=item.get('category'),
-                        crawl_rule_json=item.get('crawl_rule_json'),
+                        crawl_rule_json=crawl_rule_json,
                         is_active=item.get('is_active', True)
                     )
                     db.add(new_child)
