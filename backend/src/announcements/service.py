@@ -288,10 +288,9 @@ async def search_announcements(
     else:
         order_columns = [desc(Announcement.posted_at)]
 
-    RC, SELECT_COLUMNS = select_columns_for_list()
+    SELECT_COLUMNS = select_columns_for_list()
     list_stmt = (
         select(*SELECT_COLUMNS)
-        .outerjoin(RC, RC.region_code == Announcement.location)
         .where(combined_filter)
         .order_by(*order_columns)
         .offset(offset)

@@ -71,3 +71,34 @@ export const updateUserProfile = async (
     formData
   );
 };
+
+/**
+ * 비밀번호 변경 요청 타입
+ */
+export interface ChangePasswordPayload {
+  old_password: string;
+  new_password: string;
+  confirm_password: string;
+}
+
+/**
+ * 비밀번호 변경 응답 타입
+ */
+export interface ChangePasswordResponse {
+  message: string;
+}
+
+/**
+ * 현재 사용자의 비밀번호 변경
+ * 백엔드 API: PATCH /auth/password
+ * @param data 비밀번호 변경 정보
+ * @returns 응답 메시지
+ */
+export const changePassword = async (
+  data: ChangePasswordPayload
+): Promise<ChangePasswordResponse> => {
+  return await patchRequest<ChangePasswordResponse, ChangePasswordPayload>(
+    '/auth/password',
+    data
+  );
+};

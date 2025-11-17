@@ -31,7 +31,7 @@ pipeline {
             echo 'Pipeline finished.'
             // cleanWs() is good practice. It removes the source code 
             // from the workspace but does NOT stop your Docker containers.
-            cleanWs()
+            // cleanWs()
         }
         success {
             echo 'Pipeline succeeded!'

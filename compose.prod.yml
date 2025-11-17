@@ -38,7 +38,9 @@ services:
         env_file:
             - .env.production
         volumes:
-            - postgres_data:/var/lib/postgresql/data
+            - ./postgres/data:/var/lib/postgresql/data
+            - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
+            - ./postgres:/docker-entrypoint-initdb.d
               #- ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
               #- ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
         healthcheck:
@@ -99,5 +101,4 @@ networks:
 
 volumes:
     n8n_data:
-    postgres_data:
     redis_data:

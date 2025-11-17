@@ -203,3 +203,4 @@ INSERT INTO keywords (keyword) VALUES
 ('주거/부동산'),
 ('시설/공공서비스'),
 ('출산/육아');
+

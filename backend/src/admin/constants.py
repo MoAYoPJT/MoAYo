@@ -15,3 +15,10 @@ DEFAULT_SITE_STATUS = SiteStatus.ACTIVE
 MAX_SITE_NAME_LENGTH = 255
 MAX_SITE_DESCRIPTION_LENGTH = 1000
 MAX_CRAWL_RULE_JSON_SIZE = 10000  # JSON 크기 제한 (바이트)
+
+
+class CrawlLogSearchField(str, Enum):
+    """크롤링 로그 검색 필드"""
+    ALL = "ALL"
+    MESSAGE = "MESSAGE"
+    SITE_NAME = "SITE_NAME"
