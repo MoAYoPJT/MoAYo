@@ -8,12 +8,19 @@ import {
 } from '@/mocks/api';
 import {
   getAllFestivalsAPI,
+  searchAnnouncementsAPI,
   type NoticeSearchResponse,
 } from '@/api/announcements';
 import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { useRegionStore } from '@/stores/regionStore';
 import { LIST_PAGE_SIZE } from '@/constants/pagination';
+import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
+import {
+  CATEGORY_KEYWORD_MAP,
+  CATEGORY_OPTIONS,
+  SORT_OPTIONS,
+} from '@/constants/announcements';
 
 const FestivalListPage = () => {
   const navigate = useNavigate();
@@ -21,6 +28,10 @@ const FestivalListPage = () => {
   const [festivals, setFestivals] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
+  const [keyword, setKeyword] = useState('');
+  const [submittedKeyword, setSubmittedKeyword] = useState('');
+  const [category, setCategory] = useState('전체');
+  const [sortBy, setSortBy] = useState<'popular' | 'latest'>('latest');
 
   // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -45,12 +56,33 @@ const FestivalListPage = () => {
           const paginatedData = allData.slice(startIndex, endIndex);
           setFestivals(paginatedData);
         } else {
-          // region 파라미터 전달
-          const response: NoticeSearchResponse = await getAllFestivalsAPI(
-            currentPage,
-            LIST_PAGE_SIZE,
-            region
-          );
+          // 검색/정렬 기반 조회 (축제만). 실패 시 기본 목록 API로 폴백
+          let response: NoticeSearchResponse;
+          try {
+            response = await searchAnnouncementsAPI({
+              page: currentPage,
+              page_size: LIST_PAGE_SIZE,
+              region,
+              announcement_type: 'FESTIVAL',
+              find: submittedKeyword || undefined,
+              search_type: 'title_content',
+              sort_by: sortBy === 'popular' ? 'popular' : 'recent',
+              keyword_ids:
+                category !== '전체'
+                  ? [CATEGORY_KEYWORD_MAP[category]].filter((v) => v && v > 0)
+                  : undefined,
+            });
+          } catch (e) {
+            console.warn(
+              '[FestivalList] search endpoint failed. Falling back to /announcements/festival.',
+              e
+            );
+            response = await getAllFestivalsAPI(
+              currentPage,
+              LIST_PAGE_SIZE,
+              region
+            );
+          }
           setTotalCount(response.meta.total);
 
           // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
@@ -76,7 +108,8 @@ const FestivalListPage = () => {
       }
     };
     fetchFestivals();
-  }, [useMockAPI, currentPage, region]);
+    // CATEGORY_KEYWORD_MAP은 정적 상수이므로 의존성에서 제외
+  }, [useMockAPI, currentPage, region, submittedKeyword, sortBy, category]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
@@ -104,6 +137,27 @@ const FestivalListPage = () => {
             description="지역 축제와 문화 행사의 소식을 한눈에 확인하고 즐겨보세요."
           />
         </Box>
+
+        {/* 검색 및 정렬 영역 */}
+        <SearchFilterBar
+          categoryOptions={CATEGORY_OPTIONS}
+          category={category}
+          onCategoryChange={(newCategory) => setCategory(newCategory)}
+          keyword={keyword}
+          onKeywordChange={setKeyword}
+          onSearch={(searchKeyword) => {
+            const params: Record<string, string> = { page: '1' };
+            if (searchKeyword) params.find = searchKeyword;
+            setSearchParams(params);
+            setSubmittedKeyword(searchKeyword);
+          }}
+          searchPlaceholder="검색어를 입력하세요"
+          sortOptions={SORT_OPTIONS}
+          sortBy={sortBy}
+          onSortChange={(newSort) =>
+            setSortBy((newSort as 'popular' | 'latest') ?? 'latest')
+          }
+        />
 
         {/* 축제 목록 */}
         <Stack gap={0}>
