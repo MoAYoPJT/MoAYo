@@ -33,6 +33,8 @@ export type NoticeSearchItem = {
   announcement_type: string;
   thumbnail_url: string | null;
   view_count: number | null;
+  start_at?: string | null;
+  end_at?: string | null;
 };
 
 export type PaginationMeta = {

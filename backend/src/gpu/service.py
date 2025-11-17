@@ -182,6 +182,9 @@ async def batch_classify_and_update_announcements(
     """
     logger.info("배치 키워드 분류 시작: 총 %d건", len(classifications))
 
+    # 로그 버퍼 (작업 종료 시 하나로 통합)
+    log_buffer = []  # (level, message) 튜플 리스트
+
     results = []
     success_count = 0
     failed_count = 0
@@ -189,6 +192,7 @@ async def batch_classify_and_update_announcements(
     for item in classifications:
         announcement_id = item["announcement_id"]
         keyword_name = item["keyword"]
+        title = item.get("title")  # GPU 서버에서 전송한 제목 사용 (없으면 None)
 
         try:
             success = await classify_and_update_announcement(
@@ -201,34 +205,20 @@ async def batch_classify_and_update_announcements(
             if success:
                 success_count += 1
                 message = f"공지사항 {announcement_id}의 키워드 분류 및 상태 업데이트가 완료되었습니다."
-
-                # 크롤링 로그에 성공 기록
-                try:
-                    crawl_log = CrawlLog(
-                        crawl_job_id=None,  # 분류 작업은 별도 job_id 없음
-                        level="INFO",
-                        message=f"키워드 분류 성공: announcement_id={announcement_id}, keyword={keyword_name}"
-                    )
-                    db.add(crawl_log)
-                    await db.flush()
-                except Exception as log_exc:
-                    logger.warning("크롤링 로그 기록 실패: %s", log_exc)
+                # 로그 버퍼에 추가 (제목만 표시)
+                if title:
+                    log_buffer.append(("INFO", f"키워드 분류 성공: title=\"{title}\", keyword={keyword_name}"))
+                else:
+                    log_buffer.append(("INFO", f"키워드 분류 성공: title=\"(제목 없음)\", keyword={keyword_name}"))
 
             else:
                 failed_count += 1
                 message = f"공지사항 {announcement_id}의 상태 업데이트에 실패했습니다. (이미 처리되었거나 존재하지 않음)"
-
-                # 크롤링 로그에 실패 기록
-                try:
-                    crawl_log = CrawlLog(
-                        crawl_job_id=None,
-                        level="WARNING",
-                        message=f"키워드 분류 실패: announcement_id={announcement_id}, keyword={keyword_name}"
-                    )
-                    db.add(crawl_log)
-                    await db.flush()
-                except Exception as log_exc:
-                    logger.warning("크롤링 로그 기록 실패: %s", log_exc)
+                # 로그 버퍼에 추가 (제목만 표시)
+                if title:
+                    log_buffer.append(("WARNING", f"키워드 분류 실패: title=\"{title}\", keyword={keyword_name}"))
+                else:
+                    log_buffer.append(("WARNING", f"키워드 분류 실패: title=\"(제목 없음)\", keyword={keyword_name}"))
 
             results.append(
                 BatchClassifyItemResponse(
@@ -242,18 +232,11 @@ async def batch_classify_and_update_announcements(
             failed_count += 1
             error_message = f"공지사항 {announcement_id} 처리 중 오류 발생: {str(e)}"
             logger.exception("배치 처리 중 오류: announcement_id=%d", announcement_id)
-
-            # 크롤링 로그에 에러 기록
-            try:
-                crawl_log = CrawlLog(
-                    crawl_job_id=None,
-                    level="ERROR",
-                    message=f"키워드 분류 오류: announcement_id={announcement_id}, error={str(e)}"
-                )
-                db.add(crawl_log)
-                await db.flush()
-            except Exception as log_exc:
-                logger.warning("크롤링 로그 기록 실패: %s", log_exc)
+            # 로그 버퍼에 추가 (제목만 표시)
+            if title:
+                log_buffer.append(("ERROR", f"키워드 분류 오류: title=\"{title}\", error={str(e)}"))
+            else:
+                log_buffer.append(("ERROR", f"키워드 분류 오류: title=\"(제목 없음)\", error={str(e)}"))
 
             results.append(
                 BatchClassifyItemResponse(
@@ -262,6 +245,32 @@ async def batch_classify_and_update_announcements(
                     message=error_message
                 )
             )
+
+    # 모든 로그를 하나의 메시지로 통합하여 저장
+    if log_buffer:
+        try:
+            # 가장 높은 레벨 결정 (ERROR > WARNING > INFO > DEBUG)
+            level_priority = {"ERROR": 3, "WARNING": 2, "INFO": 1, "DEBUG": 0}
+            max_level = max(log_buffer, key=lambda x: level_priority.get(x[0], 0))[0]
+
+            # 모든 로그 메시지를 하나로 합치기
+            combined_messages = []
+            combined_messages.append(f"[INFO] 배치 키워드 분류 시작: 총 {len(classifications)}건")
+            for level, message in log_buffer:
+                combined_messages.append(f"[{level}] {message}")
+            combined_messages.append(f"[INFO] 배치 키워드 분류 완료: 성공={success_count}건, 실패={failed_count}건, 전체={len(classifications)}건")
+
+            combined_message = "\n".join(combined_messages)
+
+            # 하나의 로그로 저장
+            crawl_log = CrawlLog(
+                crawl_job_id=None,  # 분류 작업은 별도 job_id 없음
+                level=max_level,
+                message=combined_message
+            )
+            db.add(crawl_log)
+        except Exception as log_exc:
+            logger.warning("크롤링 로그 기록 실패: %s", log_exc)
 
     await db.commit()
 

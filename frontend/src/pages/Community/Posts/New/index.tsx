@@ -8,12 +8,11 @@ import {
   HStack,
   Input,
   Textarea,
+  type BoxProps,
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
-import Dropdown from '@/components/common/dropdown/Dropdown';
 import ImageFileOnlyModal from '@/components/common/modal/ImageFileOnlyModal';
 import ImagePreview from '@/components/common/image/ImagePreview';
-import { COMMUNITY_TOPICS, TOPIC_ID_MAP } from '@/constants/topics';
 import { createPost } from '@/api/community';
 import { LuPaperclip, LuImage } from 'react-icons/lu';
 
@@ -22,7 +21,16 @@ interface ImageFile {
   preview: string;
 }
 
-const CommunityPostNewPage = () => {
+interface CommunityPostNewPageProps {
+  topicId?: number | null;
+  topicName?: string | null;
+  containerProps?: BoxProps;
+}
+
+const CommunityPostNewPage = ({
+  topicId: propTopicId,
+  containerProps,
+}: CommunityPostNewPageProps = {}) => {
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = (location.state as {
@@ -30,14 +38,9 @@ const CommunityPostNewPage = () => {
     topicName?: string | null;
     topicId?: number | null;
   } | null) ?? { categoryId: null, topicName: null, topicId: null };
-  const initialCategoryId = locationState.categoryId;
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [category, setCategory] = useState<string[]>([
-    initialCategoryId &&
-    COMMUNITY_TOPICS.some((topic) => topic.id === initialCategoryId)
-      ? initialCategoryId
-      : 'GENERAL_INFO',
-  ]);
+  // props로 받은 topicId가 우선, 없으면 locationState에서 가져옴
+  const selectedTopicId = propTopicId ?? locationState.topicId ?? null;
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [images, setImages] = useState<ImageFile[]>([]);
@@ -99,15 +102,7 @@ const CommunityPostNewPage = () => {
   };
 
   const handleSubmit = async () => {
-    const selectedCategory = category[0] || '';
-    if (!selectedCategory || !title.trim() || !content.trim()) {
-      return;
-    }
-
-    // 프론트엔드 토픽 ID를 백엔드 숫자 ID로 변환
-    const selectedTopicId = TOPIC_ID_MAP[selectedCategory];
-    if (!selectedTopicId) {
-      console.error('유효하지 않은 토픽 ID:', selectedCategory);
+    if (!selectedTopicId || !title.trim() || !content.trim()) {
       return;
     }
 
@@ -129,11 +124,7 @@ const CommunityPostNewPage = () => {
       console.log('게시글 작성 성공:', response);
 
       // 성공 시 게시글 상세 페이지로 이동
-      if (
-        locationState.topicId &&
-        selectedTopicId &&
-        locationState.topicId === selectedTopicId
-      ) {
+      if (selectedTopicId) {
         navigate(`/community/topics/${selectedTopicId}/posts/${response.id}`);
       } else {
         navigate(`/community/posts/${response.id}`);
@@ -157,41 +148,37 @@ const CommunityPostNewPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const categoryOptions = COMMUNITY_TOPICS.map((topic) => ({
-    value: topic.id,
-    label: topic.name,
-  }));
+  // 토픽이 선택되지 않은 경우 토픽 선택 페이지로 리다이렉트 (props로 받은 경우는 제외)
+  useEffect(() => {
+    if (!selectedTopicId && !propTopicId) {
+      navigate('/community/topics');
+    }
+  }, [selectedTopicId, propTopicId, navigate]);
+
+  const ContentWrapper = containerProps ? Box : Container;
+  const wrapperProps = containerProps
+    ? containerProps
+    : { maxW: '4xl', pt: 10, pb: 28 };
 
   return (
-    <Container maxW="4xl" pt={10} pb={28}>
+    <ContentWrapper {...wrapperProps}>
       <VStack align="stretch" gap={6}>
-        {/* 상단: 카테고리와 제목 */}
-        <HStack gap={4} align="flex-start">
-          <Box flexShrink={0} w="200px">
-            <Dropdown
-              options={categoryOptions}
-              placeholder="TOPIC"
-              value={category}
-              onValueChange={(details) => setCategory(details.value)}
-              fullWidth
-            />
-          </Box>
-          <Box flex={1}>
-            <Input
-              placeholder="제목을 입력해주세요"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              w="full"
-              h="40px"
-              bg="white"
-              borderColor="gray.300"
-              _focus={{
-                borderColor: 'blue.300',
-                boxShadow: '0 0 0 1px #A4B8FB',
-              }}
-            />
-          </Box>
-        </HStack>
+        {/* 상단: 제목 */}
+        <Box>
+          <Input
+            placeholder="제목을 입력해주세요"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            w="full"
+            h="40px"
+            bg="white"
+            borderColor="gray.300"
+            _focus={{
+              borderColor: 'blue.300',
+              boxShadow: '0 0 0 1px #A4B8FB',
+            }}
+          />
+        </Box>
 
         {/* 내용 입력 영역 */}
         <Box>
@@ -272,7 +259,7 @@ const CommunityPostNewPage = () => {
             w="120px"
             h="40px"
             disabled={
-              category.length === 0 ||
+              !selectedTopicId ||
               !title.trim() ||
               !content.trim() ||
               isSubmitting
@@ -289,7 +276,7 @@ const CommunityPostNewPage = () => {
         onClose={() => setIsImageModalOpen(false)}
         invalidFiles={invalidFiles}
       />
-    </Container>
+    </ContentWrapper>
   );
 };
 

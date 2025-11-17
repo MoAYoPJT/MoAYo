@@ -23,6 +23,7 @@ class PendingAnnouncementsListResponse(BaseModel):
 class BatchClassifyItem(BaseModel):
     announcement_id: int
     keyword: str
+    title: Optional[str] = None  # 제목 (로그용, 선택사항)
 
 
 class BatchClassifyRequest(BaseModel):

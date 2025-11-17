@@ -15,7 +15,13 @@ import {
   Portal,
 } from '@chakra-ui/react';
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { Link, useNavigate, useParams, Outlet } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  Outlet,
+  useLocation,
+} from 'react-router-dom';
 import {
   getAllCommunityTopics,
   getMyCommunityTopics,
@@ -25,7 +31,11 @@ import {
 import { type CommunityPostsMeta, getMyPosts } from '@/api/communityPosts';
 import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 import { getUserProfile } from '@/api/users';
-import { getTopicIconByName, COMMUNITY_TOPICS, getTopicNameById } from '@/constants/topics';
+import {
+  getTopicIconByName,
+  COMMUNITY_TOPICS,
+  getTopicNameById,
+} from '@/constants/topics';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import HotTopicCard, {
   type HotTopicItem,
@@ -51,6 +61,7 @@ export type TopicFeedOutletContext = {
 const CommunityTopicFeedPage = () => {
   const { topicId } = useParams<{ topicId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const authUser = useAuthStore((state) => state.user);
   const { topics: streamedHotTopics, lastUpdatedAt: hotTopicsUpdatedAt } =
     useHotTopicsStream();
@@ -138,7 +149,7 @@ const CommunityTopicFeedPage = () => {
   // 현재 토픽에 해당하는 '내 게시글' 개수 로드 (프론트 계산)
   useEffect(() => {
     const loadMyPostsCountByTopic = async () => {
-      if (!topic?.id) {
+      if (!topic?.id || !authUser) {
         setMyPostsTotal(0);
         return;
       }
@@ -163,7 +174,7 @@ const CommunityTopicFeedPage = () => {
       }
     };
     loadMyPostsCountByTopic();
-  }, [topic?.id]);
+  }, [topic?.id, authUser, location.pathname]);
 
   const displayInterestCount = Math.max(
     0,
@@ -195,12 +206,6 @@ const CommunityTopicFeedPage = () => {
     const hours = String(date.getHours()).padStart(2, '0');
     return `${hours}:00 기준`;
   }, [hotTopicsUpdatedAt]);
-
-  const defaultCategoryId = useMemo(() => {
-    if (!topic) return null;
-    const matched = COMMUNITY_TOPICS.find((item) => item.name === topic.name);
-    return matched?.id ?? null;
-  }, [topic]);
 
   const clampedReliabilityScore = Math.min(
     Math.max(reliabilityScore ?? 0, 0),
@@ -493,15 +498,7 @@ const CommunityTopicFeedPage = () => {
                     mt={6}
                     variant="primary"
                     colorPalette="brand"
-                    onClick={() =>
-                      navigate('/community/posts/new', {
-                        state: {
-                          categoryId: defaultCategoryId,
-                          topicName: topic?.name ?? null,
-                          topicId: topic?.id ?? null,
-                        },
-                      })
-                    }
+                    onClick={() => navigate('posts/new')}
                     w="full"
                     px={8}
                     py={3}

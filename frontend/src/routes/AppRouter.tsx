@@ -4,6 +4,8 @@ import { Routes, Route } from 'react-router-dom';
 import LoginPage from '../pages/Auth/Login';
 import RegisterPage from '../pages/Auth/Register';
 import SignupSuccessPage from '../pages/Auth/Register/SignupSuccess';
+import ResetPasswordPage from '../pages/Auth/Login/ResetPasswordPage';
+import ResetPasswordSuccess from '../pages/Auth/Login/ResetPasswordSuccess';
 
 // Main Pages
 import MainPage from '../pages/Main';
@@ -33,6 +35,7 @@ import CommunityPostEditPage from '../pages/Community/Posts/Edit';
 import CommunityTopicFeedPage from '../pages/Community/TopicFeed';
 import TopicPostsList from '../pages/Community/TopicFeed/TopicPostsList';
 import TopicPostDetailRoute from '../pages/Community/TopicFeed/TopicPostDetailRoute';
+import TopicPostNewRoute from '../pages/Community/TopicFeed/TopicPostNewRoute';
 
 // Admin Pages
 import AdminLayout from '../pages/Admin/AdminLayout';
@@ -51,6 +54,8 @@ const AppRouter = () => {
     <Routes>
       {/* Auth Routes */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/reset-password/success" element={<ResetPasswordSuccess />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/register/success" element={<SignupSuccessPage />} />
 
@@ -93,6 +98,7 @@ const AppRouter = () => {
       >
         <Route index element={<TopicPostsList />} />
         <Route path="my-posts" element={<TopicPostsList />} />
+        <Route path="posts/new" element={<TopicPostNewRoute />} />
         <Route path="posts/:postId" element={<TopicPostDetailRoute />} />
       </Route>
 

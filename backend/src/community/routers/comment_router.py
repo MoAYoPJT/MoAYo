@@ -2,13 +2,14 @@
 커뮤니티 라우터 - 댓글 관련
 """
 import logging
+from typing import Optional
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
 from ...auth.models import User
-from ...auth.dependencies import get_current_user
+from ...auth.dependencies import get_current_user, get_optional_user
 from ..schemas import (
     CommentCreate, CommentUpdate, CommentResponse, CommentListResponse, SimpleMessage
 )
@@ -51,24 +52,27 @@ async def create_comment_endpoint(
 @router.get("/posts/{post_id}/comments", status_code=status.HTTP_200_OK, response_model=CommentListResponse)
 async def get_comments_by_post_endpoint(
     post_id: int,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user)
 ):
     """
     **역할**: 특정 게시글의 댓글 목록을 조회합니다.\n
     **사용처**: 게시글 상세 페이지에서 댓글을 표시할 때 사용됩니다.\n
-    **권한**: 없음 (공개)\n
+    **권한**: 없음 (공개, 로그인 시 좋아요 여부 포함)\n
 
     **Args**:
     - `post_id` (int): 게시글 ID.
+    - `current_user` (Optional[User]): 현재 로그인한 사용자 (선택사항).
 
     **Returns**:
-    - `CommentListResponse`: 댓글 목록.
+    - `CommentListResponse`: 댓글 목록 (로그인한 경우 각 댓글의 `is_liked` 필드 포함).
 
     **Raises**:
     - `HTTPException` (404): 해당 ID의 게시글을 찾을 수 없는 경우.
     """
-    logger.info(f"게시글 댓글 조회 API 호출: post_id={post_id}")
-    return await get_comments_by_post(db, post_id)
+    user_id = current_user.id if current_user else None
+    logger.info(f"게시글 댓글 조회 API 호출: post_id={post_id}, user_id={user_id}")
+    return await get_comments_by_post(db, post_id, user_id)
 
 
 @router.patch("/comments/{comment_id}", status_code=status.HTTP_200_OK, response_model=CommentResponse)

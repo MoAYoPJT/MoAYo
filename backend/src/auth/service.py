@@ -37,7 +37,7 @@ from .models import TokenBlacklist
 from .models import User as DBUser, RefreshToken
 import redis.asyncio as aioredis
 from .schemas import UserCreate
-from .utils import get_password_hash, verify_password, now_utc, token_fingerprint
+from .utils import get_password_hash, verify_password, now_utc, token_fingerprint, get_email_verification_email_body, get_password_reset_email_body
 from .exceptions import DuplicateUsernameException, DuplicateEmailException, PasswordNotMatchException
 from ..aws.s3_service import upload_profile_image, extract_s3_key_from_url
 from ..announcements.models import RegionCode
@@ -365,69 +365,7 @@ async def send_email_verification_code(db: AsyncSession, email: str, base_url: s
     confirmation_url = f"{base_url}/api/auth/email/confirm/{token}"
     subject = "[서비스] 이메일 인증 완료하기"
 
-    # HTML 형식의 이메일 본문 (주황색 버튼 포함)
-    html_body = f"""
-    <html>
-        <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333;">
-            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                <!-- Header -->
-                <div style="text-align: center; padding-bottom: 30px; border-bottom: 2px solid #f0f0f0;">
-                    <h1 style="color: #333; margin: 0; font-size: 28px;">이메일 인증</h1>
-                </div>
-
-                <!-- Main Content -->
-                <div style="padding: 30px 0;">
-                    <p style="font-size: 16px; margin-bottom: 10px;">안녕하세요!</p>
-                    <p style="font-size: 16px; margin-bottom: 30px;">
-                        회원가입을 완료하기 위해 아래 버튼을 클릭해주세요.
-                    </p>
-
-                    <!-- Button -->
-                    <div style="text-align: center; margin: 40px 0;">
-                        <a href="{confirmation_url}" style="
-                            display: inline-block;
-                            background-color: #FF8C00;
-                            color: white;
-                            padding: 16px 40px;
-                            text-decoration: none;
-                            border-radius: 8px;
-                            font-size: 18px;
-                            font-weight: bold;
-                            transition: background-color 0.3s ease;
-                            box-shadow: 0 4px 6px rgba(255, 140, 0, 0.3);
-                        " onmouseover="this.style.backgroundColor='#E67E00'" onmouseout="this.style.backgroundColor='#FF8C00'">
-                            인증 완료하기
-                        </a>
-                    </div>
-
-                    <!-- Link -->
-                    <p style="font-size: 14px; color: #666; margin: 30px 0;">
-                        버튼이 작동하지 않으면 아래 링크를 복사하여 주소창에 붙여넣으세요:
-                    </p>
-                    <p style="font-size: 12px; color: #0066cc; word-break: break-all; background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 30px;">
-                        {confirmation_url}
-                    </p>
-
-                    <!-- Info -->
-                    <div style="background-color: #fff3e0; border-left: 4px solid #FF8C00; padding: 15px; margin: 30px 0; border-radius: 4px;">
-                        <p style="font-size: 14px; margin: 0; color: #333;">
-                            <strong>⏰ 유효 기간:</strong> 이 링크는 <strong>{VERIFICATION_CODE_EXPIRE_MINUTES}분</strong>간 유효합니다.
-                        </p>
-                        <p style="font-size: 14px; margin: 10px 0 0 0; color: #333;">
-                            <strong>🔒 보안:</strong> 이 링크를 다른 사람과 공유하지 마세요.
-                        </p>
-                    </div>
-                </div>
-
-                <!-- Footer -->
-                <div style="padding-top: 30px; border-top: 2px solid #f0f0f0; text-align: center; color: #999; font-size: 12px;">
-                    <p style="margin: 10px 0;">이 메일은 자동 발송되었습니다. 회신하지 않으셔도 됩니다.</p>
-                    <p style="margin: 5px 0;">© 2025 서비스. 모든 권리 보유.</p>
-                </div>
-            </div>
-        </body>
-    </html>
-    """
+    html_body = get_email_verification_email_body(confirmation_url, VERIFICATION_CODE_EXPIRE_MINUTES)
 
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
         logger.warning("SMTP 설정이 되어있지 않습니다. 이메일 전송을 스킵합니다. email=%s token=%s", email, token)
@@ -697,3 +635,198 @@ async def change_user_password(db: AsyncSession, user_id: int, old_password: str
             logger.exception("비밀번호 변경 중 롤백 실패: user_id=%d", user_id)
         logger.exception("비밀번호 변경 중 오류 발생: user_id=%d", user_id)
         raise
+
+
+async def send_password_reset_email(db: AsyncSession, email: str, base_url: str) -> None:
+    """
+    비밀번호 재설정 링크를 이메일로 전송합니다.
+    """
+    result = await db.execute(select(DBUser).where(DBUser.email == email))
+    db_user = result.scalars().first()
+    if not db_user:
+        logger.warning("비밀번호 재설정 요청 - 사용자 없음: %s", email)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용자를 찾을 수 없습니다.")
+
+    token = _generate_verification_token()
+
+    if not redis_client:
+        logger.error("REDIS_URL이 설정되어 있지 않아 재설정 토큰을 저장할 수 없습니다.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="서비스 준비가 되어있지 않습니다.")
+
+    redis_token_key = f"password_reset_token:{token}"
+    try:
+        await redis_client.set(redis_token_key, email, ex=VERIFICATION_CODE_EXPIRE_MINUTES * 60)
+    except Exception as e:
+        logger.exception("Redis에 재설정 토큰 저장 실패: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="서비스 오류")
+
+    reset_url = f"{base_url}/api/auth/password/reset/{token}"
+    subject = "[서비스] 비밀번호 재설정 안내"
+
+    html_body = get_password_reset_email_body(reset_url, VERIFICATION_CODE_EXPIRE_MINUTES)
+
+    if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
+        logger.warning("SMTP 설정이 되어있지 않습니다. 이메일 전송을 스킵합니다. email=%s token=%s", email, token)
+        return
+
+    msg = EmailMessage()
+    msg.set_content("이메일 클라이언트가 HTML을 지원하지 않습니다. 위 링크를 방문해주세요.")
+    msg.add_alternative(html_body, subtype='html')
+    msg["Subject"] = subject
+    msg["From"] = FROM_EMAIL or SMTP_USER
+    msg["To"] = email
+
+    try:
+        context = ssl.create_default_context()
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.starttls(context=context)
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.send_message(msg)
+        logger.info("비밀번호 재설정 이메일 전송 완료: %s (token: %s)", email, token)
+    except Exception as e:
+        logger.exception("이메일 전송 실패: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="이메일 전송에 실패했습니다.")
+
+
+async def verify_password_reset_token(token: str) -> str:
+    """
+    비밀번호 재설정 토큰을 검증합니다.
+    """
+    if not redis_client:
+        logger.error("REDIS_URL이 설정되어 있지 않아 토큰을 검증할 수 없습니다.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="서비스 준비가 되어있지 않습니다.")
+
+    redis_token_key = f"password_reset_token:{token}"
+    try:
+        email = await redis_client.get(redis_token_key)
+    except Exception as e:
+        logger.exception("Redis에서 재설정 토큰 조회 실패: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="서비스 오류")
+
+    if not email:
+        logger.warning("유효하지 않거나 만료된 토큰: %s", token)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="유효하지 않거나 만료된 비밀번호 재설정 링크입니다.")
+
+    reset_ready_key = f"password_reset_ready:{email}"
+    try:
+        await redis_client.set(reset_ready_key, "1", ex=VERIFICATION_CODE_EXPIRE_MINUTES * 60)
+        await redis_client.delete(redis_token_key)
+    except Exception as e:
+        logger.exception("Redis 작업 실패: %s", str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="서비스 오류")
+
+    logger.info("비밀번호 재설정 토큰 검증 완료: %s", email)
+    return email
+
+
+async def is_password_reset_ready(email: str) -> bool:
+    """
+    비밀번호 재설정 준비 상태를 확인합니다.
+    """
+    if not redis_client:
+        logger.error("REDIS_URL이 설정되어 있지 않습니다.")
+        return False
+
+    reset_ready_key = f"password_reset_ready:{email}"
+    try:
+        exists = await redis_client.exists(reset_ready_key)
+        return bool(exists)
+    except Exception as e:
+        logger.exception("Redis 확인 실패: %s", str(e))
+        return False
+
+
+async def reset_user_password(db: AsyncSession, email: str, new_password: str, confirm_password: str) -> None:
+    """
+    사용자 비밀번호를 재설정합니다.
+    """
+    if new_password != confirm_password:
+        logger.warning("비밀번호 불일치: email=%s", email)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="비밀번호가 일치하지 않습니다.")
+
+    if not redis_client:
+        logger.error("REDIS_URL이 설정되어 있지 않습니다.")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="서비스 오류")
+
+    ready = await is_password_reset_ready(email)
+    if not ready:
+        logger.warning("비밀번호 재설정 준비 상태 없음: email=%s", email)
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="비밀번호 재설정이 준비되지 않았습니다.")
+
+    try:
+        result = await db.execute(select(DBUser).where(DBUser.email == email))
+        db_user = result.scalars().first()
+        if not db_user:
+            logger.warning("비밀번호 재설정 - 사용자 없음: %s", email)
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="사용자를 찾을 수 없습니다.")
+
+        if verify_password(new_password, db_user.password_hash):
+            logger.warning("새 비밀번호가 이전 비밀번호와 동일: email=%s", email)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="새 비밀번호가 이전 비밀번호와 동일합니다.")
+
+        db_user.password_hash = get_password_hash(new_password)
+        await revoke_refresh_token(db, db_user.id)
+        await db.commit()
+
+        reset_ready_key = f"password_reset_ready:{email}"
+        await redis_client.delete(reset_ready_key)
+
+        logger.info("비밀번호 재설정 완료: %s", email)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("비밀번호 재설정 중 오류: %s", str(e))
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="비밀번호 재설정에 실패했습니다.")
+
+
+async def password_reset_sse_stream(email: str):
+    """
+    비밀번호 재설정 완료를 감시하고 SSE 이벤트를 생성합니다.
+    """
+    import asyncio
+    import json
+
+    max_wait_time = 300
+    elapsed = 0
+    check_interval = 1
+
+    try:
+        while elapsed < max_wait_time:
+            ready = await is_password_reset_ready(email)
+            if ready:
+                logger.info("SSE: 비밀번호 재설정 준비 완료: %s", email)
+                event_data = {
+                    "type": "password_reset_ready",
+                    "email": email,
+                    "message": "비밀번호 재설정이 준비되었습니다."
+                }
+                yield f"data: {json.dumps(event_data)}\n\n"
+                break
+
+            if elapsed % 30 == 0:
+                heartbeat_data = {
+                    "type": "heartbeat",
+                    "timestamp": now_utc().isoformat()
+                }
+                yield f"data: {json.dumps(heartbeat_data)}\n\n"
+
+            await asyncio.sleep(check_interval)
+            elapsed += check_interval
+
+        if elapsed >= max_wait_time:
+            logger.warning("비밀번호 재설정 SSE 타임아웃: %s", email)
+            timeout_data = {
+                "type": "timeout",
+                "message": "비밀번호 재설정 대기 시간 초과"
+            }
+            yield f"data: {json.dumps(timeout_data)}\n\n"
+
+    except Exception as e:
+        logger.exception("SSE 스트림 오류: %s", str(e))
+        error_data = {
+            "type": "error",
+            "message": "오류 발생"
+        }
+        yield f"data: {json.dumps(error_data)}\n\n"
+

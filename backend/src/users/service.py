@@ -500,6 +500,7 @@ async def _upsert_profile_image_no_commit(
         image_url=s3_key,  # S3 key만 저장
     )
     db.add(new_image)
+    await db.flush()  # 새 이미지의 ID를 얻기 위해 flush 필요
 
     # 4) 유저 profile_image_id 갱신
     db_user.profile_image_id = new_image.id

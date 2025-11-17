@@ -52,6 +52,7 @@ class CommentResponse(BaseModel):
     created_at: datetime = Field(..., description="생성 시각")
     likes_count: int = Field(..., description="좋아요 수")
     parent_comment_id: Optional[int] = Field(None, description="부모 댓글 ID")
+    is_liked: bool = Field(False, description="현재 사용자가 좋아요를 눌렀는지 여부")
 
     # 작성자 정보
     username: str = Field(..., description="작성자 이름")

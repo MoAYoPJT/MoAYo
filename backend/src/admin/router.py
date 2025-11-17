@@ -38,7 +38,7 @@ async def create_site(
     - `site_data` (schemas.SiteCreateRequest): 생성할 사이트의 데이터.
       - `name` (str): 사이트의 표시 이름.
       - `base_url` (str): 사이트의 기본 URL.
-      - `region_code` (Optional[str]): 사이트와 연관된 지역 코드.
+      - `region_name` (Optional[str]): 사이트와 연관된 지역명.
       - `crawl_rule_json` (Optional[Dict]): 크롤링 규칙을 정의하는 JSON 객체.
       - `crawling_sites` (Optional[List[CrawlingSiteCreateItem]]): 하위 크롤링 대상 목록.
 
