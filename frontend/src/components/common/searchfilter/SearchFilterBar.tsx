@@ -32,10 +32,18 @@ export interface SearchFilterBarProps {
   sortBy?: string;
   /** 정렬 변경 핸들러 */
   onSortChange?: (sort: string) => void;
+  /** 지역 드롭다운 옵션 */
+  locationOptions?: DropdownOption[];
+  /** 선택된 지역 값 */
+  location?: string;
+  /** 지역 변경 핸들러 */
+  onLocationChange?: (location: string) => void;
   /** 카테고리 드롭다운 너비 */
   categoryWidth?: string | { base?: string; md?: string };
   /** 검색 인풋 최대 너비 */
   searchMaxWidth?: string | { base?: string; md?: string };
+  /** 지역 드롭다운 너비 */
+  locationWidth?: string | { base?: string; md?: string };
 }
 
 const SearchFilterBar = ({
@@ -49,8 +57,12 @@ const SearchFilterBar = ({
   sortOptions,
   sortBy,
   onSortChange,
+  locationOptions,
+  location,
+  onLocationChange,
   categoryWidth = { base: '40%', md: '200px' },
   searchMaxWidth = { base: '100%', md: '480px' },
+  locationWidth = { base: '40%', md: '200px' },
 }: SearchFilterBarProps) => {
   const handleSearch = () => {
     if (onSearch) {
@@ -77,6 +89,32 @@ const SearchFilterBar = ({
               onValueChange={(details) => {
                 if (onCategoryChange) {
                   onCategoryChange(details.value[0] ?? '');
+                }
+              }}
+              fullWidth
+              controlProps={{
+                h: '36px',
+                bg: 'white',
+                borderColor: 'gray.300',
+                rounded: 'md',
+                _hover: { borderColor: 'gray.300', boxShadow: 'none' },
+                _focus: { borderColor: 'gray.300', boxShadow: 'none' },
+                _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
+              }}
+            />
+          </Box>
+        )}
+
+        {/* 지역 드롭다운 */}
+        {locationOptions && locationOptions.length > 0 && (
+          <Box w={locationWidth}>
+            <Dropdown
+              options={locationOptions}
+              size="sm"
+              value={location ? [location] : []}
+              onValueChange={(details) => {
+                if (onLocationChange) {
+                  onLocationChange(details.value[0] ?? '');
                 }
               }}
               fullWidth

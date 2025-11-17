@@ -1,5 +1,5 @@
 import { Box, Text, Stack, VStack, Flex } from '@chakra-ui/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import {
@@ -13,7 +13,6 @@ import {
 } from '@/api/announcements';
 import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
-import { useRegionStore } from '@/stores/regionStore';
 import { LIST_PAGE_SIZE } from '@/constants/pagination';
 import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
 import {
@@ -21,6 +20,8 @@ import {
   CATEGORY_OPTIONS,
   SORT_OPTIONS,
 } from '@/constants/announcements';
+import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
+import regionsData from '@/constants/regions.json';
 
 const FestivalListPage = () => {
   const navigate = useNavigate();
@@ -32,14 +33,23 @@ const FestivalListPage = () => {
   const [submittedKeyword, setSubmittedKeyword] = useState('');
   const [category, setCategory] = useState('전체');
   const [sortBy, setSortBy] = useState<'popular' | 'latest'>('latest');
+  const [location, setLocation] = useState<string>('전체');
 
   // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
   const currentPage = Number(searchParams.get('page')) || 1;
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
-  // 지역 전역 상태 구독
-  const region = useRegionStore((s) => s.region);
+  // 지역 드롭다운 옵션 생성 (전체 + 전국 시/도)
+  const locationOptions: DropdownOption[] = useMemo(() => {
+    const provinces: DropdownOption[] = Object.keys(regionsData).map(
+      (province) => ({
+        label: province,
+        value: province,
+      })
+    );
+    return [{ label: '전체', value: '전체' }, ...provinces];
+  }, []);
 
   useEffect(() => {
     const fetchFestivals = async () => {
@@ -57,12 +67,15 @@ const FestivalListPage = () => {
           setFestivals(paginatedData);
         } else {
           // 검색/정렬 기반 조회 (축제만). 실패 시 기본 목록 API로 폴백
+          // location이 '전체'가 아니면 region 파라미터에 전달
+          const regionParam = location && location !== '전체' ? location : null;
+
           let response: NoticeSearchResponse;
           try {
             response = await searchAnnouncementsAPI({
               page: currentPage,
               page_size: LIST_PAGE_SIZE,
-              region,
+              region: regionParam,
               announcement_type: 'FESTIVAL',
               find: submittedKeyword || undefined,
               search_type: 'title_content',
@@ -80,7 +93,7 @@ const FestivalListPage = () => {
             response = await getAllFestivalsAPI(
               currentPage,
               LIST_PAGE_SIZE,
-              region
+              regionParam
             );
           }
           setTotalCount(response.meta.total);
@@ -109,7 +122,7 @@ const FestivalListPage = () => {
     };
     fetchFestivals();
     // CATEGORY_KEYWORD_MAP은 정적 상수이므로 의존성에서 제외
-  }, [useMockAPI, currentPage, region, submittedKeyword, sortBy, category]);
+  }, [useMockAPI, currentPage, location, submittedKeyword, sortBy, category]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
@@ -142,7 +155,17 @@ const FestivalListPage = () => {
         <SearchFilterBar
           categoryOptions={CATEGORY_OPTIONS}
           category={category}
-          onCategoryChange={(newCategory) => setCategory(newCategory)}
+          onCategoryChange={(newCategory) => {
+            setCategory(newCategory);
+            setSearchParams({ page: '1' });
+          }}
+          locationOptions={locationOptions}
+          location={location}
+          onLocationChange={(newLocation) => {
+            setLocation(newLocation);
+            setSearchParams({ page: '1' });
+          }}
+          locationWidth={{ base: '50%', md: '240px' }}
           keyword={keyword}
           onKeywordChange={setKeyword}
           onSearch={(searchKeyword) => {
