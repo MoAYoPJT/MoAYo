@@ -4,6 +4,8 @@ import { Routes, Route } from 'react-router-dom';
 import LoginPage from '../pages/Auth/Login';
 import RegisterPage from '../pages/Auth/Register';
 import SignupSuccessPage from '../pages/Auth/Register/SignupSuccess';
+import ResetPasswordPage from '../pages/Auth/Login/ResetPasswordPage';
+import ResetPasswordSuccess from '../pages/Auth/Login/ResetPasswordSuccess';
 
 // Main Pages
 import MainPage from '../pages/Main';
@@ -51,6 +53,8 @@ const AppRouter = () => {
     <Routes>
       {/* Auth Routes */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/reset-password/success" element={<ResetPasswordSuccess />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/register/success" element={<SignupSuccessPage />} />
 
