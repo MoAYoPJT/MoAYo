@@ -463,3 +463,379 @@ S3_BASE_URL=...                        # 선택사항
 4. ✅ **정규화된 URL 중복 체크**: `pageIndex` 등 파라미터 제거하여 중복 방지
 5. ✅ **작업 로깅**: 모든 크롤링 작업을 `crawl_jobs`와 `crawl_logs`에 기록
 6. ✅ **local_sites.csv 미사용**: 모든 사이트 정보는 DB에서 조회
+7. ✅ **축제 크롤링 통합**: 전국 축제 데이터를 지역별로 크롤링하는 시스템 추가
+8. ✅ **지역별 개별 작업**: 각 지역마다 개별 `crawl_job` 생성하여 로깅
+
+---
+
+# 축제 크롤링 시스템
+
+## 개요
+
+축제 크롤링은 "대한민국 구석구석" 사이트의 API를 활용하여 전국 축제 정보를 수집하는 시스템입니다. NOTICE 크롤링과는 별도로 동작하며, API 기반으로 데이터를 수집합니다.
+
+## 전체 흐름도
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    축제 크롤링 시작                               │
+│  (스케줄러: "축제" 패턴 또는 API: POST /api/crawling/test/festival)│
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  [1단계] 지역별 crawling_site_id 매핑 조회                       │
+│  (backend/src/crawling/scheduler_service.py)                    │
+│                                                                   │
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │ SELECT source_sites.region_name, crawling_sites.id      │   │
+│  │ FROM source_sites                                        │   │
+│  │ JOIN crawling_sites ON crawling_sites.site_id =         │   │
+│  │   source_sites.id                                        │   │
+│  │ WHERE crawling_sites.category = 'FESTIVAL'              │   │
+│  │   AND crawling_sites.is_active = true                   │   │
+│  │                                                           │   │
+│  │ 결과: {region_name: crawling_site_id} 딕셔너리           │   │
+│  │ 예: {'서울특별시': 10, '부산광역시': 11, ...}            │   │
+│  └─────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  [2단계] 지역별 API 호출 및 축제 목록 수집                       │
+│  (backend/src/crawling/festival_crawler.py)                    │
+│                                                                   │
+│  for region_name, crawling_site_id in region_to_crawling_site:  │
+│    ┌─────────────────────────────────────────────────────┐     │
+│    │ [2-1] 지역별 크롤링 작업 시작                        │     │
+│    │ • CrawlJobLogger 생성 (crawling_site_id 지정)         │     │
+│    │ • crawl_job 생성 (status='running')                   │     │
+│    │ • crawl_logs에 시작 로그 기록                         │     │
+│    └─────────────────────────────────────────────────────┘     │
+│                              │                                   │
+│                              ▼                                   │
+│    ┌─────────────────────────────────────────────────────┐     │
+│    │ [2-2] 지역 코드 변환                                 │     │
+│    │ • _get_region_code(region_name)                     │     │
+│    │ • 예: '서울특별시' → '1'                            │     │
+│    │ • 변환 실패 시 빈 문자열('') → 전체 검색             │     │
+│    └─────────────────────────────────────────────────────┘     │
+│                              │                                   │
+│                              ▼                                   │
+│    ┌─────────────────────────────────────────────────────┐     │
+│    │ [2-3] API 호출 (FestivalCrawler.crawl_festivals)    │     │
+│    │ • URL: https://korean.visitkorea.or.kr/kfes/        │     │
+│    │        list/wntyFstvlList.do                        │     │
+│    │ • 파라미터:                                          │     │
+│    │   - searchType: 'A' (축제일순, 시간순)              │     │
+│    │   - searchDate: '' (전체)                           │     │
+│    │   - searchArea: region_code (지역 코드)             │     │
+│    │   - max_pages: 1 (1페이지만)                        │     │
+│    │ • 응답: 축제 목록 (JSON)                            │     │
+│    └─────────────────────────────────────────────────────┘     │
+│                              │                                   │
+│                              ▼                                   │
+│    ┌─────────────────────────────────────────────────────┐     │
+│    │ [2-4] 각 축제의 상세 정보 크롤링                     │     │
+│    │ (FestivalCrawler.crawl_festival_detail)             │     │
+│    │                                                       │     │
+│    │ for festival in festivals:                           │     │
+│    │   • fstvlCntntsId 추출                               │     │
+│    │   • 중복 체크 (festivals_dict에 이미 있는지)         │     │
+│    │   • 상세 페이지 HTML 파싱                            │     │
+│    │   • 목록 정보 + 상세 정보 병합                       │     │
+│    │   • festivals_dict[fstvlCntntsId] =                 │     │
+│    │     (merged_data, crawling_site_id)                 │     │
+│    └─────────────────────────────────────────────────────┘     │
+│                                                                   │
+│  중복 제거: fstvlCntntsId를 키로 사용하여 동일 축제 중복 방지    │
+│                                                                   │
+│    ┌─────────────────────────────────────────────────────┐     │
+│    │ [2-5] 지역별 크롤링 작업 완료                        │     │
+│    │ • crawl_job.ended_at 설정                           │     │
+│    │ • crawl_job.status = 'success'                      │     │
+│    │ • 커밋                                              │     │
+│    └─────────────────────────────────────────────────────┘     │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  [3단계] DB 저장 (지역별로 개별 작업 생성)                       │
+│  (backend/src/crawling/scheduler_service.py)                    │
+│                                                                   │
+│  for crawling_site_id, festivals_list in festivals_by_region:   │
+│    ┌─────────────────────────────────────────────────────┐     │
+│    │ [3-1] 지역별 DB 저장 작업 시작                       │     │
+│    │ • CrawlJobLogger 생성 (crawling_site_id 지정)         │     │
+│    │ • crawl_job 생성 (status='running')                   │     │
+│    │ • crawl_logs에 시작 로그 기록                         │     │
+│    └─────────────────────────────────────────────────────┘     │
+│                              │                                   │
+│                              ▼                                   │
+│    for festival_data in festivals_list:                         │
+│      ┌───────────────────────────────────────────────────┐     │
+│      │ [3-2] 중복 체크                                    │     │
+│      │ • origin_url 기준으로 DB 조회                      │     │
+│      │ • origin_url = f"https://korean.visitkorea.or.kr/ │     │
+│      │   kfes/detail/fstvlDetail.do?                     │     │
+│      │   fstvlCntntsId={fstvlCntntsId}"                  │     │
+│      │ • 이미 존재하면 건너뛰기                           │     │
+│      └───────────────────────────────────────────────────┘     │
+│                                │                                 │
+│                                ▼                                 │
+│      ┌───────────────────────────────────────────────────┐     │
+│      │ [3-3] Announcement 생성                            │     │
+│    │ • crawlsite_id: crawling_site_id (지역별)           │     │
+│    │ • origin_url: 상세 페이지 URL                       │     │
+│    │ • title: 축제명                                      │     │
+│    │ • content_text: HTML 본문                           │     │
+│    │ • thumbnail_url: 썸네일 이미지 URL                  │     │
+│    │ • start_at, end_at: 축제 기간                       │     │
+│    │ • posted_at: 시작일 또는 현재 시간                  │     │
+│    │ • status: 'PUBLISHED'                               │     │
+│      └───────────────────────────────────────────────────┘     │
+│                                │                                 │
+│                                ▼                                 │
+│      ┌───────────────────────────────────────────────────┐     │
+│      │ [3-4] DB 트리거 자동 실행                          │     │
+│      │ (postgres/01-init.sql)                            │     │
+│      │                                                     │     │
+│      │ trg_set_announcement_location_and_type:           │     │
+│      │ • announcements.location ← source_sites.region_name│     │
+│      │ • announcements.announcement_type ←               │     │
+│      │   crawling_sites.category ('FESTIVAL')            │     │
+│      └───────────────────────────────────────────────────┘     │
+│                                                                   │
+│    ┌─────────────────────────────────────────────────────┐     │
+│    │ [3-5] 지역별 DB 저장 작업 완료                        │     │
+│    │ • crawl_job.ended_at 설정                           │     │
+│    │ • crawl_job.status = 'success'                      │     │
+│    │ • crawl_job.announcements_added = region_saved      │     │
+│    │ • crawl_logs에 저장 결과 로그 기록                   │     │
+│    │ • 커밋                                              │     │
+│    └─────────────────────────────────────────────────────┘     │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+## 주요 컴포넌트
+
+### 1. 축제 크롤러
+
+- **파일**: `backend/src/crawling/festival_crawler.py`
+- **클래스**: `FestivalCrawler`
+- **메서드**:
+  - `crawl_festivals()`: API로 축제 목록 수집
+  - `crawl_festival_detail()`: HTML 파싱으로 상세 정보 추출
+- **특징**:
+  - API 기반 목록 수집 (JSON 응답)
+  - 고정된 HTML 선택자로 상세 정보 파싱
+  - `crawl_rule_json` 미사용 (고정 파서)
+
+### 2. 축제 크롤링 서비스
+
+- **파일**: `backend/src/crawling/scheduler_service.py`
+- **함수**: `crawl_all_festivals_integrated()`
+- **역할**: 전체 축제 크롤링 파이프라인 오케스트레이션
+- **주요 기능**:
+  - 지역별 `crawling_site_id` 매핑 조회
+  - 지역별 API 호출 및 중복 제거
+  - DB 저장 및 트리거 활용
+
+### 3. 스케줄러 통합
+
+- **파일**: `backend/src/crawling/scheduler.py`, `schedules.json`
+- **스케줄**: `{"region_pattern": "축제", "hour": 6, "minute": 0, "enabled": true}`
+- **동작**: `crawl_by_region()`에서 "축제" 패턴 감지 시 `crawl_all_festivals_integrated()` 호출
+
+### 4. 지역 코드 변환
+
+- **함수**: `_get_region_code(region_name: str) -> str`
+- **매핑**: 지역명 → API 지역 코드
+  - 예: '서울특별시' → '1', '부산광역시' → '6', '제주특별자치도' → '39'
+- **특징**: 변환 실패 시 빈 문자열 반환 (전체 검색)
+
+### 5. 지역별 crawling_site_id 매핑
+
+- **함수**: `_get_festival_crawling_sites_by_region()`
+- **역할**: `source_sites.region_name` → `crawling_sites.id` 매핑 조회
+- **조건**: `category = 'FESTIVAL'` AND `is_active = true`
+
+## 데이터베이스 구조
+
+### source_sites 테이블
+
+각 지역별로 별도의 `source_site` 레코드가 필요합니다:
+
+```sql
+INSERT INTO source_sites (name, base_url, region_name, is_active)
+VALUES
+  ('대한민국 구석구석 서울', 'https://korean.visitkorea.or.kr', '서울특별시', true),
+  ('대한민국 구석구석 부산', 'https://korean.visitkorea.or.kr', '부산광역시', true),
+  ...
+```
+
+### crawling_sites 테이블
+
+각 지역별로 `crawling_site` 레코드가 필요하며, `category = 'FESTIVAL'`로 설정:
+
+```sql
+INSERT INTO crawling_sites (site_id, crawlsite_url, crawlsite_name, category, crawl_rule_json, is_active)
+SELECT
+  ss.id,
+  'https://korean.visitkorea.or.kr/kfes/list/wntyFstvlList.do',
+  '대한민국 구석구석 서울 축제',
+  'FESTIVAL',
+  '{}'::jsonb,  -- 빈 JSON (규칙 미사용)
+  true
+FROM source_sites ss
+WHERE ss.name = '대한민국 구석구석 서울';
+```
+
+### DB 트리거
+
+`trg_set_announcement_location_and_type` 트리거가 자동으로:
+
+- `announcements.location` ← `source_sites.region_name`
+- `announcements.announcement_type` ← `crawling_sites.category` ('FESTIVAL')
+
+## 중복 제거 전략
+
+### 1단계: 크롤링 중 중복 제거
+
+- **위치**: `crawl_all_festivals_integrated()` 내부
+- **방법**: `festivals_dict` 딕셔너리 사용
+  - 키: `fstvlCntntsId` (축제 고유 ID)
+  - 값: `(festival_data, crawling_site_id)` 튜플
+- **범위**: 모든 지역 크롤링 결과에서 중복 제거
+
+### 2단계: DB 저장 시 중복 체크
+
+- **위치**: `_save_festival_to_db()` 내부
+- **방법**: `origin_url` 기준으로 DB 조회
+  - `origin_url = f"https://korean.visitkorea.or.kr/kfes/detail/fstvlDetail.do?fstvlCntntsId={fstvlCntntsId}"`
+  - 이미 존재하면 건너뛰기
+- **범위**: 전체 DB의 모든 축제와 비교
+
+## 작업 로깅
+
+### crawl_jobs 테이블
+
+- **생성 시점**: 각 지역별 크롤링 및 DB 저장 시작 시
+- **특징**: 각 지역마다 2개의 작업 생성
+  - 크롤링 작업: `crawling_site_id` = 해당 지역의 `crawling_site_id`
+  - DB 저장 작업: `crawling_site_id` = 해당 지역의 `crawling_site_id`
+- **필드**:
+  - `crawling_site_id`: 지역별 `crawling_site_id` (NULL 아님)
+  - `announcements_added`: 저장된 축제 수 (DB 저장 작업에만 기록)
+  - `status`: 'success' 또는 'failed'
+
+### crawl_logs 테이블
+
+- **생성 시점**: 각 지역별 크롤링 및 DB 저장 진행 중 주요 단계마다
+- **로그 예시** (지역별 크롤링 작업):
+  - `크롤링 작업 시작 (job_id: 26)`
+  - `[축제] 서울특별시 지역 크롤링 시작`
+  - `[축제] 서울특별시 지역: 10개 축제 목록 수집`
+  - `[축제] 서울특별시 지역 크롤링 완료: 10개 수집`
+- **로그 예시** (지역별 DB 저장 작업):
+  - `크롤링 작업 시작 (job_id: 27)`
+  - `[축제] DB 저장 시작: 10개 축제`
+  - `[축제] DB 저장 완료: 8개 저장, 2개 중복, 0개 오류`
+
+## API 엔드포인트
+
+### 테스트 엔드포인트
+
+- **경로**: `POST /api/crawling/test/festival`
+- **파일**: `backend/src/crawling/router.py`
+- **인증**: 불필요 (테스트용)
+- **응답**:
+
+```json
+{
+  "success": true,
+  "message": "축제 크롤링 완료: 120개 저장, 30개 중복, 0개 오류",
+  "total_festivals": 150,
+  "saved_count": 120,
+  "skipped_count": 30,
+  "error_count": 0,
+  "elapsed_time": 45.2,
+  "job_id": 123
+}
+```
+
+## 스케줄러 설정
+
+### schedules.json
+
+```json
+{
+  "schedules": [
+    {
+      "region_pattern": "서울",
+      "hour": 8,
+      "minute": 55,
+      "enabled": true
+    },
+    {
+      "region_pattern": "제주",
+      "hour": 13,
+      "minute": 0,
+      "enabled": true
+    },
+    {
+      "region_pattern": "축제",
+      "hour": 6,
+      "minute": 0,
+      "enabled": true
+    }
+  ]
+}
+```
+
+### 스케줄러 동작
+
+- `region_pattern = "축제"`인 경우 `crawl_all_festivals_integrated()` 호출
+- NOTICE 크롤링과 완전히 분리된 흐름
+- 매일 오전 6시에 자동 실행 (설정에 따라 변경 가능)
+
+## NOTICE 크롤링과의 차이점
+
+| 항목            | NOTICE 크롤링          | 축제 크롤링             |
+| --------------- | ---------------------- | ----------------------- |
+| **데이터 소스** | HTML 페이지            | API + HTML 상세 페이지  |
+| **규칙 시스템** | `crawl_rule_json` 사용 | 고정 파서 (규칙 미사용) |
+| **카테고리**    | `category = 'NOTICE'`  | `category = 'FESTIVAL'` |
+| **지역 처리**   | 지역별 스케줄 분리     | 단일 스케줄로 전국 처리 |
+| **중복 제거**   | URL 정규화             | `fstvlCntntsId` 기반    |
+| **작업 로깅**   | 사이트별 개별 작업     | 단일 작업 (여러 지역)   |
+| **스케줄 패턴** | 지역명 (예: "서울")    | "축제"                  |
+
+## 파일 구조
+
+```
+backend/src/crawling/
+├── festival_crawler.py          # 축제 크롤러 (API 호출, HTML 파싱)
+├── scheduler_service.py         # 축제 크롤링 통합 함수
+│   ├── crawl_all_festivals_integrated()
+│   ├── _get_festival_crawling_sites_by_region()
+│   ├── _get_region_code()
+│   └── _save_festival_to_db()
+├── job_logger.py                # 작업 로깅 (지역별 개별 작업 생성)
+├── scheduler.py                 # 스케줄러 (축제 패턴 처리)
+└── schedules.json               # 스케줄 설정 (축제 스케줄 포함)
+```
+
+## 특징
+
+1. **API 기반 수집**: 목록은 API로 빠르게 수집
+2. **지역별 분리 저장**: 각 지역의 `crawling_site_id`로 저장하여 트리거가 자동으로 `location` 설정
+3. **중복 제거**: `fstvlCntntsId` 기반으로 크롤링 단계에서 중복 제거
+4. **지역별 개별 작업**: 각 지역마다 크롤링 작업과 DB 저장 작업을 개별 `crawl_job`으로 생성
+5. **스케줄러 통합**: 기존 스케줄러 시스템과 완전히 통합
+6. **트리거 활용**: DB 트리거로 `location`과 `announcement_type` 자동 설정
+7. **에러 처리**: 지역별, 축제별 에러 처리 및 로깅
+
+## 환경 변수
+
+축제 크롤링은 별도의 환경 변수가 필요하지 않으며, 기존 크롤링 시스템과 동일한 DB 연결을 사용합니다.

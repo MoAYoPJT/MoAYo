@@ -2,105 +2,93 @@
   "schedules": [
     {
       "region_pattern": "서울",
-      "hour": 15,
-      "minute": 10,
-      "enabled": true
+      "hour": 8,
+      "minute": 55
     },
     {
       "region_pattern": "제주",
       "hour": 13,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "대구",
       "hour": 14,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "인천",
       "hour": 15,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "광주",
       "hour": 16,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "대전",
       "hour": 17,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "울산",
       "hour": 18,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "부산",
       "hour": 19,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "세종",
       "hour": 20,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "강원",
       "hour": 21,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "충북",
       "hour": 22,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "충남",
       "hour": 23,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "전북",
       "hour": 0,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "전남",
       "hour": 1,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "경북",
       "hour": 2,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "경남",
       "hour": 3,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
     },
     {
       "region_pattern": "경기도",
       "hour": 4,
-      "minute": 0,
-      "enabled": true
+      "minute": 0
+    },
+    {
+      "region_pattern": "축제",
+      "hour": 6,
+      "minute": 0
     }
   ]
 }
