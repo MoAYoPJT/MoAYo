@@ -132,11 +132,39 @@ const FestivalDetailPage = () => {
     return null;
   }
 
+  // 축제 기간 포맷팅 함수
+  const formatDate = (isoDate: string | null): string => {
+    if (!isoDate) return '';
+    const date = new Date(isoDate);
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}.${m}.${d}`;
+  };
+
+  const formatFestivalPeriod = (
+    startAt: string | null | undefined,
+    endAt: string | null | undefined
+  ): string => {
+    if (!startAt || !endAt) {
+      return '';
+    }
+    const startDate = formatDate(startAt);
+    const endDate = formatDate(endAt);
+    return `${startDate} ~ ${endDate}`;
+  };
+
+  // 축제 기간이 있으면 기간 표시, 없으면 작성일 표시
+  const displayDate =
+    festivalData.start_at && festivalData.end_at
+      ? formatFestivalPeriod(festivalData.start_at, festivalData.end_at)
+      : new Date(festivalData.posted_at).toLocaleDateString('ko-KR');
+
   const detailProps: FestivalDetailPageProps = {
     id: festivalData.id,
     title: festivalData.title,
     content: festivalData.content_text,
-    date: new Date(festivalData.posted_at).toLocaleDateString('ko-KR'),
+    date: displayDate,
     views: festivalData.view_count,
     source: {
       name: getSourceNameFromUrl(festivalData.origin_url),
