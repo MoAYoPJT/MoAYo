@@ -15,11 +15,7 @@ import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { LIST_PAGE_SIZE } from '@/constants/pagination';
 import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
-import {
-  CATEGORY_KEYWORD_MAP,
-  CATEGORY_OPTIONS,
-  SORT_OPTIONS,
-} from '@/constants/announcements';
+import { CATEGORY_KEYWORD_MAP, SORT_OPTIONS } from '@/constants/announcements';
 import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
 import regionsData from '@/constants/regions.json';
 
@@ -29,16 +25,26 @@ const FestivalListPage = () => {
   const [festivals, setFestivals] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
-  const [keyword, setKeyword] = useState('');
-  const [submittedKeyword, setSubmittedKeyword] = useState('');
-  const [category, setCategory] = useState('전체');
-  const [sortBy, setSortBy] = useState<'popular' | 'latest'>('latest');
-  const [location, setLocation] = useState<string>('전체');
-
-  // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
-  const currentPage = Number(searchParams.get('page')) || 1;
+  const [category] = useState('전체');
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
+
+  // URL 쿼리 파라미터에서 값 읽기
+  const currentPage = Number(searchParams.get('page')) || 1;
+  const location = searchParams.get('location') || '전체';
+  const sortBy =
+    (searchParams.get('sortBy') as 'popular' | 'latest') || 'latest';
+  const submittedKeyword = searchParams.get('find') || '';
+
+  const [keyword, setKeyword] = useState(submittedKeyword);
+
+  // URL 파라미터 변경 시 keyword 동기화
+  useEffect(() => {
+    const findParam = searchParams.get('find') || '';
+    if (findParam !== keyword) {
+      setKeyword(findParam);
+    }
+  }, [searchParams, keyword]);
 
   // 지역 드롭다운 옵션 생성 (전체 + 전국 시/도)
   const locationOptions: DropdownOption[] = useMemo(() => {
@@ -153,33 +159,38 @@ const FestivalListPage = () => {
 
         {/* 검색 및 정렬 영역 */}
         <SearchFilterBar
-          categoryOptions={CATEGORY_OPTIONS}
-          category={category}
-          onCategoryChange={(newCategory) => {
-            setCategory(newCategory);
-            setSearchParams({ page: '1' });
-          }}
           locationOptions={locationOptions}
           location={location}
           onLocationChange={(newLocation) => {
-            setLocation(newLocation);
-            setSearchParams({ page: '1' });
+            const params: Record<string, string> = { page: '1' };
+            if (newLocation && newLocation !== '전체') {
+              params.location = newLocation;
+            }
+            if (sortBy) params.sortBy = sortBy;
+            if (submittedKeyword) params.find = submittedKeyword;
+            setSearchParams(params);
           }}
           locationWidth={{ base: '50%', md: '240px' }}
           keyword={keyword}
           onKeywordChange={setKeyword}
           onSearch={(searchKeyword) => {
             const params: Record<string, string> = { page: '1' };
+            if (location && location !== '전체') params.location = location;
+            if (sortBy) params.sortBy = sortBy;
             if (searchKeyword) params.find = searchKeyword;
             setSearchParams(params);
-            setSubmittedKeyword(searchKeyword);
           }}
           searchPlaceholder="검색어를 입력하세요"
           sortOptions={SORT_OPTIONS}
           sortBy={sortBy}
-          onSortChange={(newSort) =>
-            setSortBy((newSort as 'popular' | 'latest') ?? 'latest')
-          }
+          onSortChange={(newSort) => {
+            const newSortValue = (newSort as 'popular' | 'latest') ?? 'latest';
+            const params: Record<string, string> = { page: '1' };
+            if (location && location !== '전체') params.location = location;
+            params.sortBy = newSortValue;
+            if (submittedKeyword) params.find = submittedKeyword;
+            setSearchParams(params);
+          }}
         />
 
         {/* 축제 목록 */}
@@ -214,7 +225,11 @@ const FestivalListPage = () => {
               pageSize={LIST_PAGE_SIZE}
               page={currentPage}
               onPageChange={(page) => {
-                setSearchParams({ page: String(page) });
+                const params: Record<string, string> = { page: String(page) };
+                if (location && location !== '전체') params.location = location;
+                if (sortBy) params.sortBy = sortBy;
+                if (submittedKeyword) params.find = submittedKeyword;
+                setSearchParams(params);
               }}
             />
           </Flex>
