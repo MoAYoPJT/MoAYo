@@ -4,6 +4,8 @@ import {
   HStack,
   Input,
   InputGroup,
+  Text,
+  VStack,
 } from '@chakra-ui/react';
 import { LuSearch } from 'react-icons/lu';
 import BaseButton from '@/components/common/basebutton/BaseButton';
@@ -77,11 +79,14 @@ const SearchFilterBar = ({
   };
 
   return (
-    <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-      <HStack gap={3}>
+    <Flex align="flex-end" justify="space-between" gap={3} wrap="wrap">
+      <HStack gap={3} align="flex-end">
         {/* 카테고리 드롭다운 */}
         {categoryOptions && categoryOptions.length > 0 && (
-          <Box w={categoryWidth}>
+          <VStack align="stretch" gap={1} w={categoryWidth}>
+            <Text fontSize="xs" color="gray.600" fontWeight="medium">
+              카테고리
+            </Text>
             <Dropdown
               options={categoryOptions}
               size="sm"
@@ -102,12 +107,15 @@ const SearchFilterBar = ({
                 _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
               }}
             />
-          </Box>
+          </VStack>
         )}
 
         {/* 지역 드롭다운 */}
         {locationOptions && locationOptions.length > 0 && (
-          <Box w={locationWidth}>
+          <VStack align="stretch" gap={1} w={locationWidth}>
+            <Text fontSize="xs" color="gray.600" fontWeight="medium">
+              지역
+            </Text>
             <Dropdown
               options={locationOptions}
               size="sm"
@@ -128,7 +136,7 @@ const SearchFilterBar = ({
                 _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
               }}
             />
-          </Box>
+          </VStack>
         )}
 
         {/* 검색 인풋 */}
