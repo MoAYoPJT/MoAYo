@@ -178,41 +178,50 @@ const FestivalListPage = () => {
         </Box>
 
         {/* 검색 및 정렬 영역 */}
-        <SearchFilterBar
-          locationOptions={locationOptions}
-          location={location}
-          onLocationChange={(newLocation) => {
-            const params: Record<string, string> = { page: '1' };
-            if (newLocation && newLocation !== '전체') {
-              params.location = newLocation;
-            }
-            if (sortBy) params.sortBy = sortBy;
-            if (submittedKeyword) params.find = submittedKeyword;
-            setSearchParams(params);
-          }}
-          locationWidth={{ base: '50%', md: '240px' }}
-          keyword={keyword}
-          onKeywordChange={setKeyword}
-          onSearch={(searchKeyword) => {
-            const params: Record<string, string> = { page: '1' };
-            if (location && location !== '전체') params.location = location;
-            if (sortBy) params.sortBy = sortBy;
-            if (searchKeyword) params.find = searchKeyword;
-            setSearchParams(params);
-          }}
-          searchPlaceholder="검색어를 입력하세요"
-          sortOptions={SORT_OPTIONS}
-          sortBy={sortBy}
-          onSortChange={(newSort) => {
-            const newSortValue = (newSort as 'popular' | 'recent') ?? 'recent';
-            const params: Record<string, string> = { page: '1' };
-            if (location && location !== '전체') params.location = location;
-            params.sortBy = newSortValue;
-            if (submittedKeyword) params.find = submittedKeyword;
-            setSearchParams(params);
-          }}
-          onReset={handleReset}
-        />
+        <Box
+          mt={{ base: -8, md: -10 }}
+          mx="-pageX"
+          px="pageX"
+          py="4"
+          bg="gray.50"
+        >
+          <SearchFilterBar
+            locationOptions={locationOptions}
+            location={location}
+            onLocationChange={(newLocation) => {
+              const params: Record<string, string> = { page: '1' };
+              if (newLocation && newLocation !== '전체') {
+                params.location = newLocation;
+              }
+              if (sortBy) params.sortBy = sortBy;
+              if (submittedKeyword) params.find = submittedKeyword;
+              setSearchParams(params);
+            }}
+            locationWidth={{ base: '50%', md: '240px' }}
+            keyword={keyword}
+            onKeywordChange={setKeyword}
+            onSearch={(searchKeyword) => {
+              const params: Record<string, string> = { page: '1' };
+              if (location && location !== '전체') params.location = location;
+              if (sortBy) params.sortBy = sortBy;
+              if (searchKeyword) params.find = searchKeyword;
+              setSearchParams(params);
+            }}
+            searchPlaceholder="검색어를 입력하세요"
+            sortOptions={SORT_OPTIONS}
+            sortBy={sortBy}
+            onSortChange={(newSort) => {
+              const newSortValue =
+                (newSort as 'popular' | 'recent') ?? 'recent';
+              const params: Record<string, string> = { page: '1' };
+              if (location && location !== '전체') params.location = location;
+              params.sortBy = newSortValue;
+              if (submittedKeyword) params.find = submittedKeyword;
+              setSearchParams(params);
+            }}
+            onReset={handleReset}
+          />
+        </Box>
 
         {/* 축제 목록 */}
         <Stack gap={0}>

@@ -152,39 +152,47 @@ const NoticeListPage = () => {
         </Box>
 
         {/* 검색 및 정렬 영역 */}
-        <SearchFilterBar
-          categoryOptions={CATEGORY_OPTIONS}
-          category={category}
-          onCategoryChange={(newCategory) => {
-            const params: Record<string, string> = { page: '1' };
-            if (newCategory && newCategory !== '전체') {
-              params.category = newCategory;
-            }
-            if (sortBy) params.sortBy = sortBy;
-            if (submittedKeyword) params.find = submittedKeyword;
-            setSearchParams(params);
-          }}
-          keyword={keyword}
-          onKeywordChange={setKeyword}
-          onSearch={(searchKeyword) => {
-            const params: Record<string, string> = { page: '1' };
-            if (category && category !== '전체') params.category = category;
-            if (sortBy) params.sortBy = sortBy;
-            if (searchKeyword) params.find = searchKeyword;
-            setSearchParams(params);
-          }}
-          searchPlaceholder="검색어를 입력하세요"
-          sortOptions={SORT_OPTIONS}
-          sortBy={sortBy}
-          onSortChange={(newSort) => {
-            const newSortValue = (newSort as 'popular' | 'recent') ?? 'recent';
-            const params: Record<string, string> = { page: '1' };
-            if (category && category !== '전체') params.category = category;
-            params.sortBy = newSortValue;
-            if (submittedKeyword) params.find = submittedKeyword;
-            setSearchParams(params);
-          }}
-        />
+        <Box
+          mt={{ base: -8, md: -10 }}
+          mx="-pageX"
+          px="pageX"
+          py="4"
+          bg="gray.50"
+        >
+          <SearchFilterBar
+            categoryOptions={CATEGORY_OPTIONS}
+            category={category}
+            onCategoryChange={(newCategory) => {
+              const params: Record<string, string> = { page: '1' };
+              if (newCategory && newCategory !== '전체') {
+                params.category = newCategory;
+              }
+              if (sortBy) params.sortBy = sortBy;
+              if (submittedKeyword) params.find = submittedKeyword;
+              setSearchParams(params);
+            }}
+            keyword={keyword}
+            onKeywordChange={setKeyword}
+            onSearch={(searchKeyword) => {
+              const params: Record<string, string> = { page: '1' };
+              if (category && category !== '전체') params.category = category;
+              if (sortBy) params.sortBy = sortBy;
+              if (searchKeyword) params.find = searchKeyword;
+              setSearchParams(params);
+            }}
+            searchPlaceholder="검색어를 입력하세요"
+            sortOptions={SORT_OPTIONS}
+            sortBy={sortBy}
+            onSortChange={(newSort) => {
+              const newSortValue = (newSort as 'popular' | 'recent') ?? 'recent';
+              const params: Record<string, string> = { page: '1' };
+              if (category && category !== '전체') params.category = category;
+              params.sortBy = newSortValue;
+              if (submittedKeyword) params.find = submittedKeyword;
+              setSearchParams(params);
+            }}
+          />
+        </Box>
 
         {/* 공지사항 목록 */}
         <Stack>
