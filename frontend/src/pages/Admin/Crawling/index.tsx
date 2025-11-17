@@ -91,7 +91,12 @@ const CrawlingPage = () => {
       });
 
       // API 호출 (page는 1부터 시작)
-      const response = await getSites(currentPage, pageSize, undefined, submittedKeyword || undefined);
+      const response = await getSites(
+        currentPage,
+        pageSize,
+        undefined,
+        submittedKeyword || undefined
+      );
       console.log('크롤링 사이트 조회 API 응답:', response);
       console.log('사이트 목록:', response.sites);
       console.log('전체 개수:', response.total);
@@ -499,7 +504,7 @@ const CrawlingPage = () => {
         </Flex>
 
         {/* Control Bar */}
-        {filteredSites.length > 0 && (
+        {sites.length > 0 && (
           <Flex justify="space-between" align="center" mb="4">
             <Checkbox.Root
               checked={selectedAll}
