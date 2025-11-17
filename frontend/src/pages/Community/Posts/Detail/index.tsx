@@ -32,10 +32,13 @@ import {
   deleteComment,
   likePost,
   unlikePost,
+  likeComment,
+  unlikeComment,
   type PostDetailResponse,
   type CommentResponse,
 } from '@/api/community';
 import { useAuthStore } from '@/stores/authStore';
+import { toaster } from '@/components/ui/toaster';
 
 type CommunityPostDetailPageProps = {
   containerProps?: ContainerProps;
@@ -66,9 +69,13 @@ const CommunityPostDetailPage = ({
   const [isDeletingComment, setIsDeletingComment] = useState(false);
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
   const [imageViewerIndex, setImageViewerIndex] = useState(0);
+  const [commentLikeLoading, setCommentLikeLoading] = useState<number | null>(
+    null
+  );
 
   // 현재 로그인한 사용자 ID 가져오기
   const currentUserId = useAuthStore((state) => state.getUserId());
+  const authUser = useAuthStore((state) => state.user);
 
   /**
    * 게시글 작성자와 현재 사용자 ID 비교
@@ -295,9 +302,169 @@ const CommunityPostDetailPage = ({
     setCommentToDelete(null);
   };
 
+  // 댓글 좋아요 클릭 핸들러
+  const handleCommentLikeClick = async (
+    commentId: number,
+    currentIsLiked: boolean
+  ) => {
+    if (commentLikeLoading === commentId || !postId) return;
+
+    // 로그인 체크
+    if (!authUser) {
+      toaster.create({
+        title: '로그인이 필요합니다',
+        description: '좋아요 기능을 사용하려면 로그인해주세요.',
+        type: 'warning',
+        meta: { closable: true },
+      });
+      return;
+    }
+
+    try {
+      setCommentLikeLoading(commentId);
+
+      // 먼저 서버에서 최신 댓글 목록 확인
+      const commentsData = await getCommentsByPost(Number(postId));
+      
+      // 해당 댓글 찾기 (댓글 또는 대댓글)
+      const findComment = (
+        comments: CommentResponse[]
+      ): CommentResponse | null => {
+        for (const comment of comments) {
+          if (comment.id === commentId) {
+            return comment;
+          }
+          if (comment.replies && comment.replies.length > 0) {
+            const reply = comment.replies.find((r) => r.id === commentId);
+            if (reply) return reply;
+          }
+        }
+        return null;
+      };
+
+      const serverComment = findComment(commentsData.comments);
+      if (!serverComment) {
+        console.warn(`댓글 ${commentId}를 찾을 수 없습니다.`);
+        return;
+      }
+
+      const serverIsLiked = Boolean(serverComment.is_liked);
+      const serverLikesCount = serverComment.likes_count || 0;
+
+      // 서버 상태와 클라이언트 상태가 다르면 서버 상태로 동기화
+      if (serverIsLiked !== currentIsLiked) {
+        // 서버 상태로 먼저 동기화
+        setComments((prevComments) =>
+          prevComments.map((comment) => {
+            if (comment.id === commentId) {
+              return {
+                ...comment,
+                is_liked: serverIsLiked,
+                likes_count: serverLikesCount,
+              };
+            }
+            if (comment.replies && comment.replies.length > 0) {
+              return {
+                ...comment,
+                replies: comment.replies.map((reply) =>
+                  reply.id === commentId
+                    ? {
+                        ...reply,
+                        is_liked: serverIsLiked,
+                        likes_count: serverLikesCount,
+                      }
+                    : reply
+                ),
+              };
+            }
+            return comment;
+          })
+        );
+        // 서버 상태에 따라 올바른 액션 수행
+        if (serverIsLiked) {
+          await unlikeComment(commentId);
+        } else {
+          await likeComment(commentId);
+        }
+      } else {
+        // Optimistic update: 즉시 UI 업데이트
+        const newIsLiked = !currentIsLiked;
+        const newLikesCount = currentIsLiked
+          ? (serverLikesCount > 0 ? serverLikesCount - 1 : 0)
+          : serverLikesCount + 1;
+
+        setComments((prevComments) =>
+          prevComments.map((comment) => {
+            if (comment.id === commentId) {
+              return {
+                ...comment,
+                is_liked: newIsLiked,
+                likes_count: newLikesCount,
+              };
+            }
+            if (comment.replies && comment.replies.length > 0) {
+              return {
+                ...comment,
+                replies: comment.replies.map((reply) =>
+                  reply.id === commentId
+                    ? {
+                        ...reply,
+                        is_liked: newIsLiked,
+                        likes_count: newLikesCount,
+                      }
+                    : reply
+                ),
+              };
+            }
+            return comment;
+          })
+        );
+
+        // 상태가 일치하면 클라이언트 상태에 따라 액션 수행
+        if (currentIsLiked) {
+          await unlikeComment(commentId);
+        } else {
+          await likeComment(commentId);
+        }
+      }
+
+      // 좋아요 성공 후 댓글 목록 새로고침하여 최신 상태 동기화
+      const updatedCommentsData = await getCommentsByPost(Number(postId));
+      setComments(updatedCommentsData.comments);
+    } catch (error) {
+      console.error('댓글 좋아요 처리 실패:', error);
+      // 에러 발생 시 댓글 목록 새로고침하여 서버 상태로 복원
+      if (postId) {
+        try {
+          const commentsData = await getCommentsByPost(Number(postId));
+          setComments(commentsData.comments);
+        } catch (refreshError) {
+          console.error('댓글 목록 새로고침 실패:', refreshError);
+        }
+      }
+
+      // 사용자에게 피드백 제공
+      const errorMessage = '댓글 좋아요 처리에 실패했습니다. 다시 시도해주세요.';
+      console.warn(errorMessage);
+    } finally {
+      setCommentLikeLoading(null);
+    }
+  };
+
   // 좋아요 클릭 핸들러
   const handleLikeClick = async () => {
     if (!postData || !postId) return;
+
+    // 로그인 체크
+    if (!authUser) {
+      toaster.create({
+        title: '로그인이 필요합니다',
+        description: '좋아요 기능을 사용하려면 로그인해주세요.',
+        type: 'warning',
+        meta: { closable: true },
+      });
+      return;
+    }
 
     const wasLiked = postData.is_liked;
     const previousLikesCount = postData.likes_count;
@@ -661,9 +828,22 @@ const CommunityPostDetailPage = ({
                       <HStack
                         gap={2}
                         cursor="pointer"
+                        onClick={() =>
+                          handleCommentLikeClick(
+                            comment.id,
+                            Boolean(comment.is_liked)
+                          )
+                        }
+                        opacity={commentLikeLoading === comment.id ? 0.6 : 1}
                         _hover={{ color: 'red.500' }}
                       >
-                        <Icon as={FaHeart} boxSize="3.5" color="gray.300" />
+                        <Icon
+                          as={FaHeart}
+                          boxSize="3.5"
+                          color={
+                            comment.is_liked ? 'brand.solid' : 'gray.300'
+                          }
+                        />
                         <Text textStyle="body-sm" color="gray.500">
                           {comment.likes_count}
                         </Text>

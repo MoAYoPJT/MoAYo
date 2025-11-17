@@ -168,6 +168,7 @@ export type CommentResponse = {
   content: string;
   created_at: string;
   likes_count: number;
+  is_liked?: boolean;
   parent_comment_id: number | null;
   username: string;
   profile_image_url: string | null;
@@ -280,5 +281,40 @@ export const unlikePost = async (
   postId: number
 ): Promise<SimpleMessage> => {
   return deleteRequest<SimpleMessage>(`/community/posts/${postId}/like`);
+};
+
+// 댓글 좋아요 응답 타입
+export type CommentLikeResponse = {
+  comment_id: number;
+  user_id: number;
+  created_at: string;
+};
+
+/**
+ * 댓글 좋아요
+ *
+ * @param commentId - 좋아요할 댓글 ID
+ * @returns Promise<CommentLikeResponse> - 좋아요 정보
+ */
+export const likeComment = async (
+  commentId: number
+): Promise<CommentLikeResponse> => {
+  return postRequest<CommentLikeResponse, never>(
+    `/community/comments/${commentId}/like`
+  );
+};
+
+/**
+ * 댓글 좋아요 취소
+ *
+ * @param commentId - 좋아요 취소할 댓글 ID
+ * @returns Promise<SimpleMessage> - 취소 결과 메시지
+ */
+export const unlikeComment = async (
+  commentId: number
+): Promise<SimpleMessage> => {
+  return deleteRequest<SimpleMessage>(
+    `/community/comments/${commentId}/like`
+  );
 };
 
