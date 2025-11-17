@@ -1,7 +1,7 @@
 ﻿/* eslint-disable @typescript-eslint/no-unused-vars */
 // 주석 처리된 원래 배너 코드에서 Tag, Image, Autoplay를 사용 (되돌릴 때 필요)
 
-import { Box, Text, IconButton, Flex, Stack } from '@chakra-ui/react';
+import { Box, Text, IconButton, Flex, Stack, Container } from '@chakra-ui/react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay } from 'swiper/modules';
@@ -293,8 +293,8 @@ const MainPage = () => {
       </Box>
       */}
 
-      {/* 나머지 콘텐츠 - pageX 패딩 적용 */}
-      <Box px="pageX">
+      {/* 나머지 콘텐츠 - 최대 너비 적용 */}
+      <Box maxW="8xl" mx="auto">
         <Stack gap={{ base: 12, md: 16 }}>
           <Box>
             <Flex
