@@ -699,20 +699,55 @@ class CrawlRuleParser:
         """
         detail_rule = self.get_detail_rule()
         content_rule = detail_rule.get('content', {})
-        selector = content_rule.get('selector', '')
+        content_type = content_rule.get('type', 'tag')
         include_html = content_rule.get('include_html', False)
         exclude_selectors = content_rule.get('exclude_selectors', [])
+        comment_config = (
+            content_rule.get('comment')
+            or content_rule.get('comment_block')
+            or {}
+        )
 
-        # selector가 있으면 그 안에서 찾기
-        if selector:
-            target = content_element.select_one(selector)
-            if target:
-                content_element = target
+        # comment 타입 처리 (예: <!-- wp본문시작 --> ... <!-- wp본문끝 -->)
+        if content_type == 'comment':
+            # comment 타입일 때는 selector 무시하고 전체 HTML에서 주석 찾기
+            start_marker = comment_config.get('start')
+            end_marker = comment_config.get('end')
 
-        # exclude_selectors 제거
-        for exclude_selector in exclude_selectors:
-            for elem in content_element.select(exclude_selector):
-                elem.decompose()
+            if start_marker and end_marker:
+                # content_element의 전체 HTML 문자열에서 주석 찾기
+                content_html = str(content_element)
+                start_idx = content_html.find(start_marker)
+                end_idx = (
+                    content_html.find(end_marker, start_idx + len(start_marker))
+                    if start_idx != -1 else -1
+                )
+
+                if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+                    # start와 end 주석 사이의 HTML만 추출
+                    inner_html = content_html[start_idx + len(start_marker):end_idx]
+                    fragment = BeautifulSoup(inner_html, 'lxml')
+                    # body 태그가 생성되는 경우 body 내부를 사용
+                    content_element = fragment.body if fragment.body else fragment
+                else:
+                    logger.warning("주석 기반 본문 추출에 필요한 마커를 찾지 못했습니다.")
+                    return None, None
+            else:
+                logger.warning("주석 기반 본문 추출에 필요한 설정이 부족합니다 (start, end 필요).")
+                return None, None
+        else:
+            # tag 타입일 때는 기존 방식대로 selector 사용
+            selector = content_rule.get('selector', '')
+            if selector:
+                target = content_element.select_one(selector)
+                if target:
+                    content_element = target
+
+        # exclude_selectors 제거 (comment 타입일 때는 무시)
+        if content_type != 'comment':
+            for exclude_selector in exclude_selectors:
+                for elem in content_element.select(exclude_selector):
+                    elem.decompose()
 
         # 텍스트 추출
         text_content = content_element.get_text(separator='\n', strip=True)
