@@ -22,6 +22,7 @@ import {
 import { type TopicFeedOutletContext } from './index';
 import { likePost, unlikePost, getPostDetail } from '@/api/community';
 import { useAuthStore } from '@/stores/authStore';
+import { toaster } from '@/components/ui/toaster';
 
 const SortMenuButton = chakra('button');
 const PAGE_SIZE = 10;
@@ -45,9 +46,21 @@ const TopicPostsList = () => {
   });
   const [isPostsLoading, setIsPostsLoading] = useState(false);
   const [isLikeLoading, setIsLikeLoading] = useState<number | null>(null);
+  const authUser = useAuthStore((state) => state.user);
 
   const handleLikeClick = async (postId: number, currentIsLiked: boolean) => {
     if (isLikeLoading === postId) return;
+
+    // 로그인 체크
+    if (!authUser) {
+      toaster.create({
+        title: '로그인이 필요합니다',
+        description: '좋아요 기능을 사용하려면 로그인해주세요.',
+        type: 'warning',
+        meta: { closable: true },
+      });
+      return;
+    }
 
     try {
       setIsLikeLoading(postId);

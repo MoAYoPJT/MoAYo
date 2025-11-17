@@ -29,6 +29,7 @@ import {
 } from '@/api/communityPosts';
 import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 import { likePost, unlikePost, getPostDetail } from '@/api/community';
+import { toaster } from '@/components/ui/toaster';
 
 const PAGE_SIZE = 10;
 
@@ -57,6 +58,17 @@ const CommunityListPage = () => {
 
   const handleLikeClick = async (postId: number, currentIsLiked: boolean) => {
     if (isLikeLoading === postId) return;
+
+    // 로그인 체크
+    if (!authUser) {
+      toaster.create({
+        title: '로그인이 필요합니다',
+        description: '좋아요 기능을 사용하려면 로그인해주세요.',
+        type: 'warning',
+        meta: { closable: true },
+      });
+      return;
+    }
 
     try {
       setIsLikeLoading(postId);
