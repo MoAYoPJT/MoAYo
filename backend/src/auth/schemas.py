@@ -24,7 +24,6 @@ class UserCreate(UserBase):
     bio: Optional[str] = None
     location: str
     profile_image: Optional[UploadFile] = None
-    reliability_score: int = Field(..., ge=0, le=100, description="Reliability score must be between 0 and 100")
 
 class User(UserBase):
     """

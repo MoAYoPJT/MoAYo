@@ -11,7 +11,7 @@ import {
   Center,
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
-import { COMMUNITY_TOPICS, getTopicIconByName } from '@/constants/topics';
+import { COMMUNITY_TOPICS, getTopicIconByName, getTopicNameById } from '@/constants/topics';
 import {
   getAllCommunityTopics,
   getMyCommunityTopics,
@@ -164,7 +164,7 @@ const CommunityTopicsPage = () => {
                     fontWeight="600"
                     color={isSelected ? 'gray.700' : 'gray.400'}
                   >
-                    {topic.name}
+                    {getTopicNameById(topic.name) ?? topic.name}
                   </Text>
                   <Text
                     textStyle="body-sm"

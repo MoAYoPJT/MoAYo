@@ -316,6 +316,9 @@ CREATE TABLE crawl_logs (
 CREATE INDEX idx_crawl_logs_crawl_job_id ON crawl_logs(crawl_job_id);
 CREATE INDEX idx_crawl_logs_level ON crawl_logs(level);
 CREATE INDEX idx_crawl_logs_created_at ON crawl_logs(created_at);
+-- Trigram index for crawl_logs message
+CREATE INDEX IF NOT EXISTS idx_crawl_logs_message_trgm
+    ON crawl_logs USING GIN (message gin_trgm_ops);
 
 -- Create attachments table
 CREATE TABLE attachments (

@@ -20,3 +20,11 @@ MAX_CRAWL_RULE_JSON_SIZE = 10000  # JSON 크기 제한 (바이트)
 # 파일 경로 상수
 # - 크롤링 스케줄 JSON 파일 경로
 SCHEDULE_FILE_PATH: Path = Path(__file__).resolve().parents[1] / "crawling" / "schedules.json"
+
+
+class CrawlLogSearchField(str, Enum):
+    """크롤링 로그 검색 필드"""
+    ALL = "ALL"
+    MESSAGE = "MESSAGE"
+    SITE_NAME = "SITE_NAME"
+

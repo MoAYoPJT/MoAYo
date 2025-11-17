@@ -11,6 +11,7 @@ from .dependencies import (
     get_site_by_id_dependency,
     get_pagination_params,
     get_site_filter_params,
+    get_crawl_log_filter_params,
     get_admin_user
 )
 from ..auth.models import User
@@ -19,6 +20,7 @@ from ..auth.models import User
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
 
 # 사이트 생성
 @router.post("/site", response_model=schemas.SiteResponse, status_code=status.HTTP_201_CREATED)
@@ -84,21 +86,28 @@ async def get_sites(
     - `HTTPException` (403): 관리자 권한이 없는 경우.
     - `HTTPException` (500): 데이터베이스 오류 등 예상치 못한 서버 오류 발생 시.
     """
-    page = (pagination['skip'] // pagination['limit']) + 1
-    logger.info(f"사이트 목록 조회 API 호출: admin_user={admin_user.username}, page={page}, page_size={pagination['limit']}, is_active={filters['is_active']}")
+    page = pagination["page"]
+    page_size = pagination["page_size"]
+    logger.info(
+        "사이트 목록 조회 API 호출: admin_user=%s, page=%d, page_size=%d, is_active=%s",
+        admin_user.username,
+        page,
+        page_size,
+        filters["is_active"],
+    )
 
-    skip = pagination["skip"]
-    limit = pagination["limit"]
     is_active = filters["is_active"]
 
     # 사이트 목록 조회
-    sites = await service.get_sites(db, skip=skip, limit=limit, is_active=is_active)
+    sites = await service.get_sites(
+        db,
+        page=page,
+        page_size=page_size,
+        is_active=is_active,
+    )
 
     # 전체 개수 조회
     total = await service.get_sites_count(db, is_active=is_active)
-
-    # 페이지 계산
-    page = (skip // limit) + 1
 
     logger.info(f"사이트 목록 조회 API 완료: total={total}, returned={len(sites)}")
 
@@ -106,7 +115,7 @@ async def get_sites(
         sites=[schemas.SiteResponse.model_validate(site) for site in sites],
         total=total,
         page=page,
-        size=limit
+        size=page_size
     )
 
 # 사이트 단건
@@ -202,6 +211,7 @@ async def delete_site(
     logger.info(f"사이트 삭제 API 완료: site_id={site_id}")
     return {"message": "사이트가 성공적으로 삭제되었습니다", "id": site_id}
 
+
 # 스케줄 조회
 @router.get(
     "/crawling/schedules",
@@ -263,3 +273,67 @@ async def update_crawling_schedules(
     """
     updated = await service.update_crawling_schedules(payload)
     return schemas.CrawlingScheduleListResponse(schedules=updated)
+
+
+@router.get(
+    "/crawl-logs",
+    response_model=schemas.CrawlLogListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="크롤링 로그 조회",
+)
+async def get_crawl_logs(
+    pagination: dict = Depends(get_pagination_params),
+    filters: dict = Depends(get_crawl_log_filter_params),
+    db: AsyncSession = Depends(get_db),
+    admin_user: User = Depends(get_admin_user),
+):
+    """
+    **역할**: 크롤링 작업 중 기록된 로그를 조회합니다.\n
+    **사용처**: 관리자 대시보드에서 로그 모니터링 시 사용됩니다.\n
+    **권한**: 관리자 전용\n
+
+    **지원 파라미터**:
+    - `page`, `page_size`: 페이지네이션
+    - `level`: 로그 레벨 필터 (INFO/WARNING/ERROR 등)
+    - `crawl_job_id`: 특정 크롤링 작업 ID로 필터링
+    - `find`: 검색어 (메시지/사이트 이름)
+    - `search_field`: 검색 대상 선택 (ALL, MESSAGE, SITE_NAME)
+    - `start_at`, `end_at`: 생성 시각 범위 필터
+    """
+    page = pagination["page"]
+    page_size = pagination["page_size"]
+
+    logs, total, site_name_map = await service.get_crawl_logs(
+        db,
+        page=page,
+        page_size=page_size,
+        level=filters["level"],
+        crawl_job_id=filters["crawl_job_id"],
+        find=filters["find"],
+        start_at=filters["start_at"],
+        end_at=filters["end_at"],
+        search_field=filters["search_field"],
+    )
+
+    items = [
+        schemas.CrawlLogItem(
+            id=log.id,
+            crawl_job_id=log.crawl_job_id,
+            level=log.level,
+            message=log.message,
+            created_at=log.created_at,
+            crawl_job_status=log.crawl_job.status if log.crawl_job else None,
+            crawling_site_id=log.crawl_job.crawling_site_id if log.crawl_job else None,
+            crawling_site_name=site_name_map.get(log.crawl_job.crawling_site_id)
+            if log.crawl_job
+            else None,
+        )
+        for log in logs
+    ]
+
+    return schemas.CrawlLogListResponse(
+        items=items,
+        total=total,
+        page=page,
+        size=page_size,
+    )
