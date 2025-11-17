@@ -17,6 +17,7 @@ import { LIST_PAGE_SIZE } from '@/constants/pagination';
 import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
 import { CATEGORY_KEYWORD_MAP, SORT_OPTIONS } from '@/constants/announcements';
 import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
+import ListHeader from '@/components/common/listheader/ListHeader';
 import regionsData from '@/constants/regions.json';
 
 const FestivalListPage = () => {
@@ -160,7 +161,7 @@ const FestivalListPage = () => {
 
   return (
     <Box px="pageX">
-      <VStack align="stretch" gap={{ base: 8, md: 10 }}>
+      <VStack align="stretch" gap={0}>
         {/* 배너 - 페이지 패딩 제거하여 전체 너비 */}
         <Box mx="-pageX">
           <BannerSection
@@ -176,38 +177,45 @@ const FestivalListPage = () => {
             description="지역 축제와 문화 행사의 소식을 한눈에 확인하고 즐겨보세요."
           />
         </Box>
+        <Box>
+          {/* 검색 및 정렬 영역 */}
+          <Box
+            // mt={{ base: -8, md: -10 }}
+            mx="-pageX"
+            px="pageX"
+            py="4"
+            bg="gray.50"
+          >
+            <SearchFilterBar
+              locationOptions={locationOptions}
+              location={location}
+              onLocationChange={(newLocation) => {
+                const params: Record<string, string> = { page: '1' };
+                if (newLocation && newLocation !== '전체') {
+                  params.location = newLocation;
+                }
+                if (sortBy) params.sortBy = sortBy;
+                if (submittedKeyword) params.find = submittedKeyword;
+                setSearchParams(params);
+              }}
+              locationWidth={{ base: '50%', md: '240px' }}
+              keyword={keyword}
+              onKeywordChange={setKeyword}
+              onSearch={(searchKeyword) => {
+                const params: Record<string, string> = { page: '1' };
+                if (location && location !== '전체') params.location = location;
+                if (sortBy) params.sortBy = sortBy;
+                if (searchKeyword) params.find = searchKeyword;
+                setSearchParams(params);
+              }}
+              searchPlaceholder="검색어를 입력하세요"
+              onReset={handleReset}
+            />
+          </Box>
 
-        {/* 검색 및 정렬 영역 */}
-        <Box
-          mt={{ base: -8, md: -10 }}
-          mx="-pageX"
-          px="pageX"
-          py="4"
-          bg="gray.50"
-        >
-          <SearchFilterBar
-            locationOptions={locationOptions}
-            location={location}
-            onLocationChange={(newLocation) => {
-              const params: Record<string, string> = { page: '1' };
-              if (newLocation && newLocation !== '전체') {
-                params.location = newLocation;
-              }
-              if (sortBy) params.sortBy = sortBy;
-              if (submittedKeyword) params.find = submittedKeyword;
-              setSearchParams(params);
-            }}
-            locationWidth={{ base: '50%', md: '240px' }}
-            keyword={keyword}
-            onKeywordChange={setKeyword}
-            onSearch={(searchKeyword) => {
-              const params: Record<string, string> = { page: '1' };
-              if (location && location !== '전체') params.location = location;
-              if (sortBy) params.sortBy = sortBy;
-              if (searchKeyword) params.find = searchKeyword;
-              setSearchParams(params);
-            }}
-            searchPlaceholder="검색어를 입력하세요"
+          {/* 정렬 드롭다운 */}
+          <ListHeader
+            totalCount={totalCount}
             sortOptions={SORT_OPTIONS}
             sortBy={sortBy}
             onSortChange={(newSort) => {
@@ -219,10 +227,9 @@ const FestivalListPage = () => {
               if (submittedKeyword) params.find = submittedKeyword;
               setSearchParams(params);
             }}
-            onReset={handleReset}
+            py={2}
           />
         </Box>
-
         {/* 축제 목록 */}
         <Stack gap={0}>
           {festivals.map((f) => (

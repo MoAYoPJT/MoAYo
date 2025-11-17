@@ -28,12 +28,6 @@ export interface SearchFilterBarProps {
   onSearch?: (keyword: string) => void;
   /** 검색 플레이스홀더 */
   searchPlaceholder?: string;
-  /** 정렬 옵션 */
-  sortOptions?: DropdownOption[];
-  /** 선택된 정렬 값 */
-  sortBy?: string;
-  /** 정렬 변경 핸들러 */
-  onSortChange?: (sort: string) => void;
   /** 지역 드롭다운 옵션 */
   locationOptions?: DropdownOption[];
   /** 선택된 지역 값 */
@@ -58,9 +52,6 @@ const SearchFilterBar = ({
   onKeywordChange,
   onSearch,
   searchPlaceholder = '검색어를 입력하세요',
-  sortOptions,
-  sortBy,
-  onSortChange,
   locationOptions,
   location,
   onLocationChange,
@@ -84,7 +75,7 @@ const SearchFilterBar = ({
   return (
     <VStack align="stretch" gap={3}>
       <Box borderRadius="lg">
-        <Flex align="flex-end" justify="space-between" gap={3} wrap="wrap">
+        <Flex align="flex-end" gap={3} wrap="wrap">
           <HStack gap={3} align="flex-end">
             {/* 카테고리 드롭다운 */}
             {categoryOptions && categoryOptions.length > 0 && (
@@ -215,30 +206,6 @@ const SearchFilterBar = ({
               </BaseButton>
             )}
           </HStack>
-
-          {/* 정렬 드롭다운 */}
-          {sortOptions && sortOptions.length > 0 && (
-            <HStack gap={0} align="center">
-              <Box w="100px">
-                <Dropdown
-                  options={sortOptions}
-                  size="sm"
-                  value={sortBy ? [sortBy] : []}
-                  onValueChange={(details) => {
-                    if (onSortChange) {
-                      onSortChange(details.value[0] ?? '');
-                    }
-                  }}
-                  fullWidth
-                  controlProps={{
-                    h: '36px',
-                    bg: 'white',
-                    rounded: 'md',
-                  }}
-                />
-              </Box>
-            </HStack>
-          )}
         </Flex>
       </Box>
     </VStack>

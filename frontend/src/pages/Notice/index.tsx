@@ -1,12 +1,7 @@
-import {
-  Box,
-  Text,
-  Stack,
-  VStack,
-  Flex,
-} from '@chakra-ui/react';
+import { Box, Text, Stack, VStack, Flex } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
 import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
+import ListHeader from '@/components/common/listheader/ListHeader';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import {
@@ -40,7 +35,8 @@ const NoticeListPage = () => {
   // URL 쿼리 파라미터에서 값 읽기
   const currentPage = Number(searchParams.get('page')) || 1;
   const category = searchParams.get('category') || '전체';
-  const sortBy = (searchParams.get('sortBy') as 'popular' | 'recent') || 'recent';
+  const sortBy =
+    (searchParams.get('sortBy') as 'popular' | 'recent') || 'recent';
   const findParam = searchParams.get('find') || '';
   const submittedKeyword = findParam;
   const region = useRegionStore((s) => s.region);
@@ -134,7 +130,7 @@ const NoticeListPage = () => {
 
   return (
     <Box px="pageX">
-      <VStack align="stretch" gap={{ base: 8, md: 10 }}>
+      <VStack align="stretch" gap={0}>
         {/* 배너 - 페이지 패딩 제거하여 전체 너비 */}
         <Box mx="-pageX">
           <BannerSection
@@ -150,50 +146,51 @@ const NoticeListPage = () => {
             description="지자체와 주민센터의 소식을 이곳에서 쉽고 빠르게 만나볼 수 있습니다."
           />
         </Box>
+        <Box>
+          {/* 검색 및 정렬 영역 */}
+          <Box mx="-pageX" px="pageX" py="4" bg="gray.50">
+            <SearchFilterBar
+              categoryOptions={CATEGORY_OPTIONS}
+              category={category}
+              onCategoryChange={(newCategory) => {
+                const params: Record<string, string> = { page: '1' };
+                if (newCategory && newCategory !== '전체') {
+                  params.category = newCategory;
+                }
+                if (sortBy) params.sortBy = sortBy;
+                if (submittedKeyword) params.find = submittedKeyword;
+                setSearchParams(params);
+              }}
+              keyword={keyword}
+              onKeywordChange={setKeyword}
+              onSearch={(searchKeyword) => {
+                const params: Record<string, string> = { page: '1' };
+                if (category && category !== '전체') params.category = category;
+                if (sortBy) params.sortBy = sortBy;
+                if (searchKeyword) params.find = searchKeyword;
+                setSearchParams(params);
+              }}
+              searchPlaceholder="검색어를 입력하세요"
+            />
+          </Box>
 
-        {/* 검색 및 정렬 영역 */}
-        <Box
-          mt={{ base: -8, md: -10 }}
-          mx="-pageX"
-          px="pageX"
-          py="4"
-          bg="gray.50"
-        >
-          <SearchFilterBar
-            categoryOptions={CATEGORY_OPTIONS}
-            category={category}
-            onCategoryChange={(newCategory) => {
-              const params: Record<string, string> = { page: '1' };
-              if (newCategory && newCategory !== '전체') {
-                params.category = newCategory;
-              }
-              if (sortBy) params.sortBy = sortBy;
-              if (submittedKeyword) params.find = submittedKeyword;
-              setSearchParams(params);
-            }}
-            keyword={keyword}
-            onKeywordChange={setKeyword}
-            onSearch={(searchKeyword) => {
-              const params: Record<string, string> = { page: '1' };
-              if (category && category !== '전체') params.category = category;
-              if (sortBy) params.sortBy = sortBy;
-              if (searchKeyword) params.find = searchKeyword;
-              setSearchParams(params);
-            }}
-            searchPlaceholder="검색어를 입력하세요"
+          {/* 정렬 드롭다운 */}
+          <ListHeader
+            totalCount={totalCount}
             sortOptions={SORT_OPTIONS}
             sortBy={sortBy}
             onSortChange={(newSort) => {
-              const newSortValue = (newSort as 'popular' | 'recent') ?? 'recent';
+              const newSortValue =
+                (newSort as 'popular' | 'recent') ?? 'recent';
               const params: Record<string, string> = { page: '1' };
               if (category && category !== '전체') params.category = category;
               params.sortBy = newSortValue;
               if (submittedKeyword) params.find = submittedKeyword;
               setSearchParams(params);
             }}
+            py={2}
           />
         </Box>
-
         {/* 공지사항 목록 */}
         <Stack>
           {notices.map((notice) => (
