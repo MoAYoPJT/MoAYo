@@ -567,7 +567,6 @@ async def send_pending_keyword_notifications(
         .where(
             Notification.created_at >= cutoff,
             Notification.status == "pending",
-            Notification.sent_at.is_(None),
             User.email_opt_in.is_(True),
             User.email.is_not(None),
         )
@@ -595,8 +594,6 @@ async def send_pending_keyword_notifications(
     emails_sent = 0
     total_notifications = 0
     processed_users = len(notifications_by_user)
-
-    notifications_marked: list[Notification] = []
 
     for user_id, items in notifications_by_user.items():
         user = user_map[user_id]
@@ -639,16 +636,8 @@ async def send_pending_keyword_notifications(
 
         if _send_html_email(user.email, subject, html_body):
             emails_sent += 1
-            now_ts = datetime.now(timezone.utc)
-            for entry in user_notifications:
-                entry["notification"].sent_at = now_ts
-                notifications_marked.append(entry["notification"])
         else:
             logger.warning("이메일 전송 실패로 해당 사용자 건을 유지합니다: user_id=%d", user_id)
-
-    if notifications_marked:
-        await db.flush()
-        await db.commit()
 
     return {
         "processed_users": processed_users,
