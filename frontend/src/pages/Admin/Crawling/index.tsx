@@ -13,6 +13,7 @@ import {
   Flex,
   IconButton,
   Input,
+  InputGroup,
   Checkbox,
   Heading,
   Icon,
@@ -20,7 +21,6 @@ import {
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import Modal from '@/components/common/modal/Modal';
 import CommonPagination from '@/components/common/pagination/Pagination';
-import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
 import { toaster } from '@/components/ui/toaster';
 import { getSites, createSite, type SiteCreateRequest } from '@/api/crawling';
 import { useAuthStore } from '@/stores/authStore';
@@ -30,6 +30,7 @@ import {
   LuChevronsLeft,
   LuChevronsRight,
   LuPower,
+  LuSearch,
 } from 'react-icons/lu';
 
 interface SubUrl {
@@ -453,18 +454,26 @@ const CrawlingPage = () => {
           gap="4"
         >
           <HStack gap="2" flex="1" maxW={{ base: '100%', md: '800px' }}>
-            <Box flex="1">
-              <SearchFilterBar
-                keyword={keyword}
-                onKeywordChange={setKeyword}
-                onSearch={(searchKeyword) => {
-                  setSubmittedKeyword(searchKeyword);
-                  setCurrentPage(1);
+            <InputGroup
+              flex="1"
+              startElement={
+                <Box as="span" color="gray.400">
+                  <LuSearch size={18} />
+                </Box>
+              }
+            >
+              <Input
+                placeholder="사이트 검색"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    setSubmittedKeyword(keyword);
+                    setCurrentPage(1);
+                  }
                 }}
-                searchPlaceholder="사이트 검색"
-                searchMaxWidth="100%"
               />
-            </Box>
+            </InputGroup>
             <BaseButton
               onClick={handleReset}
               variant="outline"
@@ -472,6 +481,18 @@ const CrawlingPage = () => {
               w={{ base: 'auto', md: 'auto' }}
             >
               초기화
+            </BaseButton>
+            <BaseButton
+              onClick={() => {
+                setSubmittedKeyword(keyword);
+                setCurrentPage(1);
+              }}
+              colorPalette="brand"
+              variant="primary"
+              size={{ base: 'sm', md: 'md' }}
+              w={{ base: 'auto', md: 'auto' }}
+            >
+              검색
             </BaseButton>
           </HStack>
           <HStack gap="4" w={{ base: 'full', md: 'auto' }}>
