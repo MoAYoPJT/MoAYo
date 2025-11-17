@@ -1,13 +1,16 @@
 from typing import List, Optional
 from datetime import datetime
 import logging
+import json
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, func, desc, or_
 from sqlalchemy.orm import selectinload
 from sqlalchemy.exc import IntegrityError
 
 from . import models, schemas, exceptions, utils, constants
+from .constants import CrawlLogSearchField
+from ..crawling.models import CrawlLog, CrawlJob
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -60,17 +63,17 @@ async def get_site_by_url(db: AsyncSession, url: str) -> Optional[models.SourceS
 
 async def get_sites(
     db: AsyncSession,
-    skip: int = 0,
-    limit: int = constants.DEFAULT_PAGE_SIZE,
-    is_active: Optional[bool] = None
+    page: int = 1,
+    page_size: int = constants.DEFAULT_PAGE_SIZE,
+    is_active: Optional[bool] = None,
 ) -> List[models.SourceSite]:
     """
     사이트 목록 조회
 
     Args:
         db: 데이터베이스 세션
-        skip: 건너뛸 개수
-        limit: 조회할 개수
+        page: 페이지 번호
+        page_size: 페이지당 항목 수
         is_active: 활성 상태 필터 (사용하지 않음, 하위 호환성 유지)
 
     Returns:
@@ -79,7 +82,12 @@ async def get_sites(
     query = select(models.SourceSite)
 
     # 정렬 및 페이지네이션
-    query = query.order_by(models.SourceSite.created_at.desc()).offset(skip).limit(limit)
+    offset = (page - 1) * page_size
+    query = (
+        query.order_by(models.SourceSite.created_at.desc())
+        .offset(offset)
+        .limit(page_size)
+    )
 
     result = await db.execute(query)
     return result.scalars().all()
@@ -327,3 +335,135 @@ async def get_sites_count(db: AsyncSession, is_active: Optional[bool] = None) ->
 
     result = await db.execute(query)
     return len(result.scalars().all())
+
+
+# ===== 스케줄 관리 (파일 기반, DB 연동 제거) =====
+def _load_schedules_from_file() -> list[dict]:
+    """스케줄 파일 로드"""
+    path = constants.SCHEDULE_FILE_PATH
+    if not path.exists():
+        logger.warning("크롤링 스케줄 파일이 없어 기본값으로 처리: %s", path)
+        return []
+    try:
+        with path.open("r", encoding="utf-8") as fp:
+            data = json.load(fp)
+        return data.get("schedules", [])
+    except (json.JSONDecodeError, OSError) as exc:
+        logger.error("스케줄 파일 읽기 오류: %s", exc)
+        raise exceptions.ScheduleFileReadError()
+
+
+def _write_schedules_to_file(schedules: list[dict]) -> None:
+    """스케줄 파일 저장 (원자적 교체는 필요 시 추가)"""
+    path = constants.SCHEDULE_FILE_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("w", encoding="utf-8") as fp:
+            json.dump({"schedules": schedules}, fp, ensure_ascii=False, indent=2)
+    except OSError as exc:
+        logger.error("스케줄 파일 저장 오류: %s", exc)
+        raise exceptions.ScheduleFileWriteError()
+
+
+async def get_crawling_schedules() -> list[schemas.CrawlingScheduleItem]:
+    """스케줄 목록 조회"""
+    schedules_data = _load_schedules_from_file()
+    return [schemas.CrawlingScheduleItem.model_validate(item) for item in schedules_data]
+
+
+async def update_crawling_schedules(
+    payload: schemas.CrawlingScheduleUpdateRequest,
+) -> list[schemas.CrawlingScheduleItem]:
+    """
+    스케줄 전체 갱신: 파일만 업데이트 (DB 연동 없음)
+    - 관리자 요청으로 들어온 스케줄 목록을 그대로 저장합니다.
+    """
+    schedules_payload = [item.model_dump() for item in payload.schedules]
+    _write_schedules_to_file(schedules_payload)
+    logger.info("스케줄 파일 업데이트 완료: count=%d", len(schedules_payload))
+    return payload.schedules
+
+
+async def get_crawl_logs(
+    db: AsyncSession,
+    page: int,
+    page_size: int,
+    *,
+    level: Optional[str] = None,
+    crawl_job_id: Optional[int] = None,
+    find: Optional[str] = None,
+    start_at: Optional[datetime] = None,
+    end_at: Optional[datetime] = None,
+    search_field: CrawlLogSearchField = CrawlLogSearchField.ALL,
+) -> tuple[list[CrawlLog], int, dict[int, str]]:
+    """
+    크롤링 로그 목록 조회
+    """
+    filters = []
+    if level:
+        filters.append(CrawlLog.level == level)
+    if crawl_job_id:
+        filters.append(CrawlLog.crawl_job_id == crawl_job_id)
+    if find:
+        like_expr = f"%{find}%"
+        message_condition = CrawlLog.message.ilike(like_expr)
+        site_condition = models.CrawlingSite.crawlsite_name.ilike(like_expr)
+        if search_field == CrawlLogSearchField.MESSAGE:
+            filters.append(message_condition)
+        elif search_field == CrawlLogSearchField.SITE_NAME:
+            filters.append(site_condition)
+        else:
+            filters.append(or_(message_condition, site_condition))
+    if start_at:
+        filters.append(CrawlLog.created_at >= start_at)
+    if end_at:
+        filters.append(CrawlLog.created_at <= end_at)
+
+    base_query = (
+        select(CrawlLog, models.CrawlingSite.crawlsite_name.label("site_name"))
+        .outerjoin(CrawlJob, CrawlLog.crawl_job_id == CrawlJob.id)
+        .outerjoin(models.CrawlingSite, CrawlJob.crawling_site_id == models.CrawlingSite.id)
+        .options(selectinload(CrawlLog.crawl_job))
+    )
+
+    crawl_log_table = CrawlLog.__table__
+    crawl_job_table = CrawlJob.__table__
+    crawling_site_table = models.CrawlingSite.__table__
+    count_from = crawl_log_table.outerjoin(
+        crawl_job_table,
+        crawl_log_table.c.crawl_job_id == crawl_job_table.c.id,
+    ).outerjoin(
+        crawling_site_table,
+        crawl_job_table.c.crawling_site_id == crawling_site_table.c.id,
+    )
+    count_query = select(func.count()).select_from(count_from)
+
+    if filters:
+        condition = and_(*filters)
+        base_query = base_query.where(condition)
+        count_query = count_query.where(condition)
+
+    offset = (page - 1) * page_size
+    list_stmt = (
+        base_query.order_by(desc(CrawlLog.created_at))
+        .offset(offset)
+        .limit(page_size)
+    )
+
+    records = await db.execute(list_stmt)
+    rows = records.all()
+    logs: list[CrawlLog] = [row.CrawlLog for row in rows]
+
+    total_result = await db.execute(count_query)
+    total = total_result.scalar_one() or 0
+
+    site_name_map: dict[int, str] = {}
+    for row in rows:
+        log = row.CrawlLog
+        site_name = row.site_name
+        site_id = log.crawl_job.crawling_site_id if log.crawl_job else None
+        if site_id and site_name:
+            site_name_map[site_id] = site_name
+
+    return logs, total, site_name_map
+

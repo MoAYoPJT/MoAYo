@@ -4,18 +4,9 @@ import {
   Stack,
   VStack,
   Flex,
-  HStack,
-  Input,
-  InputGroup,
 } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
-import type React from 'react';
-// import { NativeSelect } from '@chakra-ui/react';
-import { LuSearch } from 'react-icons/lu';
-import BaseButton from '@/components/common/basebutton/BaseButton';
-import Dropdown, {
-  type DropdownOption,
-} from '@/components/common/dropdown/Dropdown';
+import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import {
@@ -31,23 +22,11 @@ import BannerSection from '@/components/common/section/BannerSection';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { useRegionStore } from '@/stores/regionStore';
 import { LIST_PAGE_SIZE } from '@/constants/pagination';
-
-// 카테고리 → 백엔드 keyword_id 매핑 (필요 시 값 수정)
-const CATEGORY_KEYWORD_MAP: Record<string, number> = {
-  전체: 0, // 사용 안 함
-  '행사/이벤트': 1,
-  '교육/강좌': 2,
-  '모집/채용': 3,
-  '복지/지원금': 4,
-  '안전/재난': 5,
-  '행정/제도': 6,
-  '교통/도로': 7,
-  '건강/보건': 8,
-  '환경/청소': 9,
-  '주거/부동산': 10,
-  '시설/공공서비스': 11,
-  '출산/육아': 12,
-};
+import {
+  CATEGORY_KEYWORD_MAP,
+  CATEGORY_OPTIONS,
+  SORT_OPTIONS,
+} from '@/constants/announcements';
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
@@ -59,21 +38,6 @@ const NoticeListPage = () => {
   const [submittedKeyword, setSubmittedKeyword] = useState('');
   const [category, setCategory] = useState('전체');
   const [sortBy, setSortBy] = useState<'popular' | 'latest'>('latest');
-  const categoryOptions: DropdownOption[] = [
-    { label: '전체', value: '전체' },
-    { label: '행사/이벤트', value: '행사/이벤트' },
-    { label: '교육/강좌', value: '교육/강좌' },
-    { label: '모집/채용', value: '모집/채용' },
-    { label: '복지/지원금', value: '복지/지원금' },
-    { label: '안전/재난', value: '안전/재난' },
-    { label: '행정/제도', value: '행정/제도' },
-    { label: '교통/도로', value: '교통/도로' },
-    { label: '건강/보건', value: '건강/보건' },
-    { label: '환경/청소', value: '환경/청소' },
-    { label: '주거/부동산', value: '주거/부동산' },
-    { label: '시설/공공서비스', value: '시설/공공서비스' },
-    { label: '출산/육아', value: '출산/육아' },
-  ];
 
   // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
   const currentPage = Number(searchParams.get('page')) || 1;
@@ -181,94 +145,26 @@ const NoticeListPage = () => {
           />
         </Box>
 
-        {/* 검색 및 정렬 영역 - UI만 구현 */}
-        <Flex align="center" justify="space-between" gap={3} wrap="wrap">
-          <HStack gap={3}>
-            <Box w={{ base: '40%', md: '200px' }}>
-              <Dropdown
-                options={categoryOptions}
-                size="sm"
-                value={[category]}
-                onValueChange={(details) =>
-                  setCategory(details.value[0] ?? '전체')
-                }
-                fullWidth
-                controlProps={{
-                  h: '36px',
-                  bg: 'white',
-                  borderColor: 'gray.300',
-                  rounded: 'md',
-                  _hover: { borderColor: 'gray.300', boxShadow: 'none' },
-                  _focus: { borderColor: 'gray.300', boxShadow: 'none' },
-                  _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
-                }}
-              />
-            </Box>
-            <InputGroup
-              maxW={{ base: '100%', md: '480px' }}
-              startElement={
-                <Box as="span" color="gray.400">
-                  <LuSearch size={18} />
-                </Box>
-              }
-            >
-              <Input
-                h="36px"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const params: Record<string, string> = { page: '1' };
-                    if (keyword.trim()) params.find = keyword.trim();
-                    setSearchParams(params);
-                    setSubmittedKeyword(keyword.trim());
-                  }
-                }}
-                placeholder="검색어를 입력하세요"
-                bg="white"
-              />
-            </InputGroup>
-            <BaseButton
-              onClick={() => {
-                const params: Record<string, string> = { page: '1' };
-                if (keyword) params.find = keyword;
-                setSearchParams(params);
-                setSubmittedKeyword(keyword.trim());
-              }}
-              colorPalette="brand"
-              size="sm"
-              w="auto"
-              h="36px"
-            >
-              검색
-            </BaseButton>
-          </HStack>
-
-          {/* 정렬 선택 - 인기순 / 최신순 */}
-          <HStack gap={0} align="center">
-            <Box w="100px">
-              <Dropdown
-                options={[
-                  { label: '인기순', value: 'popular' },
-                  { label: '최신순', value: 'latest' },
-                ]}
-                size="sm"
-                value={[sortBy]}
-                onValueChange={(details) =>
-                  setSortBy(
-                    (details.value[0] as 'popular' | 'latest') ?? 'latest'
-                  )
-                }
-                fullWidth
-                controlProps={{
-                  h: '36px',
-                  bg: 'white',
-                  rounded: 'md',
-                }}
-              />
-            </Box>
-          </HStack>
-        </Flex>
+        {/* 검색 및 정렬 영역 */}
+        <SearchFilterBar
+          categoryOptions={CATEGORY_OPTIONS}
+          category={category}
+          onCategoryChange={(newCategory) => setCategory(newCategory)}
+          keyword={keyword}
+          onKeywordChange={setKeyword}
+          onSearch={(searchKeyword) => {
+            const params: Record<string, string> = { page: '1' };
+            if (searchKeyword) params.find = searchKeyword;
+            setSearchParams(params);
+            setSubmittedKeyword(searchKeyword);
+          }}
+          searchPlaceholder="검색어를 입력하세요"
+          sortOptions={SORT_OPTIONS}
+          sortBy={sortBy}
+          onSortChange={(newSort) =>
+            setSortBy((newSort as 'popular' | 'latest') ?? 'latest')
+          }
+        />
 
         {/* 공지사항 목록 */}
         <Stack>

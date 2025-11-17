@@ -154,3 +154,42 @@ class SiteListResponse(BaseModel):
     size: int = Field(..., description="페이지 크기")
 
     model_config = {"from_attributes": True}
+
+
+# 스케줄 관리
+class CrawlingScheduleItem(BaseModel):
+    """스케줄 항목"""
+    region_pattern: str = Field(..., min_length=1, description="지역 패턴 (예: '서울')")
+    hour: int = Field(..., ge=0, le=23, description="크롤링 실행 시각(시)")
+    minute: int = Field(..., ge=0, le=59, description="크롤링 실행 시각(분)")
+    enabled: bool = Field(True, description="스케줄 활성 여부")
+
+
+class CrawlingScheduleListResponse(BaseModel):
+    """스케줄 목록 응답"""
+    schedules: List[CrawlingScheduleItem]
+
+
+class CrawlingScheduleUpdateRequest(BaseModel):
+    """스케줄 전체 덮어쓰기 요청"""
+    schedules: List[CrawlingScheduleItem] = Field(..., description="전체 스케줄 목록")
+
+
+class CrawlLogItem(BaseModel):
+    """크롤링 로그 단일 항목"""
+    id: int = Field(..., description="로그 ID")
+    crawl_job_id: Optional[int] = Field(None, description="연결된 크롤링 작업 ID")
+    level: Optional[str] = Field(None, description="로그 레벨 (INFO/WARNING/ERROR 등)")
+    message: str = Field(..., description="로그 메시지")
+    created_at: datetime = Field(..., description="로그 생성 시각")
+    crawl_job_status: Optional[str] = Field(None, description="크롤링 작업 상태")
+    crawling_site_id: Optional[int] = Field(None, description="크롤링 대상 사이트 ID")
+    crawling_site_name: Optional[str] = Field(None, description="크롤링 대상 사이트 이름")
+
+
+class CrawlLogListResponse(BaseModel):
+    """크롤링 로그 목록 응답"""
+    items: List[CrawlLogItem] = Field(..., description="크롤링 로그 목록")
+    total: int = Field(..., description="전체 로그 수")
+    page: int = Field(..., description="현재 페이지")
+    size: int = Field(..., description="페이지 크기")
