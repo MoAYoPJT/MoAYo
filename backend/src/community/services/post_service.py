@@ -6,7 +6,7 @@ from typing import Optional, List, Union
 from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, update, delete, and_
+from sqlalchemy import select, func, update, delete, and_, or_
 from sqlalchemy.orm import joinedload, selectinload
 
 from fastapi import UploadFile
@@ -17,6 +17,7 @@ from ...aws.s3_service import upload_post_attachment, generate_presigned_url, ex
 from ..schemas import (
     PostCreate, PostUpdate, PostResponse, PostListResponse, PostPaginationMeta, SimpleMessage, PostAttachmentResponse
 )
+from ..constants import PostSearchType, PostSortType
 from ..exceptions import (
     PostNotFoundException, TopicNotFoundException, UnauthorizedActionException, FileUploadException
 )
@@ -191,6 +192,70 @@ async def get_my_posts_paginated(
     meta = PostPaginationMeta(page=page, page_size=page_size, total=total)
     return PostListResponse(posts=post_responses, meta=meta)
 
+async def search_posts(
+    db: AsyncSession,
+    find: str = "",
+    page: int = 1,
+    page_size: int = 10,
+    topic_id: Optional[int] = None,
+    sort_by: PostSortType = PostSortType.RECENT,  # recent|views|likes|comments
+    search_type: PostSearchType = PostSearchType.TITLE_AND_CONTENT,
+) -> PostListResponse:
+    """게시글 검색 (전체/토픽별) - 제목/본문/제목+본문 검색, 최신순/인기순 정렬, PostResponse로 반환"""
+    filters = []
+    if topic_id:
+        filters.append(Post.topic_id == topic_id)
+
+    keyword = find.strip()
+    if keyword:
+        pattern = f"%{keyword}%"
+        if search_type == PostSearchType.TITLE:
+            filters.append(Post.title.ilike(pattern))
+        elif search_type == PostSearchType.CONTENT:
+            filters.append(Post.content.ilike(pattern))
+        else:  # TITLE_AND_CONTENT
+            filters.append(or_(Post.title.ilike(pattern), Post.content.ilike(pattern)))
+
+    combined = and_(*filters) if filters else and_()
+
+    # total count
+    count_stmt = select(func.count()).select_from(Post).where(combined)
+    total = (await db.execute(count_stmt)).scalar() or 0
+
+    # order
+    if sort_by == PostSortType.VIEWS:
+        order_cols = [Post.views_count.desc(), Post.created_at.desc()]
+    elif sort_by == PostSortType.LIKES:
+        order_cols = [Post.likes_count.desc(), Post.created_at.desc()]
+    elif sort_by == PostSortType.COMMENTS:
+        order_cols = [Post.comments_count.desc(), Post.created_at.desc()]
+    else:  # recent
+        order_cols = [Post.created_at.desc()]
+
+    query = (
+        select(Post)
+        .options(
+            joinedload(Post.topic),
+            joinedload(Post.user).joinedload(User.profile_image),
+            selectinload(Post.attachments),
+            selectinload(Post.likes),
+        )
+        .where(combined)
+        .order_by(*order_cols)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    posts = (await db.execute(query)).scalars().all()
+
+    # build responses with existing helper
+    post_responses: list[PostResponse] = []
+    for post in posts:
+        post_responses.append(await _build_post_response(post, None))
+
+    return PostListResponse(
+        posts=post_responses,
+        meta=PostPaginationMeta(page=page, page_size=page_size, total=total),
+    )
 
 async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: PostUpdate, insert_files: Optional[List[UploadFile]] = None, delete_files: Optional[List[int]] = None, size_limit: int = 100 * 1024 * 1024) -> PostResponse:
     """게시글 수정"""

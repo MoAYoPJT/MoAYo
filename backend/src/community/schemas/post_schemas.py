@@ -13,7 +13,7 @@ __all__ = [
     "PostListResponse",
     "PostPaginationMeta",
     "PostLikeResponse",
-    "PostAttachmentResponse"
+    "PostAttachmentResponse",
 ]
 
 
@@ -111,6 +111,7 @@ class PostListResponse(BaseModel):
     """게시글 목록 응답 스키마"""
     posts: list[PostResponse] = Field(..., description="게시글 목록")
     meta: PostPaginationMeta = Field(..., description="페이지네이션 메타 정보")
+
 
 
 class PostLikeResponse(BaseModel):
