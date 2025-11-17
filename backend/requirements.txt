@@ -78,6 +78,7 @@ websockets==15.0.1
 wrapt==1.17.3
 yarl==1.22.0
 zope-interface==8.0.1
+redis>=4.6.0
 beautifulsoup4==4.14.2
 lxml==6.0.2
 requests==2.32.5

@@ -1,0 +1,161 @@
+import {
+  Box,
+  Flex,
+  HStack,
+  Input,
+  InputGroup,
+} from '@chakra-ui/react';
+import { LuSearch } from 'react-icons/lu';
+import BaseButton from '@/components/common/basebutton/BaseButton';
+import Dropdown, {
+  type DropdownOption,
+} from '@/components/common/dropdown/Dropdown';
+
+export interface SearchFilterBarProps {
+  /** 카테고리 드롭다운 옵션 */
+  categoryOptions?: DropdownOption[];
+  /** 선택된 카테고리 값 */
+  category?: string;
+  /** 카테고리 변경 핸들러 */
+  onCategoryChange?: (category: string) => void;
+  /** 검색어 입력값 */
+  keyword?: string;
+  /** 검색어 변경 핸들러 */
+  onKeywordChange?: (keyword: string) => void;
+  /** 검색 실행 핸들러 */
+  onSearch?: (keyword: string) => void;
+  /** 검색 플레이스홀더 */
+  searchPlaceholder?: string;
+  /** 정렬 옵션 */
+  sortOptions?: DropdownOption[];
+  /** 선택된 정렬 값 */
+  sortBy?: string;
+  /** 정렬 변경 핸들러 */
+  onSortChange?: (sort: string) => void;
+  /** 카테고리 드롭다운 너비 */
+  categoryWidth?: string | { base?: string; md?: string };
+  /** 검색 인풋 최대 너비 */
+  searchMaxWidth?: string | { base?: string; md?: string };
+}
+
+const SearchFilterBar = ({
+  categoryOptions,
+  category,
+  onCategoryChange,
+  keyword = '',
+  onKeywordChange,
+  onSearch,
+  searchPlaceholder = '검색어를 입력하세요',
+  sortOptions,
+  sortBy,
+  onSortChange,
+  categoryWidth = { base: '40%', md: '200px' },
+  searchMaxWidth = { base: '100%', md: '480px' },
+}: SearchFilterBarProps) => {
+  const handleSearch = () => {
+    if (onSearch) {
+      onSearch(keyword.trim());
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleSearch();
+    }
+  };
+
+  return (
+    <Flex align="center" justify="space-between" gap={3} wrap="wrap">
+      <HStack gap={3}>
+        {/* 카테고리 드롭다운 */}
+        {categoryOptions && categoryOptions.length > 0 && (
+          <Box w={categoryWidth}>
+            <Dropdown
+              options={categoryOptions}
+              size="sm"
+              value={category ? [category] : []}
+              onValueChange={(details) => {
+                if (onCategoryChange) {
+                  onCategoryChange(details.value[0] ?? '');
+                }
+              }}
+              fullWidth
+              controlProps={{
+                h: '36px',
+                bg: 'white',
+                borderColor: 'gray.300',
+                rounded: 'md',
+                _hover: { borderColor: 'gray.300', boxShadow: 'none' },
+                _focus: { borderColor: 'gray.300', boxShadow: 'none' },
+                _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
+              }}
+            />
+          </Box>
+        )}
+
+        {/* 검색 인풋 */}
+        <InputGroup
+          maxW={searchMaxWidth}
+          startElement={
+            <Box as="span" color="gray.400">
+              <LuSearch size={18} />
+            </Box>
+          }
+        >
+          <Input
+            h="36px"
+            value={keyword}
+            onChange={(e) => {
+              if (onKeywordChange) {
+                onKeywordChange(e.target.value);
+              }
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={searchPlaceholder}
+            bg="white"
+          />
+        </InputGroup>
+
+        {/* 검색 버튼 */}
+        {onSearch && (
+          <BaseButton
+            onClick={handleSearch}
+            colorPalette="brand"
+            size="sm"
+            w="auto"
+            h="36px"
+          >
+            검색
+          </BaseButton>
+        )}
+      </HStack>
+
+      {/* 정렬 드롭다운 */}
+      {sortOptions && sortOptions.length > 0 && (
+        <HStack gap={0} align="center">
+          <Box w="100px">
+            <Dropdown
+              options={sortOptions}
+              size="sm"
+              value={sortBy ? [sortBy] : []}
+              onValueChange={(details) => {
+                if (onSortChange) {
+                  onSortChange(details.value[0] ?? '');
+                }
+              }}
+              fullWidth
+              controlProps={{
+                h: '36px',
+                bg: 'white',
+                rounded: 'md',
+              }}
+            />
+          </Box>
+        </HStack>
+      )}
+    </Flex>
+  );
+};
+
+export default SearchFilterBar;
+

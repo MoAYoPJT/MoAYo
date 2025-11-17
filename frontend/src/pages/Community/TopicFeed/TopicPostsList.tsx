@@ -54,11 +54,41 @@ const TopicPostsList = () => {
         let response;
 
         if (showMyPosts) {
-          // 내 게시글 조회
-          response = await getMyPosts({
+          // 내 모든 게시글을 페이지네이션으로 모아 현재 토픽 기준으로 필터
+          const collected: CommunityPostItem[] = [];
+          let page = 1;
+          let total = 0;
+          let pageSize = PAGE_SIZE;
+          // 첫 페이지 요청
+          let res = await getMyPosts({ page, page_size: 50 });
+          collected.push(...res.posts);
+          total = res.meta.total;
+          pageSize = res.meta.page_size || 50;
+          // 추가 페이지 반복 요청
+          const totalPages = Math.max(1, Math.ceil(total / pageSize));
+          while (page < totalPages) {
+            page += 1;
+            res = await getMyPosts({ page, page_size: 50 });
+            collected.push(...res.posts);
+          }
+          // 토픽 기준 필터링
+          const filtered = topicId
+            ? collected.filter((p) => p.topic_id === Number(topicId))
+            : collected;
+          // 클라이언트 페이지네이션 계산
+          const startIndex = (currentPage - 1) * PAGE_SIZE;
+          const endIndex = startIndex + PAGE_SIZE;
+          const paged = filtered.slice(startIndex, endIndex);
+
+          setPosts(paged);
+          const newMeta: CommunityPostsMeta = {
             page: currentPage,
             page_size: PAGE_SIZE,
-          });
+            total: filtered.length,
+          };
+          setPostsMeta(newMeta);
+          onPostsMetaUpdate(newMeta);
+          return;
         } else {
           // 토픽별 게시글 조회
           if (!topicId) return;

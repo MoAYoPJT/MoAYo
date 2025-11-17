@@ -456,7 +456,7 @@ async def _apply_user_fields_inplace(db_user: DBUser, payload: UserUpdateRequest
 async def _delete_profile_image_no_commit(db: AsyncSession, db_user: DBUser) -> None:
     img = await _get_user_image(db, db_user.id)
     if not img:
-        db_user.profile_url = None
+        db_user.profile_image_id = None
         return
 
     s3_key = img.image_url
@@ -467,7 +467,7 @@ async def _delete_profile_image_no_commit(db: AsyncSession, db_user: DBUser) -> 
         logger.warning("S3 이미지 삭제 실패(무시): %s", str(e))
 
     await db.delete(img)
-    db_user.profile_url = None
+    db_user.profile_image_id = None
 
 
 async def _upsert_profile_image_no_commit(
@@ -476,7 +476,7 @@ async def _upsert_profile_image_no_commit(
     file: UploadFile,
 ) -> str:
     """
-    파일 우선 규칙: 새 업로드 성공 → 기존 이미지 삭제 → image row 생성 → profile_url 갱신
+    파일 우선 규칙: 새 업로드 성공 → 기존 이미지 삭제 → image row 생성 → profile_image_id 갱신
     (단, 여기서는 커밋하지 않음)
     """
     # 1) 새 이미지 업로드
@@ -501,16 +501,19 @@ async def _upsert_profile_image_no_commit(
     )
     db.add(new_image)
 
-    # 4) 유저 프록시 경로 갱신(고정)
-    db_user.profile_url = "/api/users/me/profile-image"
+    # 4) 유저 profile_image_id 갱신
+    db_user.profile_image_id = new_image.id
 
     return s3_key
 
 
 async def _build_profile_response(db: AsyncSession, db_user: DBUser) -> UserProfileResponse:
     presigned_url = None
-    if db_user.profile_url:
-        img = await _get_user_image(db, db_user.id)
+    if db_user.profile_image_id:
+        result = await db.execute(
+            select(Image).where(Image.id == db_user.profile_image_id)
+        )
+        img = result.scalars().first()
         if img and img.image_url:
             try:
                 presigned_url = await generate_presigned_url(img.image_url, expiration=3600)

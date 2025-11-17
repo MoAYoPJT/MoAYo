@@ -12,6 +12,8 @@ import MainPage from '../pages/Main';
 import MyPageHome from '../pages/MyPage';
 import BookmarkPage from '../pages/MyPage/Bookmark';
 import KeywordPage from '../pages/MyPage/Keyword';
+import PasswordPage from '../pages/MyPage/Password';
+import MyPostsPage from '../pages/MyPage/Posts';
 
 // Notice Pages
 import NoticeListPage from '../pages/Notice';
@@ -58,6 +60,8 @@ const AppRouter = () => {
       <Route path="/mypage" element={<MyPageHome />} />
       <Route path="/mypage/bookmark" element={<BookmarkPage />} />
       <Route path="/mypage/keyword" element={<KeywordPage />} />
+      <Route path="/mypage/password" element={<PasswordPage />} />
+      <Route path="/mypage/posts" element={<MyPostsPage />} />
 
       {/* Notice Routes */}
       <Route path="/notice" element={<NoticeListPage />} />
