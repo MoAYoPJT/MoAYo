@@ -66,6 +66,7 @@ async def get_sites(
     page: int = 1,
     page_size: int = constants.DEFAULT_PAGE_SIZE,
     is_active: Optional[bool] = None,
+    find: Optional[str] = None,
 ) -> List[models.SourceSite]:
     """
     사이트 목록 조회
@@ -75,11 +76,20 @@ async def get_sites(
         page: 페이지 번호
         page_size: 페이지당 항목 수
         is_active: 활성 상태 필터 (사용하지 않음, 하위 호환성 유지)
+        find: 검색어 (사이트명, URL에서 검색)
 
     Returns:
         List[models.SourceSite]: 사이트 목록
     """
     query = select(models.SourceSite)
+
+    # 검색 필터 적용
+    if find:
+        search_term = f"%{find}%"
+        query = query.where(
+            (models.SourceSite.name.ilike(search_term)) |
+            (models.SourceSite.base_url.ilike(search_term))
+        )
 
     # 정렬 및 페이지네이션
     offset = (page - 1) * page_size
@@ -337,21 +347,36 @@ async def delete_site(db: AsyncSession, site_id: int) -> bool:
         from fastapi import HTTPException
         raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
 
-async def get_sites_count(db: AsyncSession, is_active: Optional[bool] = None) -> int:
+async def get_sites_count(
+    db: AsyncSession, 
+    is_active: Optional[bool] = None,
+    find: Optional[str] = None
+) -> int:
     """
     사이트 총 개수 조회
 
     Args:
         db: 데이터베이스 세션
         is_active: 활성 상태 필터 (사용하지 않음, 하위 호환성 유지)
+        find: 검색어 (사이트명, URL에서 검색)
 
     Returns:
         int: 사이트 총 개수
     """
-    query = select(models.SourceSite)
+    from sqlalchemy import func
+    
+    query = select(func.count()).select_from(models.SourceSite)
+
+    # 검색 필터 적용
+    if find:
+        search_term = f"%{find}%"
+        query = query.where(
+            (models.SourceSite.name.ilike(search_term)) |
+            (models.SourceSite.base_url.ilike(search_term))
+        )
 
     result = await db.execute(query)
-    return len(result.scalars().all())
+    return result.scalar() or 0
 
 
 # ===== 스케줄 관리 (파일 기반, DB 연동 제거) =====

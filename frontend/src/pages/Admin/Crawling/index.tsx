@@ -91,8 +91,7 @@ const CrawlingPage = () => {
       });
 
       // API 호출 (page는 1부터 시작)
-      // TODO: 백엔드에 검색 파라미터 지원 추가 시 사용
-      const response = await getSites(currentPage, pageSize);
+      const response = await getSites(currentPage, pageSize, undefined, submittedKeyword || undefined);
       console.log('크롤링 사이트 조회 API 응답:', response);
       console.log('사이트 목록:', response.sites);
       console.log('전체 개수:', response.total);
@@ -196,26 +195,15 @@ const CrawlingPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, pageSize]);
+  }, [currentPage, pageSize, submittedKeyword]);
 
   useEffect(() => {
     loadSites();
   }, [loadSites]);
 
-  // 검색 필터링 (클라이언트 사이드 - submittedKeyword 사용)
-  const filteredSites = submittedKeyword
-    ? sites.filter(
-        (site) =>
-          site.site_name
-            .toLowerCase()
-            .includes(submittedKeyword.toLowerCase()) ||
-          site.site_url.toLowerCase().includes(submittedKeyword.toLowerCase())
-      )
-    : sites;
-
   // 페이지네이션 계산 (서버 사이드 페이지네이션 사용)
   const totalPages = Math.ceil(total / pageSize);
-  const paginatedSites = filteredSites;
+  const paginatedSites = sites;
 
   const handleReset = useCallback(() => {
     setKeyword('');
@@ -554,7 +542,7 @@ const CrawlingPage = () => {
 
         {/* Table */}
         <Card.Root variant="elevated">
-          {filteredSites.length === 0 && !loading ? (
+          {sites.length === 0 && !loading ? (
             <Box textAlign="center" py="12" color="gray.500">
               {submittedKeyword
                 ? '검색 결과가 없습니다.'
