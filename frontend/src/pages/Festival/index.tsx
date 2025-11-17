@@ -114,6 +114,8 @@ const FestivalListPage = () => {
               announcement_type: item.announcement_type,
               thumbnail_url: item.thumbnail_url,
               view_count: item.view_count,
+              start_at: item.start_at || null,
+              end_at: item.end_at || null,
             }))
           );
         }
@@ -135,6 +137,19 @@ const FestivalListPage = () => {
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
     return `${y}.${m}.${d}`;
+  };
+
+  // 축제 기간 포맷팅 함수
+  const formatFestivalPeriod = (
+    startAt: string | null | undefined,
+    endAt: string | null | undefined
+  ): string => {
+    if (!startAt || !endAt) {
+      return '';
+    }
+    const startDate = formatDate(startAt);
+    const endDate = formatDate(endAt);
+    return `${startDate} ~ ${endDate}`;
   };
 
   return (
@@ -199,7 +214,11 @@ const FestivalListPage = () => {
               <AnnouncementCard
                 title={f.title}
                 content={f.summary}
-                date={formatDate(f.posted_at)}
+                date={
+                  f.start_at && f.end_at
+                    ? formatFestivalPeriod(f.start_at, f.end_at)
+                    : formatDate(f.posted_at)
+                }
                 source={f.location}
                 thumbnailUrl={f.thumbnail_url || ''}
                 onClick={() => navigate(`/festival/${f.id}`)}
