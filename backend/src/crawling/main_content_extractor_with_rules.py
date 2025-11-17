@@ -532,8 +532,8 @@ def process_item(item: Dict, rule_cache: Dict[str, CrawlRuleParser], source_base
     # 규칙 가져오기
     rule_parser = rule_cache.get(office)
     if not rule_parser:
-        # 크롤링 규칙 가져오기 (JSON 파일 우선, use_db=False로 설정하면 JSON만 사용)
-        site_info = get_crawl_rule(office, use_db=False)
+        # DB 규칙 우선, 실패 시 JSON 사용
+        site_info = get_crawl_rule(office, use_db=True)
         if site_info and site_info['crawl_rule_json']:
             rule_parser = CrawlRuleParser(site_info['crawl_rule_json'])
             rule_cache[office] = rule_parser
