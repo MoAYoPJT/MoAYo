@@ -34,18 +34,25 @@ const NoticeListPage = () => {
   const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
-  const [keyword, setKeyword] = useState('');
-  const [submittedKeyword, setSubmittedKeyword] = useState('');
-  const [category, setCategory] = useState('전체');
-  const [sortBy, setSortBy] = useState<'popular' | 'latest'>('latest');
-
-  // URL 쿼리 파라미터에서 페이지 번호 읽기 (없으면 기본값 1)
-  const currentPage = Number(searchParams.get('page')) || 1;
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
-  // 지역 전역 상태 구독
+  // URL 쿼리 파라미터에서 값 읽기
+  const currentPage = Number(searchParams.get('page')) || 1;
+  const category = searchParams.get('category') || '전체';
+  const sortBy = (searchParams.get('sortBy') as 'popular' | 'latest') || 'latest';
+  const submittedKeyword = searchParams.get('find') || '';
   const region = useRegionStore((s) => s.region);
+
+  const [keyword, setKeyword] = useState(submittedKeyword);
+
+  // URL 파라미터 변경 시 keyword 동기화
+  useEffect(() => {
+    const findParam = searchParams.get('find') || '';
+    if (findParam !== keyword) {
+      setKeyword(findParam);
+    }
+  }, [searchParams, keyword]);
 
   useEffect(() => {
     const fetchNotices = async () => {
@@ -149,21 +156,35 @@ const NoticeListPage = () => {
         <SearchFilterBar
           categoryOptions={CATEGORY_OPTIONS}
           category={category}
-          onCategoryChange={(newCategory) => setCategory(newCategory)}
+          onCategoryChange={(newCategory) => {
+            const params: Record<string, string> = { page: '1' };
+            if (newCategory && newCategory !== '전체') {
+              params.category = newCategory;
+            }
+            if (sortBy) params.sortBy = sortBy;
+            if (submittedKeyword) params.find = submittedKeyword;
+            setSearchParams(params);
+          }}
           keyword={keyword}
           onKeywordChange={setKeyword}
           onSearch={(searchKeyword) => {
             const params: Record<string, string> = { page: '1' };
+            if (category && category !== '전체') params.category = category;
+            if (sortBy) params.sortBy = sortBy;
             if (searchKeyword) params.find = searchKeyword;
             setSearchParams(params);
-            setSubmittedKeyword(searchKeyword);
           }}
           searchPlaceholder="검색어를 입력하세요"
           sortOptions={SORT_OPTIONS}
           sortBy={sortBy}
-          onSortChange={(newSort) =>
-            setSortBy((newSort as 'popular' | 'latest') ?? 'latest')
-          }
+          onSortChange={(newSort) => {
+            const newSortValue = (newSort as 'popular' | 'latest') ?? 'latest';
+            const params: Record<string, string> = { page: '1' };
+            if (category && category !== '전체') params.category = category;
+            params.sortBy = newSortValue;
+            if (submittedKeyword) params.find = submittedKeyword;
+            setSearchParams(params);
+          }}
         />
 
         {/* 공지사항 목록 */}
@@ -198,7 +219,11 @@ const NoticeListPage = () => {
               pageSize={LIST_PAGE_SIZE}
               page={currentPage}
               onPageChange={(page) => {
-                setSearchParams({ page: String(page) });
+                const params: Record<string, string> = { page: String(page) };
+                if (category && category !== '전체') params.category = category;
+                if (sortBy) params.sortBy = sortBy;
+                if (submittedKeyword) params.find = submittedKeyword;
+                setSearchParams(params);
               }}
             />
           </Flex>
