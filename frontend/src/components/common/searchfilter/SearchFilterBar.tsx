@@ -7,7 +7,7 @@ import {
   Text,
   VStack,
 } from '@chakra-ui/react';
-import { LuSearch } from 'react-icons/lu';
+import { LuSearch, LuRotateCw } from 'react-icons/lu';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import Dropdown, {
   type DropdownOption,
@@ -46,6 +46,8 @@ export interface SearchFilterBarProps {
   searchMaxWidth?: string | { base?: string; md?: string };
   /** 지역 드롭다운 너비 */
   locationWidth?: string | { base?: string; md?: string };
+  /** 검색 조건 초기화 핸들러 */
+  onReset?: () => void;
 }
 
 const SearchFilterBar = ({
@@ -65,6 +67,7 @@ const SearchFilterBar = ({
   categoryWidth = { base: '40%', md: '200px' },
   searchMaxWidth = { base: '100%', md: '480px' },
   locationWidth = { base: '40%', md: '200px' },
+  onReset,
 }: SearchFilterBarProps) => {
   const handleSearch = () => {
     if (onSearch) {
@@ -79,129 +82,155 @@ const SearchFilterBar = ({
   };
 
   return (
-    <Flex align="flex-end" justify="space-between" gap={3} wrap="wrap">
-      <HStack gap={3} align="flex-end">
-        {/* 카테고리 드롭다운 */}
-        {categoryOptions && categoryOptions.length > 0 && (
-          <VStack align="stretch" gap={1} w={categoryWidth}>
-            <Text fontSize="xs" color="gray.600" fontWeight="medium">
-              카테고리
-            </Text>
-            <Dropdown
-              options={categoryOptions}
-              size="sm"
-              value={category ? [category] : []}
-              onValueChange={(details) => {
-                if (onCategoryChange) {
-                  onCategoryChange(details.value[0] ?? '');
-                }
-              }}
-              fullWidth
-              controlProps={{
-                h: '36px',
-                bg: 'white',
-                borderColor: 'gray.300',
-                rounded: 'md',
-                _hover: { borderColor: 'gray.300', boxShadow: 'none' },
-                _focus: { borderColor: 'gray.300', boxShadow: 'none' },
-                _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
-              }}
-            />
-          </VStack>
-        )}
-
-        {/* 지역 드롭다운 */}
-        {locationOptions && locationOptions.length > 0 && (
-          <VStack align="stretch" gap={1} w={locationWidth}>
-            <Text fontSize="xs" color="gray.600" fontWeight="medium">
-              지역
-            </Text>
-            <Dropdown
-              options={locationOptions}
-              size="sm"
-              value={location ? [location] : []}
-              onValueChange={(details) => {
-                if (onLocationChange) {
-                  onLocationChange(details.value[0] ?? '');
-                }
-              }}
-              fullWidth
-              controlProps={{
-                h: '36px',
-                bg: 'white',
-                borderColor: 'gray.300',
-                rounded: 'md',
-                _hover: { borderColor: 'gray.300', boxShadow: 'none' },
-                _focus: { borderColor: 'gray.300', boxShadow: 'none' },
-                _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
-              }}
-            />
-          </VStack>
-        )}
-
-        {/* 검색 인풋 */}
-        <InputGroup
-          maxW={searchMaxWidth}
-          startElement={
-            <Box as="span" color="gray.400">
-              <LuSearch size={18} />
-            </Box>
-          }
-        >
-          <Input
-            h="36px"
-            value={keyword}
-            onChange={(e) => {
-              if (onKeywordChange) {
-                onKeywordChange(e.target.value);
-              }
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={searchPlaceholder}
-            bg="white"
-          />
-        </InputGroup>
-
-        {/* 검색 버튼 */}
-        {onSearch && (
+    <VStack align="stretch" gap={3}>
+      {/* 초기화 버튼 - 상단 우측 */}
+      {onReset && (
+        <Flex justify="flex-end">
           <BaseButton
-            onClick={handleSearch}
-            colorPalette="brand"
-            size="sm"
+            onClick={onReset}
+            variant="ghost"
+            colorPalette="gray"
+            size="xs"
             w="auto"
-            h="36px"
+            h="auto"
+            p={0}
+            border="none"
+            boxShadow="none"
+            _hover={{ bg: 'transparent', textDecoration: 'underline' }}
+            _active={{ bg: 'transparent' }}
+            _focus={{ boxShadow: 'none' }}
           >
-            검색
+            <HStack gap={1}>
+              <LuRotateCw size={14} />
+              <Text fontSize="xs">초기화</Text>
+            </HStack>
           </BaseButton>
-        )}
-      </HStack>
+        </Flex>
+      )}
 
-      {/* 정렬 드롭다운 */}
-      {sortOptions && sortOptions.length > 0 && (
-        <HStack gap={0} align="center">
-          <Box w="100px">
-            <Dropdown
-              options={sortOptions}
-              size="sm"
-              value={sortBy ? [sortBy] : []}
-              onValueChange={(details) => {
-                if (onSortChange) {
-                  onSortChange(details.value[0] ?? '');
+      <Flex align="flex-end" justify="space-between" gap={3} wrap="wrap">
+        <HStack gap={3} align="flex-end">
+          {/* 카테고리 드롭다운 */}
+          {categoryOptions && categoryOptions.length > 0 && (
+            <VStack align="stretch" gap={1} w={categoryWidth}>
+              <Text fontSize="xs" color="gray.600" fontWeight="medium">
+                카테고리
+              </Text>
+              <Dropdown
+                options={categoryOptions}
+                size="sm"
+                value={category ? [category] : []}
+                onValueChange={(details) => {
+                  if (onCategoryChange) {
+                    onCategoryChange(details.value[0] ?? '');
+                  }
+                }}
+                fullWidth
+                controlProps={{
+                  h: '36px',
+                  bg: 'white',
+                  borderColor: 'gray.300',
+                  rounded: 'md',
+                  _hover: { borderColor: 'gray.300', boxShadow: 'none' },
+                  _focus: { borderColor: 'gray.300', boxShadow: 'none' },
+                  _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
+                }}
+              />
+            </VStack>
+          )}
+
+          {/* 지역 드롭다운 */}
+          {locationOptions && locationOptions.length > 0 && (
+            <VStack align="stretch" gap={1} w={locationWidth}>
+              <Text fontSize="xs" color="gray.600" fontWeight="medium">
+                지역
+              </Text>
+              <Dropdown
+                options={locationOptions}
+                size="sm"
+                value={location ? [location] : []}
+                onValueChange={(details) => {
+                  if (onLocationChange) {
+                    onLocationChange(details.value[0] ?? '');
+                  }
+                }}
+                fullWidth
+                controlProps={{
+                  h: '36px',
+                  bg: 'white',
+                  borderColor: 'gray.300',
+                  rounded: 'md',
+                  _hover: { borderColor: 'gray.300', boxShadow: 'none' },
+                  _focus: { borderColor: 'gray.300', boxShadow: 'none' },
+                  _focusVisible: { borderColor: 'gray.300', boxShadow: 'none' },
+                }}
+              />
+            </VStack>
+          )}
+
+          {/* 검색 인풋 */}
+          <InputGroup
+            maxW={searchMaxWidth}
+            startElement={
+              <Box as="span" color="gray.400">
+                <LuSearch size={18} />
+              </Box>
+            }
+          >
+            <Input
+              h="36px"
+              value={keyword}
+              onChange={(e) => {
+                if (onKeywordChange) {
+                  onKeywordChange(e.target.value);
                 }
               }}
-              fullWidth
-              controlProps={{
-                h: '36px',
-                bg: 'white',
-                rounded: 'md',
-              }}
+              onKeyDown={handleKeyDown}
+              placeholder={searchPlaceholder}
+              bg="white"
             />
-          </Box>
+          </InputGroup>
+
+          {/* 검색 버튼 */}
+          {onSearch && (
+            <BaseButton
+              onClick={handleSearch}
+              colorPalette="brand"
+              size="sm"
+              w="auto"
+              h="36px"
+            >
+              검색
+            </BaseButton>
+          )}
         </HStack>
-      )}
-    </Flex>
+
+        {/* 정렬 드롭다운 */}
+        {sortOptions && sortOptions.length > 0 && (
+          <HStack gap={0} align="center">
+            <Box w="100px">
+              <Dropdown
+                options={sortOptions}
+                size="sm"
+                value={sortBy ? [sortBy] : []}
+                onValueChange={(details) => {
+                  if (onSortChange) {
+                    onSortChange(details.value[0] ?? '');
+                  }
+                }}
+                fullWidth
+                controlProps={{
+                  h: '36px',
+                  bg: 'white',
+                  rounded: 'md',
+                }}
+              />
+            </Box>
+          </HStack>
+        )}
+      </Flex>
+    </VStack>
   );
 };
 
 export default SearchFilterBar;
-

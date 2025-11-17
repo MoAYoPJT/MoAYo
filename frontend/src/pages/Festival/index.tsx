@@ -152,6 +152,12 @@ const FestivalListPage = () => {
     return `${startDate} ~ ${endDate}`;
   };
 
+  // 검색 조건 초기화 핸들러
+  const handleReset = () => {
+    setKeyword('');
+    setSearchParams({ page: '1' });
+  };
+
   return (
     <Box px="pageX">
       <VStack align="stretch" gap={{ base: 8, md: 10 }}>
@@ -205,6 +211,7 @@ const FestivalListPage = () => {
             if (submittedKeyword) params.find = submittedKeyword;
             setSearchParams(params);
           }}
+          onReset={handleReset}
         />
 
         {/* 축제 목록 */}
