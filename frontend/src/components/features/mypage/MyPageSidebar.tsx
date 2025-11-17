@@ -34,7 +34,7 @@ const MyPageSidebar = () => {
   return (
     <Box w="240px" bg="white" borderRight="1px" borderColor="gray.200" p={6}>
       <VStack align="stretch" gap={6}>
-        {menuSections.map((section, sectionIndex) => (
+        {menuSections.map((section) => (
           <VStack key={section.title} align="stretch" gap={2}>
             <Text fontSize="lg" fontWeight="bold">
               {section.title}
