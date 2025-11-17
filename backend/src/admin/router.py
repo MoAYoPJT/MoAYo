@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+# 사이트 생성
 @router.post("/site", response_model=schemas.SiteResponse, status_code=status.HTTP_201_CREATED)
 async def create_site(
     site_data: schemas.SiteCreateRequest,
@@ -54,6 +55,7 @@ async def create_site(
     logger.info(f"사이트 생성 API 완료: site_id={new_site.id}")
     return schemas.SiteResponse.model_validate(new_site)
 
+# 사이트 목록
 @router.get("/site", response_model=schemas.SiteListResponse, status_code=status.HTTP_200_OK)
 async def get_sites(
     pagination: dict = Depends(get_pagination_params),
@@ -116,6 +118,7 @@ async def get_sites(
         size=page_size
     )
 
+# 사이트 단건
 @router.get("/site/{site_id}", response_model=schemas.SiteResponse, status_code=status.HTTP_200_OK)
 async def get_site(
     site: schemas.SiteResponse = Depends(get_site_by_id_dependency),
@@ -141,6 +144,7 @@ async def get_site(
     logger.info(f"사이트 단일 조회 API 완료: site_name={site.name}")
     return site
 
+# 사이트 수정
 @router.put("/site/{site_id}", response_model=schemas.SiteResponse, status_code=status.HTTP_200_OK)
 async def update_site(
     site_id: int,
@@ -177,6 +181,7 @@ async def update_site(
     logger.info(f"사이트 수정 API 완료: site_id={site_id}, name={updated_site.name}")
     return schemas.SiteResponse.model_validate(updated_site)
 
+# 사이트 삭제
 @router.delete("/site/{site_id}", status_code=status.HTTP_200_OK)
 async def delete_site(
     site_id: int,
@@ -205,6 +210,69 @@ async def delete_site(
     await service.delete_site(db, site_id)
     logger.info(f"사이트 삭제 API 완료: site_id={site_id}")
     return {"message": "사이트가 성공적으로 삭제되었습니다", "id": site_id}
+
+
+# 스케줄 조회
+@router.get(
+    "/crawling/schedules",
+    response_model=schemas.CrawlingScheduleListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="크롤링 스케줄 조회",
+)
+async def get_crawling_schedules(
+    admin_user: User = Depends(get_admin_user),
+):
+    schedules = await service.get_crawling_schedules()
+    return schemas.CrawlingScheduleListResponse(schedules=schedules)
+
+# 스케줄 업데이트 (DB is_active + 파일 동기화)
+@router.put(
+    "/crawling/schedules",
+    response_model=schemas.CrawlingScheduleListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="크롤링 스케줄 업데이트",
+)
+async def update_crawling_schedules(
+    payload: schemas.CrawlingScheduleUpdateRequest,
+    admin_user: User = Depends(get_admin_user),
+):
+    updated = await service.update_crawling_schedules(payload)
+    return schemas.CrawlingScheduleListResponse(schedules=updated)
+
+
+@router.get(
+    "/crawling/schedules",
+    response_model=schemas.CrawlingScheduleListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="크롤링 스케줄 조회",
+)
+async def get_crawling_schedules(
+    admin_user: User = Depends(get_admin_user),
+):
+    """
+    **역할**: 현재 설정된 크롤링 스케줄 목록을 반환합니다.\n
+    **권한**: 관리자 전용
+    """
+    schedules = await service.get_crawling_schedules()
+    return schemas.CrawlingScheduleListResponse(schedules=schedules)
+
+
+@router.put(
+    "/crawling/schedules",
+    response_model=schemas.CrawlingScheduleListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="크롤링 스케줄 업데이트",
+)
+async def update_crawling_schedules(
+    payload: schemas.CrawlingScheduleUpdateRequest,
+    admin_user: User = Depends(get_admin_user),
+):
+    """
+    **역할**: 관리자 대시보드에서 편집한 크롤링 스케줄을 저장합니다.\n
+    **주의**: 전체 스케줄 목록을 덮어쓰므로 저장 전 최신 상태를 확인해야 합니다.
+    """
+    updated = await service.update_crawling_schedules(payload)
+    return schemas.CrawlingScheduleListResponse(schedules=updated)
 
 
 @router.get(
