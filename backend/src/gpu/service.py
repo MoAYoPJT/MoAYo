@@ -12,6 +12,17 @@ from sqlalchemy.exc import SQLAlchemyError
 from ..announcements.models import Announcement
 from ..announcements.constants import AnnouncementStatus
 from ..keyword.models import Keyword
+from ..keyword.service import (
+    create_notifications_for_keyword,
+    send_pending_keyword_notifications,
+)
+from .config import (
+    API_KEY,
+    ANNOUNCEMENT_BASE_URL,
+    NOTIFICATION_PAGE_URL,
+    KEYWORD_SETTINGS_URL,
+    KEYWORD_EMAIL_LOOKBACK_MINUTES,
+)
 from ..crawling.models import CrawlLog
 from .schemas import BatchClassifyItemResponse
 from ..announcements.exceptions import db_query_failed
@@ -142,10 +153,24 @@ async def classify_and_update_announcement(
 
             result = await db.execute(update_stmt)
 
+            status_updated = result.rowcount > 0
+
+            created_notifications = await create_notifications_for_keyword(
+                db=db,
+                announcement_id=announcement_id,
+                keyword_id=keyword.id,
+            )
+            logger.info(
+                "알림 생성 결과: announcement_id=%d, keyword_id=%d, created=%d",
+                announcement_id,
+                keyword.id,
+                created_notifications,
+            )
+
             if auto_commit:
                 await db.commit()
 
-            if result.rowcount > 0:
+            if status_updated:
                 logger.info("상태 업데이트 성공: announcement_id=%d", announcement_id)
                 return True
             else:
@@ -274,12 +299,43 @@ async def batch_classify_and_update_announcements(
 
     await db.commit()
 
-    logger.info("배치 키워드 분류 완료: 성공=%d건, 실패=%d건, 전체=%d건", success_count, failed_count, len(classifications))
+    email_result = None
+    if (
+        ANNOUNCEMENT_BASE_URL
+        and NOTIFICATION_PAGE_URL
+        and KEYWORD_SETTINGS_URL
+    ):
+        try:
+            email_result = await send_pending_keyword_notifications(
+                db=db,
+                announcement_base_url=ANNOUNCEMENT_BASE_URL,
+                notification_page_url=NOTIFICATION_PAGE_URL,
+                keyword_settings_url=KEYWORD_SETTINGS_URL,
+                lookback_minutes=KEYWORD_EMAIL_LOOKBACK_MINUTES,
+            )
+            logger.info(
+                "키워드 이메일 전송 완료: %s",
+                email_result,
+            )
+        except Exception as exc:
+            logger.warning("키워드 이메일 전송 실패: %s", exc, exc_info=True)
+    else:
+        logger.info(
+            "키워드 이메일 전송 스킵: ANNOUNCEMENT_BASE_URL/NOTIFICATION_PAGE_URL/KEYWORD_SETTINGS_URL 미설정"
+        )
+
+    logger.info(
+        "배치 키워드 분류 완료: 성공=%d건, 실패=%d건, 전체=%d건",
+        success_count,
+        failed_count,
+        len(classifications),
+    )
 
     return {
         "total": len(classifications),
         "success_count": success_count,
         "failed_count": failed_count,
-        "results": results
+        "results": results,
+        "email": email_result,
     }
 
