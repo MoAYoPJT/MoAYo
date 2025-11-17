@@ -14,10 +14,17 @@ import {
   PostCommentStat,
   PostLikeStat,
 } from '@/components/features/community/PostReactionStat';
+import carrot1 from '@/assets/imgs/carrot/carrot1.png';
+import carrot2 from '@/assets/imgs/carrot/carrot2.png';
+import carrot3 from '@/assets/imgs/carrot/carrot3.png';
+import carrot4 from '@/assets/imgs/carrot/carrot4.png';
+import carrot5 from '@/assets/imgs/carrot/carrot5.png';
+import carrot6 from '@/assets/imgs/carrot/carrot6.png';
 
 export type PostListItemProps = {
   profileImageUrl?: string | null;
   nickname: string;
+  reliabilityScore?: number;
   title: string;
   body: string;
   createdAt: Date | string | number;
@@ -82,6 +89,7 @@ CardArticle.displayName = 'CardArticle';
 const PostListItemComponent = ({
   profileImageUrl,
   nickname,
+  reliabilityScore,
   title,
   body,
   createdAt,
@@ -103,6 +111,20 @@ const PostListItemComponent = ({
   paddingY = '5',
   topicName,
 }: PostListItemProps) => {
+  const carrotImageSrc =
+    typeof reliabilityScore === 'number'
+      ? reliabilityScore >= 96
+        ? carrot6
+        : reliabilityScore >= 81
+        ? carrot5
+        : reliabilityScore >= 61
+        ? carrot4
+        : reliabilityScore >= 41
+        ? carrot3
+        : reliabilityScore >= 21
+        ? carrot2
+        : carrot1
+      : undefined;
   const hasThumbnail = Boolean(thumbnailUrl);
   const hasAnnouncement =
     announcementId !== null &&
@@ -140,9 +162,19 @@ const PostListItemComponent = ({
         </Avatar.Root>
         <VStack align="stretch" gap="3" flex="1">
           <Flex align="center" justify="space-between" w="full" mt={2}>
-            <Text fontWeight="semibold" color="gray.800">
-              {nickname}
-            </Text>
+            <HStack align="top" gap="0">
+              <Text fontWeight="semibold" color="gray.800">
+                {nickname}
+              </Text>
+              {carrotImageSrc ? (
+                <Image
+                  src={carrotImageSrc}
+                  alt="신선도 뱃지"
+                  boxSize="24px"
+                  objectFit="contain"
+                />
+              ) : null}
+            </HStack>
             {relativeTime ? (
               <Text fontSize="sm" color="gray.500">
                 {relativeTime}

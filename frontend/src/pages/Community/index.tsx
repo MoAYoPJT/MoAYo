@@ -303,6 +303,7 @@ const CommunityListPage = () => {
                         >
                           <PostListItem
                             nickname={post.username}
+                            reliabilityScore={post.reliability_score}
                             title={post.title}
                             body={post.content}
                             likeCount={post.likes_count}

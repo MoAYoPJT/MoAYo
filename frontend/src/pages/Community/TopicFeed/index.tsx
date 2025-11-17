@@ -9,6 +9,10 @@ import {
   VStack,
   chakra,
   Avatar,
+  IconButton,
+  Icon,
+  Dialog,
+  Portal,
 } from '@chakra-ui/react';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { Link, useNavigate, useParams, Outlet } from 'react-router-dom';
@@ -27,6 +31,14 @@ import HotTopicCard, {
   type HotTopicItem,
 } from '@/components/features/community/HotTopicCard';
 import { useAuthStore } from '@/stores/authStore';
+import carrot1 from '@/assets/imgs/carrot/carrot1.png';
+import carrot2 from '@/assets/imgs/carrot/carrot2.png';
+import carrot3 from '@/assets/imgs/carrot/carrot3.png';
+import carrot4 from '@/assets/imgs/carrot/carrot4.png';
+import carrot5 from '@/assets/imgs/carrot/carrot5.png';
+import carrot6 from '@/assets/imgs/carrot/carrot6.png';
+import { Info } from 'lucide-react';
+import { LuX, LuChevronRight } from 'react-icons/lu';
 
 const SubscribeButton = chakra('button');
 
@@ -52,6 +64,7 @@ const CommunityTopicFeedPage = () => {
   const [postsMetaSummary, setPostsMetaSummary] =
     useState<CommunityPostsMeta | null>(null);
   const [reliabilityScore, setReliabilityScore] = useState<number | null>(null);
+  const [isReliabilityModalOpen, setIsReliabilityModalOpen] = useState(false);
   const handlePostsMetaUpdate = useCallback((meta: CommunityPostsMeta) => {
     setPostsMetaSummary(meta);
   }, []);
@@ -167,6 +180,21 @@ const CommunityTopicFeedPage = () => {
     reliabilityScore !== null && !Number.isNaN(reliabilityScore)
       ? reliabilityScore
       : null;
+
+  const carrotImageSrc =
+    reliabilityScore !== null && !Number.isNaN(reliabilityScore)
+      ? reliabilityScore >= 96
+        ? carrot6
+        : reliabilityScore >= 81
+        ? carrot5
+        : reliabilityScore >= 61
+        ? carrot4
+        : reliabilityScore >= 41
+        ? carrot3
+        : reliabilityScore >= 21
+        ? carrot2
+        : carrot1
+      : undefined;
 
   const handleToggleSubscribe = async () => {
     if (!topicId) return;
@@ -337,9 +365,19 @@ const CommunityTopicFeedPage = () => {
                         />
                       </Avatar.Root>
                       <Flex direction="column" gap={0} flex="1">
-                        <Text fontWeight="bold" color="gray.800">
-                          {authUser?.username ?? '로그인 사용자'}
-                        </Text>
+                        <HStack align="center" gap={0}>
+                          <Text fontWeight="bold" color="gray.800">
+                            {authUser?.username ?? '로그인 사용자'}
+                          </Text>
+                          {carrotImageSrc ? (
+                            <Image
+                              src={carrotImageSrc}
+                              alt="신선도 뱃지"
+                              boxSize="24px"
+                              objectFit="contain"
+                            />
+                          ) : null}
+                        </HStack>
                         <Link
                           to={`/community/topics/${topicId}/my-posts`}
                           style={{ textDecoration: 'none' }}
@@ -358,13 +396,27 @@ const CommunityTopicFeedPage = () => {
                     </HStack>
                     <Box mt={4} mb={4} h="1px" bg="gray.100" w="full" />
                     <Flex align="center" justify="space-between">
-                      <Text
-                        fontSize="lg"
-                        fontWeight="semibold"
-                        color="gray.600"
-                      >
-                        신선도
-                      </Text>
+                      <HStack align="center" gap={0}>
+                        <Text
+                          fontSize="lg"
+                          fontWeight="semibold"
+                          color="gray.600"
+                        >
+                          신선도
+                        </Text>
+                        <IconButton
+                          variant="ghost"
+                          size="sm"
+                          aria-label="신선도 정보"
+                          onClick={() => setIsReliabilityModalOpen(true)}
+                          colorPalette="gray"
+                          cursor="pointer"
+                          bg="transparent"
+                          _hover={{ bg: 'transparent', opacity: 0.7 }}
+                        >
+                          <Icon as={Info} boxSize={4} color="gray.400" />
+                        </IconButton>
+                      </HStack>
                       <HStack gap={1} align="baseline">
                         <Text
                           fontSize="2xl"
@@ -438,6 +490,170 @@ const CommunityTopicFeedPage = () => {
           </VStack>
         </VStack>
       </Box>
+
+      {/* 신선도 설명 모달 */}
+      <Dialog.Root
+        open={isReliabilityModalOpen}
+        onOpenChange={(details) => setIsReliabilityModalOpen(details.open)}
+        placement="center"
+        size="lg"
+      >
+        <Portal>
+          <Dialog.Backdrop />
+          <Dialog.Positioner>
+            <Dialog.Content p={0} borderRadius="xl" overflow="hidden">
+              <VStack align="stretch" gap={0}>
+                {/* 오렌지색 헤더 */}
+                <Box bg="brand.500" p={8} color="white" position="relative">
+                  <Dialog.CloseTrigger asChild>
+                    <IconButton
+                      variant="ghost"
+                      aria-label="닫기"
+                      position="absolute"
+                      top={4}
+                      right={4}
+                      color="white"
+                      bg="transparent"
+                      _hover={{ bg: 'transparent', opacity: 0.7 }}
+                    >
+                      <Icon as={LuX} boxSize={5} />
+                    </IconButton>
+                  </Dialog.CloseTrigger>
+                  <Text fontSize="2xl" fontWeight="bold" mb={5}>
+                    신선도
+                  </Text>
+                  <Box w="20px" h="0.5px" bg="white" mb={4} />
+                  <Text fontSize="sm" lineHeight="1.6">
+                    신선도는 유저가 얼마나 유용한 정보를 나누고, 이웃과 활발히
+                    소통하는가를 보여주는 지표예요.
+                    <br />
+                    활동을 통해 신선도를 올려 당근을 진화시켜 보세요
+                  </Text>
+                </Box>
+
+                {/* 당근 진화 단계 */}
+                <Box p={8} bg="white">
+                  <HStack
+                    align="center"
+                    justify="center"
+                    gap={2}
+                    flexWrap="wrap"
+                    w="full"
+                  >
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot1}
+                        alt="못먹는 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="gray.700"
+                      >
+                        못먹는 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot2}
+                        alt="흙묻은 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="brown.600"
+                      >
+                        흙묻은 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot3}
+                        alt="세척 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="orange.400"
+                      >
+                        세척 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot4}
+                        alt="유기농 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="orange.500"
+                      >
+                        유기농 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot5}
+                        alt="황금 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="yellow.500"
+                      >
+                        황금 당근
+                      </Text>
+                    </VStack>
+                    <Icon as={LuChevronRight} boxSize={5} color="gray.400" />
+                    <VStack align="center" gap={2} flex="0 0 auto">
+                      <Image
+                        src={carrot6}
+                        alt="유니콘 당근"
+                        w="60px"
+                        h="60px"
+                        objectFit="contain"
+                      />
+                      <Text
+                        fontSize="sm"
+                        fontWeight="medium"
+                        textAlign="center"
+                        color="cyan.500"
+                      >
+                        유니콘 당근
+                      </Text>
+                    </VStack>
+                  </HStack>
+                </Box>
+              </VStack>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
     </Box>
   );
 };
