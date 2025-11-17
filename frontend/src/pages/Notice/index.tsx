@@ -41,18 +41,17 @@ const NoticeListPage = () => {
   const currentPage = Number(searchParams.get('page')) || 1;
   const category = searchParams.get('category') || '전체';
   const sortBy = (searchParams.get('sortBy') as 'popular' | 'recent') || 'recent';
-  const submittedKeyword = searchParams.get('find') || '';
+  const findParam = searchParams.get('find') || '';
+  const submittedKeyword = findParam;
   const region = useRegionStore((s) => s.region);
 
-  const [keyword, setKeyword] = useState(submittedKeyword);
+  // keyword는 로컬 상태로 관리 (입력 중에는 URL과 독립적)
+  const [keyword, setKeyword] = useState(findParam);
 
-  // URL 파라미터 변경 시 keyword 동기화
+  // URL의 find 파라미터가 변경될 때만 keyword 동기화 (검색 실행 후)
   useEffect(() => {
-    const findParam = searchParams.get('find') || '';
-    if (findParam !== keyword) {
-      setKeyword(findParam);
-    }
-  }, [searchParams, keyword]);
+    setKeyword(findParam);
+  }, [findParam]);
 
   useEffect(() => {
     const fetchNotices = async () => {
