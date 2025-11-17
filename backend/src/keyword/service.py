@@ -50,28 +50,33 @@ KEYWORD_DIGEST_TEMPLATE = """<!DOCTYPE html>
     <meta charset="UTF-8" />
     <title>구독 키워드 새 알림</title>
   </head>
-  <body style="margin:0;padding:0;background-color:#f5f6f8;font-family:'Apple SD Gothic Neo',sans-serif;">
+  <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:'Apple SD Gothic Neo',sans-serif;">
     <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
       <tr>
         <td align="center" style="padding:32px 16px;">
-          <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 10px 25px rgba(15,23,42,0.08);">
+          <table role="presentation" cellpadding="0" cellspacing="0" width="640" style="max-width:640px;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #eef0f4;">
             <tr>
-              <td style="background:#1f4dff;color:#ffffff;padding:24px 32px;">
-                <p style="margin:0 0 6px;font-size:14px;letter-spacing:0.1em;opacity:0.7;">KEYWORD ALERT</p>
-                <h1 style="margin:0;font-size:22px;font-weight:700;">{user_name}님, 구독 키워드 새 소식이 있어요!</h1>
-                <p style="margin:10px 0 0;font-size:14px;opacity:0.85;">지금 확인해 보세요.</p>
+              <td style="padding:36px 44px 28px;">
+                <p style="margin:0 0 12px;font-size:12px;letter-spacing:0.3em;color:#ff6600;font-weight:600;">MOAYO ALERT</p>
+                <h1 style="margin:0;font-size:24px;font-weight:700;color:#0f172a;">{user_name}님, 구독 키워드 새 소식이 있어요!</h1>
+                <p style="margin:12px 0 0;font-size:15px;color:#475467;">모아요에서 엄선한 최신 소식을 지금 확인해 보세요.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 44px;">
+                <div style="height:1px;background:linear-gradient(90deg,#ffe1cc 0%,rgba(255,225,204,0) 80%);"></div>
               </td>
             </tr>
             <tr>
               <td style="padding:28px 32px 12px;">
-                <p style="margin:0 0 12px;color:#6b7280;font-size:14px;">대표 공지</p>
-                <table role="presentation" width="100%" style="border:1px solid #e5e7eb;border-radius:12px;">
+                <p style="margin:0 0 12px;color:#ff6600;font-size:14px;font-weight:600;">대표 공지</p>
+                <table role="presentation" width="100%" style="border:1px solid #f7d5bf;border-radius:16px;background:#fffdfb;">
                   <tr>
-                    <td style="padding:22px;">
-                      <span style="display:inline-block;margin-bottom:10px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#eef2ff;color:#312e81;">#{primary_keyword_name}</span>
-                      <p style="margin:0 0 10px;font-size:18px;font-weight:600;color:#111827;">{primary_announcement_title}</p>
-                      <p style="margin:0 0 18px;font-size:14px;color:#6b7280;">게시일 {primary_announcement_date}</p>
-                      <a href="{primary_announcement_link}" style="display:inline-block;padding:12px 24px;background:#1f4dff;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">자세히 보기</a>
+                    <td style="padding:24px;">
+                      <span style="display:inline-block;margin-bottom:12px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#fff2ec;color:#b93901;">#{primary_keyword_name}</span>
+                      <p style="margin:0 0 10px;font-size:20px;font-weight:600;color:#101828;">{primary_announcement_title}</p>
+                      <p style="margin:0 0 18px;font-size:14px;color:#667085;">게시일 {primary_announcement_date}</p>
+                      <a href="{primary_announcement_link}" style="display:inline-block;padding:12px 26px;background:#ff6600;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;">자세히 보기</a>
                       {additional_text}
                     </td>
                   </tr>
@@ -80,23 +85,23 @@ KEYWORD_DIGEST_TEMPLATE = """<!DOCTYPE html>
             </tr>
             <tr>
               <td style="padding:0 32px 24px;">
-                <p style="margin:20px 0 10px;font-size:14px;color:#4b5563;">키워드별 신규 공지</p>
+                <p style="margin:20px 0 10px;font-size:14px;color:#475467;font-weight:600;">키워드별 신규 공지</p>
                 <table role="presentation" width="100%" style="border-collapse:collapse;">
                   {keyword_summary_rows}
                 </table>
-                <p style="margin:12px 0 0;font-size:13px;color:#9ca3af;">총 {total_count}건의 알림이 등록되었습니다.</p>
+                <p style="margin:12px 0 0;font-size:13px;color:#98a2b3;">총 {total_count}건의 알림이 등록되었습니다.</p>
               </td>
             </tr>
             <tr>
               <td style="padding:0 32px 32px;">
-                <a href="{notification_page_link}" style="display:block;width:100%;text-align:center;background:#111827;color:#ffffff;text-decoration:none;padding:14px 0;border-radius:10px;font-size:16px;font-weight:600;">알림 전체 확인하기</a>
+                <a href="{notification_page_link}" style="display:block;width:100%;text-align:center;background:#ff6600;color:#ffffff;text-decoration:none;padding:14px 0;border-radius:12px;font-size:16px;font-weight:600;">알림 전체 확인하기</a>
               </td>
             </tr>
             <tr>
-              <td style="background:#f9fafb;padding:24px 32px;text-align:center;font-size:12px;color:#9ca3af;">
+              <td style="background:#f8f9fb;padding:24px 32px;text-align:center;font-size:12px;color:#98a2b3;">
                 <p style="margin:0 0 8px;">이 메일은 구독 키워드 알림 설정에 따라 자동 발송되었습니다.</p>
-                <p style="margin:0;">키워드 구독 설정 변경: <a href="{keyword_settings_link}" style="color:#1f4dff;text-decoration:none;">바로가기</a></p>
-                <p style="margin:14px 0 0;">© {current_year} 서비스 이름. All rights reserved.</p>
+                <p style="margin:0;">키워드 구독 설정 변경: <a href="{keyword_settings_link}" style="color:#ff6600;text-decoration:none;font-weight:600;">바로가기</a></p>
+                <p style="margin:14px 0 0;">© {current_year} 모아요. All rights reserved.</p>
               </td>
             </tr>
           </table>
@@ -115,7 +120,7 @@ def _build_keyword_summary_rows(summary: Counter[str]) -> str:
           <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;color:#6b7280;">
             새로 등록된 키워드 알림이 1건뿐입니다.
           </td>
-          <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;text-align:right;color:#1f4dff;font-weight:600;">
+          <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;text-align:right;color:#ff6600;font-weight:600;">
             1건
           </td>
         </tr>
@@ -129,7 +134,7 @@ def _build_keyword_summary_rows(summary: Counter[str]) -> str:
           <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;">
             <strong style="color:#111827;">#{html.escape(keyword)}</strong>
           </td>
-          <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;text-align:right;color:#1f4dff;font-weight:600;">
+          <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;text-align:right;color:#ff6600;font-weight:600;">
             {count}건
           </td>
         </tr>
@@ -630,7 +635,7 @@ async def send_pending_keyword_notifications(
         )
 
         subject_suffix = f" 외 {additional_count}건" if additional_count > 0 else ""
-        subject = f"[서비스] '{keyword.keyword}' 키워드 새 알림{subject_suffix}"
+        subject = f"[모아요] '{keyword.keyword}' 키워드 새 알림{subject_suffix}"
 
         if _send_html_email(user.email, subject, html_body):
             emails_sent += 1
