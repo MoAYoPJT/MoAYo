@@ -104,7 +104,11 @@ async def batch_classify_announcements_endpoint(
 
     # 딕셔너리 리스트로 변환
     classifications = [
-        {"announcement_id": item.announcement_id, "keyword": item.keyword}
+        {
+            "announcement_id": item.announcement_id,
+            "keyword": item.keyword,
+            "title": item.title  # 제목도 함께 전달
+        }
         for item in request.classifications
     ]
 
