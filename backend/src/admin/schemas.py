@@ -154,3 +154,23 @@ class SiteListResponse(BaseModel):
     size: int = Field(..., description="페이지 크기")
 
     model_config = {"from_attributes": True}
+
+
+class CrawlLogItem(BaseModel):
+    """크롤링 로그 단일 항목"""
+    id: int = Field(..., description="로그 ID")
+    crawl_job_id: Optional[int] = Field(None, description="연결된 크롤링 작업 ID")
+    level: Optional[str] = Field(None, description="로그 레벨 (INFO/WARNING/ERROR 등)")
+    message: str = Field(..., description="로그 메시지")
+    created_at: datetime = Field(..., description="로그 생성 시각")
+    crawl_job_status: Optional[str] = Field(None, description="크롤링 작업 상태")
+    crawling_site_id: Optional[int] = Field(None, description="크롤링 대상 사이트 ID")
+    crawling_site_name: Optional[str] = Field(None, description="크롤링 대상 사이트 이름")
+
+
+class CrawlLogListResponse(BaseModel):
+    """크롤링 로그 목록 응답"""
+    items: List[CrawlLogItem] = Field(..., description="크롤링 로그 목록")
+    total: int = Field(..., description="전체 로그 수")
+    page: int = Field(..., description="현재 페이지")
+    size: int = Field(..., description="페이지 크기")
