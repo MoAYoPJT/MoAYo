@@ -40,7 +40,7 @@ const NoticeListPage = () => {
   // URL 쿼리 파라미터에서 값 읽기
   const currentPage = Number(searchParams.get('page')) || 1;
   const category = searchParams.get('category') || '전체';
-  const sortBy = (searchParams.get('sortBy') as 'popular' | 'latest') || 'latest';
+  const sortBy = (searchParams.get('sortBy') as 'popular' | 'recent') || 'recent';
   const submittedKeyword = searchParams.get('find') || '';
   const region = useRegionStore((s) => s.region);
 
@@ -79,7 +79,7 @@ const NoticeListPage = () => {
               announcement_type: 'NOTICE',
               find: submittedKeyword || undefined,
               search_type: 'title_content',
-              sort_by: sortBy === 'popular' ? 'popular' : 'recent',
+              sort_by: sortBy,
               keyword_ids:
                 category !== '전체'
                   ? [CATEGORY_KEYWORD_MAP[category]].filter((v) => v && v > 0)
@@ -178,7 +178,7 @@ const NoticeListPage = () => {
           sortOptions={SORT_OPTIONS}
           sortBy={sortBy}
           onSortChange={(newSort) => {
-            const newSortValue = (newSort as 'popular' | 'latest') ?? 'latest';
+            const newSortValue = (newSort as 'popular' | 'recent') ?? 'recent';
             const params: Record<string, string> = { page: '1' };
             if (category && category !== '전체') params.category = category;
             params.sortBy = newSortValue;

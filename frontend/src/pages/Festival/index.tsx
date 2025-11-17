@@ -33,7 +33,7 @@ const FestivalListPage = () => {
   const currentPage = Number(searchParams.get('page')) || 1;
   const location = searchParams.get('location') || '전체';
   const sortBy =
-    (searchParams.get('sortBy') as 'popular' | 'latest') || 'latest';
+    (searchParams.get('sortBy') as 'popular' | 'recent') || 'recent';
   const submittedKeyword = searchParams.get('find') || '';
 
   const [keyword, setKeyword] = useState(submittedKeyword);
@@ -85,7 +85,7 @@ const FestivalListPage = () => {
               announcement_type: 'FESTIVAL',
               find: submittedKeyword || undefined,
               search_type: 'title_content',
-              sort_by: sortBy === 'popular' ? 'popular' : 'recent',
+              sort_by: sortBy,
               keyword_ids:
                 category !== '전체'
                   ? [CATEGORY_KEYWORD_MAP[category]].filter((v) => v && v > 0)
@@ -184,7 +184,7 @@ const FestivalListPage = () => {
           sortOptions={SORT_OPTIONS}
           sortBy={sortBy}
           onSortChange={(newSort) => {
-            const newSortValue = (newSort as 'popular' | 'latest') ?? 'latest';
+            const newSortValue = (newSort as 'popular' | 'recent') ?? 'recent';
             const params: Record<string, string> = { page: '1' };
             if (location && location !== '전체') params.location = location;
             params.sortBy = newSortValue;
