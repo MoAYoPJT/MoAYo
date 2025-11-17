@@ -38,6 +38,7 @@ import TopicPostDetailRoute from '../pages/Community/TopicFeed/TopicPostDetailRo
 import AdminLayout from '../pages/Admin/AdminLayout';
 import AdminPage from '../pages/Admin';
 import CrawlingPage from '../pages/Admin/Crawling';
+import CrawlLogsPage from '../pages/Admin/CrawlLogs';
 
 // Typography Page (임시)
 import TypographyPage from '../pages/Typography';
@@ -99,6 +100,7 @@ const AppRouter = () => {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<AdminPage />} />
         <Route path="crawling" element={<CrawlingPage />} />
+        <Route path="crawl-logs" element={<CrawlLogsPage />} />
         {/* 향후 추가될 어드민 페이지들 */}
         {/* <Route path="posts" element={<PostManagementPage />} /> */}
         {/* <Route path="stats" element={<StatisticsPage />} /> */}
