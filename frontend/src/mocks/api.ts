@@ -40,6 +40,8 @@ export type NoticeListItem = {
   announcement_type: string;
   thumbnail_url: string | null;
   view_count: number | null;
+  start_at?: string | null;
+  end_at?: string | null;
 };
 
 // content_text의 앞부분을 summary로 변환하는 유틸리티 함수
