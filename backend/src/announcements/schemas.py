@@ -19,6 +19,8 @@ class AnnouncementItemResponse(BaseModel):
     posted_at: datetime | None = Field(default=None)
     announcement_type: str
     thumbnail_url: str | None = None
+    start_at: datetime | None = Field(default=None, description="행사 시작일시 (FESTIVAL일 때만 값 존재)")
+    end_at: datetime | None = Field(default=None, description="행사 종료일시 (FESTIVAL일 때만 값 존재)")
 
     class Config:
         from_attributes = True  # ORM → Pydantic 변환 허용
@@ -38,6 +40,8 @@ class NoticeSearchItem(BaseModel):
     announcement_type: str
     thumbnail_url: str | None = None
     view_count: int | None = None
+    start_at: datetime | None = Field(default=None, description="행사 시작일시 (FESTIVAL일 때만 값 존재)")
+    end_at: datetime | None = Field(default=None, description="행사 종료일시 (FESTIVAL일 때만 값 존재)")
 
     class Config:
         from_attributes = True
