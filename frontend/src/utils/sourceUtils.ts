@@ -9,7 +9,9 @@ export const getSourceNameFromUrl = (originUrl: string): string => {
     const hostname = url.hostname.toLowerCase();
 
     // 도메인별 출처명 매핑
-    if (hostname.includes("seoul.go.kr")) {
+    if (hostname.includes("korean.visitkorea.or.kr")) {
+      return "한국관광공사";
+    } else if (hostname.includes("seoul.go.kr")) {
       return "서울특별시";
     } else if (hostname.includes("gangnam.go.kr")) {
       return "강남구청";
