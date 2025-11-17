@@ -18,7 +18,7 @@ import {
   syncMyCommunityTopics,
   type CommunityTopicResponse,
 } from '@/api/communityTopics';
-import { type CommunityPostsMeta } from '@/api/communityPosts';
+import { type CommunityPostsMeta, getMyPosts } from '@/api/communityPosts';
 import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 import { getUserProfile } from '@/api/users';
 import { getTopicIconByName, COMMUNITY_TOPICS } from '@/constants/topics';
@@ -52,6 +52,7 @@ const CommunityTopicFeedPage = () => {
   const [postsMetaSummary, setPostsMetaSummary] =
     useState<CommunityPostsMeta | null>(null);
   const [reliabilityScore, setReliabilityScore] = useState<number | null>(null);
+  const [myPostsTotal, setMyPostsTotal] = useState<number | null>(null);
   const handlePostsMetaUpdate = useCallback((meta: CommunityPostsMeta) => {
     setPostsMetaSummary(meta);
   }, []);
@@ -120,6 +121,36 @@ const CommunityTopicFeedPage = () => {
 
     fetchUserReliability();
   }, [authUser]);
+
+  // 현재 토픽에 해당하는 '내 게시글' 개수 로드 (프론트 계산)
+  useEffect(() => {
+    const loadMyPostsCountByTopic = async () => {
+      if (!topic?.id) {
+        setMyPostsTotal(0);
+        return;
+      }
+      try {
+        // 첫 페이지로 총 개수와 페이지 크기 확인
+        let page = 1;
+        const first = await getMyPosts({ page, page_size: 50 });
+        const total = first.meta.total;
+        const pageSize = first.meta.page_size || 50;
+        let count = first.posts.filter((p) => p.topic_id === topic.id).length;
+        // 남은 페이지 조회하며 누적
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        while (page < totalPages) {
+          page += 1;
+          const res = await getMyPosts({ page, page_size: 50 });
+          count += res.posts.filter((p) => p.topic_id === topic.id).length;
+        }
+        setMyPostsTotal(count);
+      } catch (e) {
+        console.warn('내 게시글 개수(토픽별) 조회 실패:', e);
+        setMyPostsTotal(0);
+      }
+    };
+    loadMyPostsCountByTopic();
+  }, [topic?.id]);
 
   const displayInterestCount = Math.max(
     0,
@@ -351,7 +382,12 @@ const CommunityTopicFeedPage = () => {
                             cursor="pointer"
                           >
                             내 게시글{' '}
-                            {(postsMetaSummary?.total ?? 0).toLocaleString()}개
+                            {(
+                              myPostsTotal ??
+                              postsMetaSummary?.total ??
+                              0
+                            ).toLocaleString()}
+                            개
                           </Text>
                         </Link>
                       </Flex>
