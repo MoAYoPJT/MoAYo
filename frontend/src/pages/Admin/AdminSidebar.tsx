@@ -1,4 +1,4 @@
-import { Flex, Text, VStack, HStack, Icon, Image, Box, IconButton, Drawer } from '@chakra-ui/react';
+import { Flex, Text, VStack, Icon, Image, Box, IconButton, Drawer } from '@chakra-ui/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   FiLayout,
@@ -11,7 +11,6 @@ import {
 import { useState } from 'react';
 import { logout as logoutAPI } from '@/api/logout';
 import { useAuthStore } from '@/stores/authStore';
-import BaseButton from '@/components/common/basebutton/BaseButton';
 
 const AdminSidebar = () => {
   const location = useLocation();
