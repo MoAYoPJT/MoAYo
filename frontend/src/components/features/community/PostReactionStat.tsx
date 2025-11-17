@@ -35,7 +35,14 @@ const PostReactionStatComponent = ({
   return (
     <Wrapper
       type={isInteractive ? 'button' : undefined}
-      onClick={isInteractive ? onClick : undefined}
+      onClick={
+        isInteractive
+          ? (e: React.MouseEvent) => {
+              e.stopPropagation();
+              onClick?.();
+            }
+          : undefined
+      }
       display="inline-flex"
       alignItems="center"
       columnGap="1.5"
