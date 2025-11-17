@@ -86,19 +86,19 @@ export interface SiteListResponse {
  * 크롤링 사이트 목록 조회
  * 페이지네이션 및 필터링을 지원합니다.
  *
- * @param skip - 건너뛸 개수 (기본값: 0)
- * @param limit - 조회할 개수 (기본값: 10)
+ * @param page - 페이지 번호 (1부터 시작, 기본값: 1)
+ * @param pageSize - 페이지당 항목 수 (기본값: 10)
  * @param isActive - 활성화 필터 (true: 활성만, false: 비활성만, undefined: 전체)
  * @returns Promise<SiteListResponse> - 사이트 목록과 페이지네이션 정보
  */
 export const getSites = async (
-  skip: number = 0,
-  limit: number = 10,
+  page: number = 1,
+  pageSize: number = 10,
   isActive?: boolean | null
 ): Promise<SiteListResponse> => {
   const params = new URLSearchParams({
-    skip: skip.toString(),
-    limit: limit.toString(),
+    page: page.toString(),
+    page_size: pageSize.toString(),
   });
 
   if (isActive !== undefined && isActive !== null) {
@@ -159,4 +159,93 @@ export const deleteSite = async (
   return deleteRequest<{ message: string; id: number }>(
     `/admin/site/${siteId}`
   );
+};
+
+// ===== 크롤링 로그 API =====
+
+/**
+ * 크롤링 로그 검색 필드 타입
+ */
+export type CrawlLogSearchField = 'ALL' | 'MESSAGE' | 'SITE_NAME';
+
+/**
+ * 크롤링 로그 조회 파라미터
+ */
+export interface CrawlLogQueryParams {
+  page?: number;
+  page_size?: number;
+  level?: string | null;
+  crawl_job_id?: number | null;
+  find?: string | null;
+  start_at?: string | null;
+  end_at?: string | null;
+  search_field?: CrawlLogSearchField;
+}
+
+/**
+ * 크롤링 로그 항목 타입
+ */
+export interface CrawlLogItem {
+  id: number;
+  crawl_job_id: number | null;
+  level: string | null;
+  message: string;
+  created_at: string;
+  crawl_job_status: string | null;
+  crawling_site_id: number | null;
+  crawling_site_name: string | null;
+}
+
+/**
+ * 크롤링 로그 목록 응답 타입
+ */
+export interface CrawlLogListResponse {
+  items: CrawlLogItem[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+/**
+ * 크롤링 로그 목록 조회
+ *
+ * @param params - 조회 파라미터
+ * @returns Promise<CrawlLogListResponse> - 크롤링 로그 목록과 페이지네이션 정보
+ */
+export const getCrawlLogs = async (
+  params: CrawlLogQueryParams = {}
+): Promise<CrawlLogListResponse> => {
+  const queryParams = new URLSearchParams();
+
+  if (params.page !== undefined) {
+    queryParams.append('page', params.page.toString());
+  }
+  if (params.page_size !== undefined) {
+    queryParams.append('page_size', params.page_size.toString());
+  }
+  if (params.level !== undefined && params.level !== null) {
+    queryParams.append('level', params.level);
+  }
+  if (params.crawl_job_id !== undefined && params.crawl_job_id !== null) {
+    queryParams.append('crawl_job_id', params.crawl_job_id.toString());
+  }
+  if (params.find !== undefined && params.find !== null) {
+    queryParams.append('find', params.find);
+  }
+  if (params.start_at !== undefined && params.start_at !== null) {
+    queryParams.append('start_at', params.start_at);
+  }
+  if (params.end_at !== undefined && params.end_at !== null) {
+    queryParams.append('end_at', params.end_at);
+  }
+  if (params.search_field !== undefined) {
+    queryParams.append('search_field', params.search_field);
+  }
+
+  const queryString = queryParams.toString();
+  const url = queryString
+    ? `/admin/crawl-logs?${queryString}`
+    : '/admin/crawl-logs';
+
+  return getRequest<CrawlLogListResponse>(url);
 };

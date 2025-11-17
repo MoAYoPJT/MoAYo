@@ -27,7 +27,7 @@ const AdminPage = () => {
   ];
 
   return (
-    <Box minH="100vh" bg="gray.50" p="6">
+    <Box minH="100vh" bg="gray.50" p={{ base: '4', md: '6' }}>
       <Container maxW="7xl">
         <VStack gap="8" align="stretch">
           {/* 페이지 헤더 */}
