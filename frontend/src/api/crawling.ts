@@ -10,6 +10,7 @@ export interface CrawlingSiteResponse {
   crawlsite_name: string;
   crawlsite_url: string;
   is_active: boolean;
+  crawl_rule_json?: Record<string, any> | null;
   created_at: string;
   updated_at: string;
 }
@@ -21,6 +22,7 @@ export interface CrawlingSiteCreateItem {
   crawlsite_name: string;
   crawlsite_url: string;
   is_active?: boolean;
+  crawl_rule_json?: Record<string, any> | null;
 }
 
 /**
