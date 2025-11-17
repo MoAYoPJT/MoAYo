@@ -614,3 +614,132 @@ def get_password_reset_error_html() -> str:
     </html>
     """
 
+
+def get_email_verification_email_body(confirmation_url: str, verification_code_expire_minutes: int) -> str:
+    """회원가입 이메일 인증 이메일 본문"""
+    return f"""
+    <html>
+        <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <!-- Header -->
+                <div style="text-align: center; padding-bottom: 30px; border-bottom: 2px solid #f0f0f0;">
+                    <h1 style="color: #333; margin: 0; font-size: 28px;">이메일 인증</h1>
+                </div>
+
+                <!-- Main Content -->
+                <div style="padding: 30px 0;">
+                    <p style="font-size: 16px; margin-bottom: 10px;">안녕하세요!</p>
+                    <p style="font-size: 16px; margin-bottom: 30px;">
+                        회원가입을 완료하기 위해 아래 버튼을 클릭해주세요.
+                    </p>
+
+                    <!-- Button -->
+                    <div style="text-align: center; margin: 40px 0;">
+                        <a href="{confirmation_url}" style="
+                            display: inline-block;
+                            background-color: #FF8C00;
+                            color: white;
+                            padding: 16px 40px;
+                            text-decoration: none;
+                            border-radius: 8px;
+                            font-size: 18px;
+                            font-weight: bold;
+                            transition: background-color 0.3s ease;
+                            box-shadow: 0 4px 6px rgba(255, 140, 0, 0.3);
+                        " onmouseover="this.style.backgroundColor='#E67E00'" onmouseout="this.style.backgroundColor='#FF8C00'">
+                            인증 완료하기
+                        </a>
+                    </div>
+
+                    <!-- Link -->
+                    <p style="font-size: 14px; color: #666; margin: 30px 0;">
+                        버튼이 작동하지 않으면 아래 링크를 복사하여 주소창에 붙여넣으세요:
+                    </p>
+                    <p style="font-size: 12px; color: #0066cc; word-break: break-all; background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 30px;">
+                        {confirmation_url}
+                    </p>
+
+                    <!-- Info -->
+                    <div style="background-color: #fff3e0; border-left: 4px solid #FF8C00; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                        <p style="font-size: 14px; margin: 0; color: #333;">
+                            <strong>⏰ 유효 기간:</strong> 이 링크는 <strong>{verification_code_expire_minutes}분</strong>간 유효합니다.
+                        </p>
+                        <p style="font-size: 14px; margin: 10px 0 0 0; color: #333;">
+                            <strong>🔒 보안:</strong> 이 링크를 다른 사람과 공유하지 마세요.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div style="padding-top: 30px; border-top: 2px solid #f0f0f0; text-align: center; color: #999; font-size: 12px;">
+                    <p style="margin: 10px 0;">이 메일은 자동 발송되었습니다. 회신하지 않으셔도 됩니다.</p>
+                    <p style="margin: 5px 0;">© 2025 서비스. 모든 권리 보유.</p>
+                </div>
+            </div>
+        </body>
+    </html>
+    """
+
+
+def get_password_reset_email_body(reset_url: str, verification_code_expire_minutes: int) -> str:
+    """비밀번호 재설정 이메일 본문"""
+    return f"""
+    <html>
+        <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333;">
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+                <div style="text-align: center; padding-bottom: 30px; border-bottom: 2px solid #f0f0f0;">
+                    <h1 style="color: #333; margin: 0; font-size: 28px;">비밀번호 재설정</h1>
+                </div>
+
+                <div style="padding: 30px 0;">
+                    <p style="font-size: 16px; margin-bottom: 10px;">안녕하세요!</p>
+                    <p style="font-size: 16px; margin-bottom: 30px;">
+                        비밀번호를 재설정하기 위해 아래 버튼을 클릭해주세요.
+                    </p>
+
+                    <div style="text-align: center; margin: 40px 0;">
+                        <a href="{reset_url}" style="
+                            display: inline-block;
+                            background-color: #FF8C00;
+                            color: white;
+                            padding: 16px 40px;
+                            text-decoration: none;
+                            border-radius: 8px;
+                            font-size: 18px;
+                            font-weight: bold;
+                            transition: background-color 0.3s ease;
+                            box-shadow: 0 4px 6px rgba(255, 140, 0, 0.3);
+                        " onmouseover="this.style.backgroundColor='#E67E00'" onmouseout="this.style.backgroundColor='#FF8C00'">
+                            비밀번호 재설정하기
+                        </a>
+                    </div>
+
+                    <p style="font-size: 14px; color: #666; margin: 30px 0;">
+                        버튼이 작동하지 않으면 아래 링크를 복사하여 주소창에 붙여넣으세요:
+                    </p>
+                    <p style="font-size: 12px; color: #0066cc; word-break: break-all; background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 30px;">
+                        {reset_url}
+                    </p>
+
+                    <div style="background-color: #fff3e0; border-left: 4px solid #FF8C00; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                        <p style="font-size: 14px; margin: 0; color: #333;">
+                            <strong>⏰ 유효 기간:</strong> 이 링크는 <strong>{verification_code_expire_minutes}분</strong>간 유효합니다.
+                        </p>
+                        <p style="font-size: 14px; margin: 10px 0 0 0; color: #333;">
+                            <strong>🔒 보안:</strong> 이 링크를 다른 사람과 공유하지 마세요.
+                        </p>
+                        <p style="font-size: 14px; margin: 10px 0 0 0; color: #333;">
+                            <strong>❓ 요청하지 않으셨나요?</strong> 이 메일을 무시하세요.
+                        </p>
+                    </div>
+                </div>
+
+                <div style="padding-top: 30px; border-top: 2px solid #f0f0f0; text-align: center; color: #999; font-size: 12px;">
+                    <p style="margin: 10px 0;">이 메일은 자동 발송되었습니다. 회신하지 않으셔도 됩니다.</p>
+                    <p style="margin: 5px 0;">© 2025 서비스. 모든 권리 보유.</p>
+                </div>
+            </div>
+        </body>
+    </html>
+    """
+
