@@ -377,23 +377,21 @@ def load_schedules_from_json(json_file_path: Optional[str] = None) -> int:
             region_pattern = schedule_config.get('region_pattern')
             hour = schedule_config.get('hour')
             minute = schedule_config.get('minute', 0)
-            enabled = schedule_config.get('enabled', True)
 
             if not region_pattern or hour is None:
                 logger.warning(f"스케줄 설정이 올바르지 않습니다: {schedule_config}")
                 continue
 
-            if enabled:
-                # max_items_per_office는 config의 기본값 사용 (None 전달)
-                job_id = add_region_schedule(
-                    region_pattern=region_pattern,
-                    hour=hour,
-                    minute=minute,
-                    max_items_per_office=None,  # config 값 사용
-                    enabled=True
-                )
-                if job_id:
-                    loaded_count += 1
+            # max_items_per_office는 config의 기본값 사용 (None 전달)
+            job_id = add_region_schedule(
+                region_pattern=region_pattern,
+                hour=hour,
+                minute=minute,
+                max_items_per_office=None,  # config 값 사용
+                enabled=True
+            )
+            if job_id:
+                loaded_count += 1
 
         logger.info(f"JSON 파일에서 스케줄 {loaded_count}개 로드 완료: {json_file_path}")
         return loaded_count
