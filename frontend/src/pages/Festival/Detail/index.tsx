@@ -147,18 +147,18 @@ const FestivalDetailPage = () => {
     endAt: string | null | undefined
   ): string => {
     if (!startAt || !endAt) {
-      return '';
+      return '-';
     }
     const startDate = formatDate(startAt);
     const endDate = formatDate(endAt);
     return `${startDate} ~ ${endDate}`;
   };
 
-  // 축제 기간이 있으면 기간 표시, 없으면 작성일 표시
-  const displayDate =
-    festivalData.start_at && festivalData.end_at
-      ? formatFestivalPeriod(festivalData.start_at, festivalData.end_at)
-      : new Date(festivalData.posted_at).toLocaleDateString('ko-KR');
+  // 축제 기간 표시 (null이면 "-" 표시)
+  const displayDate = formatFestivalPeriod(
+    festivalData.start_at,
+    festivalData.end_at
+  );
 
   const detailProps: FestivalDetailPageProps = {
     id: festivalData.id,

@@ -214,11 +214,7 @@ const FestivalListPage = () => {
               <AnnouncementCard
                 title={f.title}
                 content={f.summary}
-                date={
-                  f.start_at && f.end_at
-                    ? formatFestivalPeriod(f.start_at, f.end_at)
-                    : formatDate(f.posted_at)
-                }
+                date={formatFestivalPeriod(f.start_at, f.end_at)}
                 source={f.location}
                 thumbnailUrl={f.thumbnail_url || ''}
                 onClick={() => navigate(`/festival/${f.id}`)}
