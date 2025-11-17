@@ -95,11 +95,14 @@ async def run_crawling_test(
 
         logger.info("DB에서 크롤링 대상 사이트 조회 중...")
 
-        # crawling_sites 조회 (is_active=True인 모든 사이트)
+        # crawling_sites 조회 (is_active=True이고 category='NOTICE'인 사이트만)
         stmt = select(CrawlingSite).options(
             selectinload(CrawlingSite.source_site)
         ).where(
-            CrawlingSite.is_active == True
+            and_(
+                CrawlingSite.is_active == True,
+                CrawlingSite.category == 'NOTICE'  # FESTIVAL 제외
+            )
         )
 
         # office_names 필터링 (source_site.name 기준)
