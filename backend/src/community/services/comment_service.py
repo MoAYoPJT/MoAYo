@@ -2,7 +2,7 @@
 커뮤니티 서비스 로직 - 댓글 관련
 """
 import logging
-from typing import List
+from typing import List, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, delete
@@ -67,17 +67,19 @@ async def create_comment(db: AsyncSession, user_id: int, comment_data: CommentCr
     # 관계를 포함해서 댓글 다시 조회 (lazy loading 방지)
     query = select(Comment).options(
         joinedload(Comment.user),
-        selectinload(Comment.replies).joinedload(Comment.user)
+        selectinload(Comment.replies).joinedload(Comment.user),
+        selectinload(Comment.likes),  # 좋아요 관계도 eager load
+        selectinload(Comment.replies).selectinload(Comment.likes)  # 답글의 좋아요도 eager load
     ).where(Comment.id == new_comment.id)
 
     result = await db.execute(query)
     comment_with_relations = result.scalar_one()
 
     logger.info(f"댓글 생성 성공: comment_id={new_comment.id}")
-    return await _build_comment_response(comment_with_relations)
+    return await _build_comment_response(comment_with_relations, user_id)  # 생성한 사용자의 좋아요 여부 확인
 
 
-async def get_comments_by_post(db: AsyncSession, post_id: int) -> CommentListResponse:
+async def get_comments_by_post(db: AsyncSession, post_id: int, user_id: Optional[int] = None) -> CommentListResponse:
     """게시글의 댓글 목록 조회"""
     # 게시글 존재 확인
     post_query = select(Post).where(Post.id == post_id)
@@ -91,7 +93,9 @@ async def get_comments_by_post(db: AsyncSession, post_id: int) -> CommentListRes
     # 모든 댓글을 조회하고 관계를 미리 로드 (lazy loading 방지)
     all_comments_query = select(Comment).options(
         joinedload(Comment.user),
-        selectinload(Comment.replies).joinedload(Comment.user)
+        selectinload(Comment.replies).joinedload(Comment.user),
+        selectinload(Comment.likes),  # 좋아요 관계도 eager load
+        selectinload(Comment.replies).selectinload(Comment.likes)  # 답글의 좋아요도 eager load
     ).where(
         Comment.post_id == post_id
     ).order_by(Comment.created_at.asc())
@@ -104,7 +108,7 @@ async def get_comments_by_post(db: AsyncSession, post_id: int) -> CommentListRes
 
     comment_responses = []
     for comment in comments:
-        comment_responses.append(await _build_comment_response(comment))
+        comment_responses.append(await _build_comment_response(comment, user_id))
 
     return CommentListResponse(comments=comment_responses, total=len(comment_responses))
 
@@ -144,7 +148,9 @@ async def update_comment(db: AsyncSession, comment_id: int, user_id: int, commen
     # 해당 게시글의 모든 댓글을 조회하고 관계를 미리 로드
     all_comments_query = select(Comment).options(
         joinedload(Comment.user),
-        selectinload(Comment.replies).joinedload(Comment.user)
+        selectinload(Comment.replies).joinedload(Comment.user),
+        selectinload(Comment.likes),  # 좋아요 관계도 eager load
+        selectinload(Comment.replies).selectinload(Comment.likes)  # 답글의 좋아요도 eager load
     ).where(
         Comment.post_id == post_id
     ).order_by(Comment.created_at.asc())
@@ -158,7 +164,7 @@ async def update_comment(db: AsyncSession, comment_id: int, user_id: int, commen
         raise CommentNotFoundException(comment_id)
 
     logger.info(f"댓글 수정 성공: comment_id={comment_id}")
-    return await _build_comment_response(updated_comment)
+    return await _build_comment_response(updated_comment, user_id)
 
 
 async def delete_comment(db: AsyncSession, comment_id: int, user_id: int) -> SimpleMessage:
@@ -192,11 +198,16 @@ async def delete_comment(db: AsyncSession, comment_id: int, user_id: int) -> Sim
 
 # Helper Functions
 
-async def _build_comment_response(comment: Comment) -> CommentResponse:
+async def _build_comment_response(comment: Comment, user_id: Optional[int] = None) -> CommentResponse:
     """Comment 객체를 CommentResponse로 변환 (재귀적으로 답글 포함)"""
     replies = []
     for reply in comment.replies:
-        replies.append(await _build_comment_response(reply))
+        replies.append(await _build_comment_response(reply, user_id))
+
+    # 좋아요 여부 확인
+    is_liked = False
+    if user_id and hasattr(comment, 'likes'):
+        is_liked = any(like.user_id == user_id for like in comment.likes)
 
     return CommentResponse(
         id=comment.id,
@@ -206,6 +217,7 @@ async def _build_comment_response(comment: Comment) -> CommentResponse:
         created_at=comment.created_at,
         likes_count=comment.likes_count,
         parent_comment_id=comment.parent_comment_id,
+        is_liked=is_liked,
         username=comment.user.username,
         profile_image_url=comment.user.profile_image.image_url if comment.user.profile_image else None,
         experience_level=comment.user.experience_level,
