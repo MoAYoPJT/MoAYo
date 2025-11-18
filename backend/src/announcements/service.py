@@ -268,9 +268,10 @@ async def search_announcements(
     if announcement_type:
         filter_conditions.append(Announcement.announcement_type == announcement_type.value)
 
-    # 지역 필터링 조건 추가
-    if region:
-        filter_conditions.append(Announcement.location == region)
+    # 지역 필터링 조건 추가 (상위/하위 지역 모두 포함)
+    region_candidates = resolve_region_names_for_filter(region)
+    if region_candidates:
+        filter_conditions.append(Announcement.location.in_(region_candidates))
 
     # 키워드 필터링 조건 추가
     if normalized_keyword_ids:
