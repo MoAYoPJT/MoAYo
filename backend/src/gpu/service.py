@@ -4,6 +4,7 @@ GPU 서버용 키워드 분류 서비스
 """
 
 import logging
+from datetime import datetime
 from typing import Optional
 from sqlalchemy import select, update, MetaData, Table, Column, BigInteger
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,7 +24,7 @@ from .config import (
     KEYWORD_SETTINGS_URL,
     KEYWORD_EMAIL_LOOKBACK_MINUTES,
 )
-from ..crawling.models import CrawlLog
+from ..crawling.models import CrawlJob, CrawlLog
 from .schemas import BatchClassifyItemResponse
 from ..announcements.exceptions import db_query_failed
 
@@ -207,6 +208,17 @@ async def batch_classify_and_update_announcements(
     """
     logger.info("배치 키워드 분류 시작: 총 %d건", len(classifications))
 
+    # 키워드 분류 작업 생성
+    crawl_job = CrawlJob(
+        crawling_site_id=None,  # 키워드 분류 작업은 사이트와 무관
+        started_at=datetime.now(),
+        status="running",
+        announcements_added=0,
+        announcements_updated=0
+    )
+    db.add(crawl_job)
+    await db.flush()  # ID 생성
+
     # 로그 버퍼 (작업 종료 시 하나로 통합)
     log_buffer = []  # (level, message) 튜플 리스트
 
@@ -271,6 +283,11 @@ async def batch_classify_and_update_announcements(
                 )
             )
 
+    # 작업 상태 결정 (실패가 있으면 failed, 없으면 success)
+    job_status = "failed" if failed_count > 0 else "success"
+    crawl_job.status = job_status
+    crawl_job.ended_at = datetime.now()
+
     # 모든 로그를 하나의 메시지로 통합하여 저장
     if log_buffer:
         try:
@@ -289,8 +306,20 @@ async def batch_classify_and_update_announcements(
 
             # 하나의 로그로 저장
             crawl_log = CrawlLog(
-                crawl_job_id=None,  # 분류 작업은 별도 job_id 없음
+                crawl_job_id=crawl_job.id,
                 level=max_level,
+                message=combined_message
+            )
+            db.add(crawl_log)
+        except Exception as log_exc:
+            logger.warning("크롤링 로그 기록 실패: %s", log_exc)
+    else:
+        # 로그 버퍼가 비어있어도 기본 로그 생성
+        try:
+            combined_message = f"[INFO] 배치 키워드 분류 시작: 총 {len(classifications)}건\n[INFO] 배치 키워드 분류 완료: 성공={success_count}건, 실패={failed_count}건, 전체={len(classifications)}건"
+            crawl_log = CrawlLog(
+                crawl_job_id=crawl_job.id,
+                level="INFO",
                 message=combined_message
             )
             db.add(crawl_log)
