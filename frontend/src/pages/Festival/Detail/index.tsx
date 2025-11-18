@@ -16,6 +16,7 @@ import BaseButton from '@/components/common/basebutton/BaseButton';
 import { getAnnouncementDetailMock, type MainItem } from '@/mocks/api';
 import { getAnnouncementDetail } from '@/api/announcements';
 import { getSourceNameFromUrl } from '@/utils/sourceUtils';
+import { isCancelledFestival } from '@/utils/dateUtils';
 
 export interface FestivalDetailPageProps {
   // 기본 정보
@@ -149,6 +150,12 @@ const FestivalDetailPage = () => {
     if (!startAt || !endAt) {
       return '-';
     }
+    
+    // 취소된 축제 확인
+    if (isCancelledFestival(startAt)) {
+      return '-';
+    }
+    
     const startDate = formatDate(startAt);
     const endDate = formatDate(endAt);
     return `${startDate} ~ ${endDate}`;
