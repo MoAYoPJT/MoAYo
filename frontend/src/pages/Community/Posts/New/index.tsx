@@ -189,22 +189,72 @@ const CommunityPostNewPage = ({
           />
         </Box>
 
-        {/* 내용 입력 영역 */}
-        <Box>
-          <Textarea
-            placeholder="내용을 입력해주세요"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            minH="400px"
-            resize="none"
-            bg="white"
-            borderColor="gray.300"
-            _focus={{
-              borderColor: 'blue.300',
-              boxShadow: '0 0 0 1px #A4B8FB',
-            }}
-          />
-        </Box>
+        <Box position="relative">
+        <Box position="relative">
+        <Textarea
+          placeholder="내용을 입력해주세요"
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          minH="400px"
+          resize="none"
+          bg="white"
+          borderColor="gray.300"
+          pb={selectedAnnouncement ? '120px' : undefined} // 공지사항이 있을 때 하단 여백 추가
+          css={{
+            '&::-webkit-scrollbar': {
+              width: '8px',
+            },
+            '&::-webkit-scrollbar-track': {
+              background: 'transparent',
+            },
+            '&::-webkit-scrollbar-thumb': {
+              background: 'transparent',
+              borderRadius: '4px',
+            },
+            '&:hover::-webkit-scrollbar-thumb': {
+              background: '#CBD5E0',
+            },
+            '&::-webkit-scrollbar-thumb:hover': {
+              background: '#A0AEC0',
+            },
+          }}
+        />
+  
+  {/* 선택된 공지사항 표시 - textarea 내부 하단 */}
+  {selectedAnnouncement && (
+    <Box 
+      position="absolute" 
+      bottom="24px" 
+      left="10px" 
+      right="10px"
+      pointerEvents="none" // textarea 입력 방해하지 않도록
+    >
+      <Box position="relative" pointerEvents="auto"> {/* 삭제 버튼만 클릭 가능하도록 */}
+        <AnnouncementEmbed
+          announcementId={selectedAnnouncement.id}
+          announcementTitle={selectedAnnouncement.title}
+          announcementSummary={selectedAnnouncement.summary}
+        />
+        <IconButton
+          aria-label="공지사항 제거"
+          size="sm"
+          variant="ghost"
+          onClick={() => setSelectedAnnouncement(null)}
+          color="gray.500"
+          _hover={{ color: 'red.500' }}
+          position="absolute"
+          top={2}
+          right={2}
+          bg="white"
+          boxShadow="sm"
+        >
+          <LuX size={16} />
+        </IconButton>
+      </Box>
+    </Box>
+  )}
+</Box>
+</Box>
 
         {/* 이미지 미리보기 */}
         {images.length > 0 && (
@@ -216,30 +266,6 @@ const CommunityPostNewPage = ({
             }))}
             onRemove={handleRemoveImage}
           />
-        )}
-
-        {/* 선택된 공지사항 표시 */}
-        {selectedAnnouncement && (
-          <Box position="relative">
-            <AnnouncementEmbed
-              announcementId={selectedAnnouncement.id}
-              announcementTitle={selectedAnnouncement.title}
-              announcementSummary={selectedAnnouncement.summary}
-            />
-            <IconButton
-              aria-label="공지사항 제거"
-              size="sm"
-              variant="ghost"
-              onClick={() => setSelectedAnnouncement(null)}
-              color="gray.500"
-              _hover={{ color: 'red.500' }}
-              position="absolute"
-              top={2}
-              right={2}
-            >
-              <LuX size={16} />
-            </IconButton>
-          </Box>
         )}
 
         {/* 하단: 첨부 옵션과 게시 버튼 */}
