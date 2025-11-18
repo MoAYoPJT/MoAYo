@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-@router.post("/", status_code=status.HTTP_201_CREATED, response_model=BookmarkCreateResponse)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=BookmarkCreateResponse)
 async def create_bookmark(
     announcement_id: int = Body(..., embed=True, description="북마크할 공지사항 ID"),
     db: AsyncSession = Depends(get_db),
@@ -101,7 +101,7 @@ async def delete_bookmarks_bulk(
     )
 
 
-@router.get("/", status_code=status.HTTP_200_OK, response_model=BookmarkListResponse)
+@router.get("", status_code=status.HTTP_200_OK, response_model=BookmarkListResponse)
 async def get_bookmarks(
     page: int = Query(1, ge=1, description="조회할 페이지(1부터)"),
     page_size: int = Query(10, ge=1, le=50, description="페이지 크기"),
