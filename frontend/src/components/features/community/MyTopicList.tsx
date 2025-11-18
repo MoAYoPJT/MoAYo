@@ -1,7 +1,7 @@
 import { Box, Text, VStack, Wrap, WrapItem, Image } from '@chakra-ui/react';
 import { Link } from 'react-router-dom';
 import type { CommunityTopicResponse } from '@/api/communityTopics';
-import { getTopicIconByName, getTopicNameById } from '@/constants/topics';
+import { getTopicIconById, getTopicNameById } from '@/constants/topics';
 
 interface MyTopicListProps {
   topics: CommunityTopicResponse[];
@@ -34,7 +34,7 @@ const MyTopicList = ({ topics }: MyTopicListProps) => {
                 _hover={{ transform: 'translateY(-4px)' }}
               >
                 <Image
-                  src={getTopicIconByName(topic.name)}
+                  src={getTopicIconById(topic.id)}
                   alt={topic.name}
                   w="96px"
                   h="96px"

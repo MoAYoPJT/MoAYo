@@ -40,6 +40,14 @@ export interface SearchFilterBarProps {
   searchMaxWidth?: string | { base?: string; md?: string };
   /** 지역 드롭다운 너비 */
   locationWidth?: string | { base?: string; md?: string };
+  /** 검색 타입 드롭다운 옵션 */
+  searchTypeOptions?: DropdownOption[];
+  /** 선택된 검색 타입 값 */
+  searchType?: string;
+  /** 검색 타입 변경 핸들러 */
+  onSearchTypeChange?: (searchType: string) => void;
+  /** 검색 타입 드롭다운 너비 */
+  searchTypeWidth?: string | { base?: string; md?: string };
   /** 검색 조건 초기화 핸들러 */
   onReset?: () => void;
 }
@@ -58,6 +66,10 @@ const SearchFilterBar = ({
   categoryWidth = { base: '40%', md: '200px' },
   searchMaxWidth = { base: '100%', md: '480px' },
   locationWidth = { base: '40%', md: '200px' },
+  searchTypeOptions,
+  searchType,
+  onSearchTypeChange,
+  searchTypeWidth = { base: '40%', md: '180px' },
   onReset,
 }: SearchFilterBarProps) => {
   const handleSearch = () => {
@@ -180,6 +192,39 @@ const SearchFilterBar = ({
               >
                 검색
               </BaseButton>
+            )}
+
+            {/* 검색 타입 드롭다운 */}
+            {searchTypeOptions && searchTypeOptions.length > 0 && (
+              <VStack align="stretch" gap={1} w={searchTypeWidth}>
+                <Text fontSize="xs" color="gray.600" fontWeight="medium">
+                  검색 타입
+                </Text>
+                <Dropdown
+                  options={searchTypeOptions}
+                  size="sm"
+                  value={searchType ? [searchType] : []}
+                  onValueChange={(details) => {
+                    if (onSearchTypeChange) {
+                      onSearchTypeChange(details.value[0] ?? '');
+                    }
+                  }}
+                  fullWidth
+                  controlProps={{
+                    h: '36px',
+                    bg: 'white',
+                    borderColor: 'gray.300',
+                    rounded: 'md',
+                    fontWeight: 'normal',
+                    _hover: { borderColor: 'gray.300', boxShadow: 'none' },
+                    _focus: { borderColor: 'gray.300', boxShadow: 'none' },
+                    _focusVisible: {
+                      borderColor: 'gray.300',
+                      boxShadow: 'none',
+                    },
+                  }}
+                />
+              </VStack>
             )}
 
             {/* 초기화 버튼 */}

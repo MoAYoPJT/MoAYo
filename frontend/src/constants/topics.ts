@@ -1,10 +1,15 @@
-import topicYouthJobIcon from '@/assets/imgs/topic/topic-youthjob.png';
-import topicFamilyIcon from '@/assets/imgs/topic/topic-family.png';
-import topicHealthIcon from '@/assets/imgs/topic/topic-health.png';
-import topicCultureFestivalIcon from '@/assets/imgs/topic/topic-culture_festival.png';
-import topicHousingIcon from '@/assets/imgs/topic/topic-housing.png';
-import topicTrafficIcon from '@/assets/imgs/topic/topic-traffic.png';
-import topicPetsIcon from '@/assets/imgs/topic/topic-pets.png';
+import topicYouthJobIcon from '@/assets/imgs/topic/youth_job.png';
+import topicFamilyIcon from '@/assets/imgs/topic/family.png';
+import topicHealthIcon from '@/assets/imgs/topic/health.png';
+import topicCultureFestivalIcon from '@/assets/imgs/topic/culture_festival.png';
+import topicHousingIcon from '@/assets/imgs/topic/housing.png';
+import topicTrafficIcon from '@/assets/imgs/topic/traffic.png';
+import topicPetsIcon from '@/assets/imgs/topic/pets.png';
+import topicEnvironmentIcon from '@/assets/imgs/topic/environment.png';
+import topicSmallBusinessIcon from '@/assets/imgs/topic/small_business.png';
+import topicVolunteerIcon from '@/assets/imgs/topic/volunteer.png';
+import topicGeneralInfoIcon from '@/assets/imgs/topic/general_info.png';
+import topicSportsIcon from '@/assets/imgs/topic/sports.png';
 
 export interface Topic {
   id: string;
@@ -54,12 +59,12 @@ const topicIconMap: Record<keyof typeof TOPIC_NAMES, string> = {
   CULTURE_FESTIVAL: topicCultureFestivalIcon,
   HOUSING: topicHousingIcon,
   TRAFFIC: topicTrafficIcon,
-  ENVIRONMENT: DEFAULT_TOPIC_ICON,
-  SMALL_BUSINESS: DEFAULT_TOPIC_ICON,
-  VOLUNTEER: DEFAULT_TOPIC_ICON,
-  GENERAL_INFO: DEFAULT_TOPIC_ICON,
+  ENVIRONMENT: topicEnvironmentIcon,
+  SMALL_BUSINESS: topicSmallBusinessIcon,
+  VOLUNTEER: topicVolunteerIcon,
+  GENERAL_INFO: topicGeneralInfoIcon,
   PETS: topicPetsIcon,
-  SPORTS: DEFAULT_TOPIC_ICON,
+  SPORTS: topicSportsIcon,
 };
 
 // 토픽 목록
@@ -153,4 +158,17 @@ export const getTopicIconByName = (topicName: string): string => {
   }
   const [topicId] = entry as [keyof typeof TOPIC_NAMES, string];
   return topicIconMap[topicId] ?? DEFAULT_TOPIC_ICON;
+};
+
+// 백엔드 숫자 ID로 토픽 아이콘 가져오기
+export const getTopicIconById = (topicId: number): string => {
+  // TOPIC_ID_MAP의 역매핑 생성
+  const idToTopicId = Object.entries(TOPIC_ID_MAP).find(
+    ([, id]) => id === topicId
+  );
+  if (!idToTopicId) {
+    return DEFAULT_TOPIC_ICON;
+  }
+  const [topicKey] = idToTopicId as [keyof typeof TOPIC_NAMES, number];
+  return topicIconMap[topicKey] ?? DEFAULT_TOPIC_ICON;
 };

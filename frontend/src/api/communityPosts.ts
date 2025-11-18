@@ -51,6 +51,15 @@ export interface GetCommunityPostsParams {
   topic_id?: number | string | Array<number | string> | null;
 }
 
+export interface SearchCommunityPostsParams {
+  find?: string;
+  page?: number;
+  page_size?: number;
+  topic_id?: number | null;
+  sort_by?: 'recent' | 'views' | 'likes' | 'comments';
+  search_type?: 'title' | 'content' | 'title_content';
+}
+
 export const getCommunityPosts = async ({
   page = 1,
   page_size = 10,
@@ -69,6 +78,35 @@ export const getCommunityPosts = async ({
 
   return await getRequest<CommunityPostsResponse>(
     `/community/posts?${params.toString()}`
+  );
+};
+
+/**
+ * 게시글 검색
+ * 백엔드 API: GET /api/community/posts/search
+ * @param params 검색 파라미터
+ * @returns 검색된 게시글 목록과 페이지네이션 메타데이터
+ */
+export const searchCommunityPosts = async ({
+  find = '',
+  page = 1,
+  page_size = 10,
+  topic_id,
+  sort_by = 'recent',
+  search_type = 'title_content',
+}: SearchCommunityPostsParams): Promise<CommunityPostsResponse> => {
+  const params = new URLSearchParams();
+  params.append('find', find);
+  params.append('page', String(page));
+  params.append('page_size', String(page_size));
+  params.append('sort_by', sort_by);
+  params.append('search_type', search_type);
+  if (topic_id !== undefined && topic_id !== null) {
+    params.append('topic_id', String(topic_id));
+  }
+
+  return await getRequest<CommunityPostsResponse>(
+    `/community/posts/search?${params.toString()}`
   );
 };
 
