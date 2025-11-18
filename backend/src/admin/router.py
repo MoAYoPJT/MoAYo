@@ -74,6 +74,7 @@ async def get_sites(
       - `page_size` (int): 한 페이지에 반환할 항목의 최대 수 (기본값: 10, 최대: 100).
     - `filters` (dict): 사이트 목록 필터링 관련 파라미터.
       - `is_active` (Optional[bool]): 사이트의 활성 상태로 필터링 (True: 활성, False: 비활성, None: 전체).
+      - `find` (Optional[str]): 검색어 (사이트명, URL에서 검색).
 
     **Returns**:
     - `schemas.SiteListResponse`: 조회된 사이트 목록과 페이지네이션 메타데이터.
@@ -89,14 +90,16 @@ async def get_sites(
     page = pagination["page"]
     page_size = pagination["page_size"]
     logger.info(
-        "사이트 목록 조회 API 호출: admin_user=%s, page=%d, page_size=%d, is_active=%s",
+        "사이트 목록 조회 API 호출: admin_user=%s, page=%d, page_size=%d, is_active=%s, find=%s",
         admin_user.username,
         page,
         page_size,
         filters["is_active"],
+        filters["find"],
     )
 
     is_active = filters["is_active"]
+    find = filters["find"]
 
     # 사이트 목록 조회
     sites = await service.get_sites(
@@ -104,10 +107,11 @@ async def get_sites(
         page=page,
         page_size=page_size,
         is_active=is_active,
+        find=find,
     )
 
     # 전체 개수 조회
-    total = await service.get_sites_count(db, is_active=is_active)
+    total = await service.get_sites_count(db, is_active=is_active, find=find)
 
     logger.info(f"사이트 목록 조회 API 완료: total={total}, returned={len(sites)}")
 
