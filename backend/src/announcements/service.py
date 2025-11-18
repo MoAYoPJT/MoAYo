@@ -110,11 +110,9 @@ def select_columns_for_list():
 def _build_search_filter(find: str, search_type: AnnouncementSearchType):
     """
     검색어와 검색 타입에 따라 필터 조건을 생성합니다.
-    
     Args:
         find: 검색어
         search_type: 검색할 필드 유형
-    
     Returns:
         SQLAlchemy 필터 조건
     """
@@ -176,7 +174,7 @@ async def fetch_latest_by_type(
         rows = (await db.execute(stmt)).mappings().all()
         logger.debug("DB 조회 완료: type=%s, 총 %d건", a_type.value, len(rows))
     except SQLAlchemyError:
-        logger.exception("DB 조회 중 오류: type=%s, a_type")
+        logger.exception("DB 조회 중 오류: type=%s", a_type.value)
         raise db_query_failed("데이터베이스 조회 중 오류가 발생했습니다.")
 
     # pydantic 모델로 변환하여 shape 고정
@@ -214,7 +212,6 @@ async def search_announcements(
 ) -> AnnouncementSearchResponse:
     """
     제목/본문/출처 조건에 따라 공지/행사 게시물을 검색한다.
-    
     Args:
         db: 데이터베이스 세션
         find: 검색어 (빈 문자열이면 검색어 필터 미적용)
@@ -228,7 +225,6 @@ async def search_announcements(
             - AnnouncementType.NOTICE: 공지사항만
             - AnnouncementType.FESTIVAL: 행사만
         region: 지역명 필터 (선택사항, 예: '서울특별시 성동구')
-    
     Returns:
         AnnouncementSearchResponse: 검색 결과와 페이지네이션 메타데이터
     """
@@ -399,8 +395,8 @@ async def get_notice(
         Announcement.announcement_type == AnnouncementType.NOTICE.value
     ).where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
 
-    if region_name:
-        count_stmt = count_stmt.where(Announcement.location == region_name)
+    if region_candidates:
+        count_stmt = count_stmt.where(Announcement.location.in_(region_candidates))
 
 
     # 목록 조회 (필요 컬럼만 선택, RegionCode 조인 없음)
@@ -510,8 +506,8 @@ async def get_festival(
     count_stmt = select(func.count()).where(
         Announcement.announcement_type == AnnouncementType.FESTIVAL.value
     ).where(Announcement.status == AnnouncementStatus.PUBLISHED.value)  # PUBLISHED만 조회
-    if region_name:
-        count_stmt = count_stmt.where(Announcement.location == region_name)
+    if region_candidates:
+        count_stmt = count_stmt.where(Announcement.location.in_(region_candidates))
 
     FESTIVAL_SELECT_COLUMNS = select_columns_for_festival_get()
 
