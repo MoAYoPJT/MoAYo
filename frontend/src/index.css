@@ -76,6 +76,20 @@ button:focus-visible {
   margin-top: 16px;
 }
 
+/* 메인 배너 Swiper pagination을 이미지 위에 배치 */
+.main-banner-swiper {
+  position: relative;
+}
+
+.main-banner-swiper .swiper-pagination {
+  position: absolute !important;
+  bottom: 16px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  margin-top: 0 !important;
+  z-index: 10 !important;
+}
+
 .swiper-pagination .swiper-pagination-bullet {
   background: #e2e8f0 !important;
   opacity: 1 !important;
@@ -85,7 +99,7 @@ button:focus-visible {
 }
 
 .swiper-pagination .swiper-pagination-bullet-active {
-  background: #268eff !important;
+  background: #ff6600 !important;
 }
 
 /* Swiper 네비게이션 버튼 숨기기 (커스텀 버튼 사용) */
@@ -96,5 +110,5 @@ button:focus-visible {
 
 /* Swiper Thumbs 커스텀 스타일 */
 .swiper-slide-thumb-active {
-  border-color: #268eff !important;
+  border-color: #ff6600 !important;
 }

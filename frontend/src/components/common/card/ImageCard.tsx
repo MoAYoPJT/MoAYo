@@ -109,7 +109,7 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
           src={resolvedImageUrl}
           alt={imageAlt}
           width="100%"
-          height="200px"
+          height={{ base: '260px', md: '300px' }}
           objectFit="cover"
           onError={(event) => {
             event.currentTarget.src = defaultFestivalImage;

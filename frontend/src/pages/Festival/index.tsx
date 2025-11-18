@@ -20,7 +20,7 @@ import { CATEGORY_KEYWORD_MAP, SORT_OPTIONS } from '@/constants/announcements';
 import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
 import ListHeader from '@/components/common/listheader/ListHeader';
 import regionsData from '@/constants/regions.json';
-import { isCancelledFestival } from '@/utils/dateUtils';
+import { formatFestivalPeriod } from '@/utils/dateUtils';
 
 const FestivalListPage = () => {
   const navigate = useNavigate();
@@ -134,33 +134,6 @@ const FestivalListPage = () => {
     // CATEGORY_KEYWORD_MAP은 정적 상수이므로 의존성에서 제외
   }, [useMockAPI, currentPage, location, submittedKeyword, sortBy, category]);
 
-  const formatDate = (isoDate: string): string => {
-    const date = new Date(isoDate);
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}.${m}.${d}`;
-  };
-
-  // 축제 기간 포맷팅 함수
-  const formatFestivalPeriod = (
-    startAt: string | null | undefined,
-    endAt: string | null | undefined
-  ): string => {
-    if (!startAt || !endAt) {
-      return '';
-    }
-    
-    // 취소된 축제 확인
-    if (isCancelledFestival(startAt)) {
-      return '';
-    }
-    
-    const startDate = formatDate(startAt);
-    const endDate = formatDate(endAt);
-    return `${startDate} ~ ${endDate}`;
-  };
-
   // 검색 조건 초기화 핸들러
   const handleReset = () => {
     setKeyword('');
@@ -249,7 +222,7 @@ const FestivalListPage = () => {
               <AnnouncementCard
                 title={f.title}
                 content={f.summary}
-                date={formatFestivalPeriod(f.start_at, f.end_at)}
+                date={formatFestivalPeriod(f.start_at, f.end_at, f.posted_at)}
                 source={f.location}
                 thumbnailUrl={f.thumbnail_url || ''}
                 onClick={() => navigate(`/festival/${f.id}`)}

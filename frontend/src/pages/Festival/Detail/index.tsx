@@ -16,7 +16,7 @@ import BaseButton from '@/components/common/basebutton/BaseButton';
 import { getAnnouncementDetailMock, type MainItem } from '@/mocks/api';
 import { getAnnouncementDetail } from '@/api/announcements';
 import { getSourceNameFromUrl } from '@/utils/sourceUtils';
-import { isCancelledFestival } from '@/utils/dateUtils';
+import { formatFestivalPeriod } from '@/utils/dateUtils';
 
 export interface FestivalDetailPageProps {
   // 기본 정보
@@ -133,39 +133,13 @@ const FestivalDetailPage = () => {
     return null;
   }
 
-  // 축제 기간 포맷팅 함수
-  const formatDate = (isoDate: string | null): string => {
-    if (!isoDate) return '';
-    const date = new Date(isoDate);
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}.${m}.${d}`;
-  };
-
-  const formatFestivalPeriod = (
-    startAt: string | null | undefined,
-    endAt: string | null | undefined
-  ): string => {
-    if (!startAt || !endAt) {
-      return '-';
-    }
-    
-    // 취소된 축제 확인
-    if (isCancelledFestival(startAt)) {
-      return '-';
-    }
-    
-    const startDate = formatDate(startAt);
-    const endDate = formatDate(endAt);
-    return `${startDate} ~ ${endDate}`;
-  };
-
   // 축제 기간 표시 (null이면 "-" 표시)
-  const displayDate = formatFestivalPeriod(
-    festivalData.start_at,
-    festivalData.end_at
-  );
+  const displayDate =
+    formatFestivalPeriod(
+      festivalData.start_at,
+      festivalData.end_at,
+      festivalData.posted_at
+    ) || '-';
 
   const detailProps: FestivalDetailPageProps = {
     id: festivalData.id,
