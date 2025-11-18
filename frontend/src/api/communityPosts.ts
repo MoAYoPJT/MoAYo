@@ -138,7 +138,7 @@ export interface UpdateCommunityPostParams {
   topic_id?: number;
   title?: string;
   content?: string;
-  announcement_id?: number | null;
+  announcement_id?: number;
   insert_files?: File[];
   delete_files?: number[];
 }
@@ -165,12 +165,8 @@ export const updateCommunityPost = async (
   if (params.content !== undefined) {
     formData.append('content', params.content);
   }
-  if (params.announcement_id !== undefined) {
-    if (params.announcement_id === null) {
-      formData.append('announcement_id', '');
-    } else {
-      formData.append('announcement_id', String(params.announcement_id));
-    }
+  if (params.announcement_id !== undefined && params.announcement_id !== null) {
+    formData.append('announcement_id', String(params.announcement_id));
   }
 
   // 파일 추가
