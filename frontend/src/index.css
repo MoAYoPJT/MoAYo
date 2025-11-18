@@ -83,7 +83,7 @@ button:focus-visible {
 
 .main-banner-swiper .swiper-pagination {
   position: absolute !important;
-  bottom: 24px !important;
+  bottom: 16px !important;
   left: 50% !important;
   transform: translateX(-50%) !important;
   margin-top: 0 !important;
