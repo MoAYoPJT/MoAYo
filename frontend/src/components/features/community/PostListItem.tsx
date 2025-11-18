@@ -221,8 +221,8 @@ const PostListItemComponent = ({
           {hasAnnouncement && (
             <AnnouncementEmbed
               announcementId={announcementId}
-              announcementTitle={announcementTitle}
-              announcementSummary={announcementSummary}
+              announcementTitle={announcementTitle || ''}
+              announcementSummary={announcementSummary ?? undefined}
               onClick={onAnnouncementClick}
               disableLink={true}
             />
