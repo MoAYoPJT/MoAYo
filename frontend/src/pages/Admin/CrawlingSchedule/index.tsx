@@ -1,22 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box,
   Container,
   VStack,
-  HStack,
   Text,
   Card,
-  Table,
-  Badge,
+  Grid,
   Spinner,
   Flex,
   Heading,
-  Switch,
-  Input,
-  NativeSelect,
-  IconButton,
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
+import TimeInput from '@/components/common/input/TimeInput';
 import { toaster } from '@/components/ui/toaster';
 import {
   getCrawlingSchedules,
@@ -24,7 +19,7 @@ import {
   type CrawlingScheduleItem,
   type CrawlingScheduleUpdateRequest,
 } from '@/api/crawling';
-import { LuPlus, LuTrash2, LuSave } from 'react-icons/lu';
+import { LuSave } from 'react-icons/lu';
 
 const CrawlingSchedulePage = () => {
   const [schedules, setSchedules] = useState<CrawlingScheduleItem[]>([]);
@@ -51,61 +46,17 @@ const CrawlingSchedulePage = () => {
     }
   };
 
-  const handleAddSchedule = () => {
-    setSchedules([
-      ...schedules,
-      {
-        region_pattern: '',
-        hour: 0,
-        minute: 0,
-        enabled: true,
-      },
-    ]);
-  };
-
-  const handleDeleteSchedule = (index: number) => {
-    setSchedules(schedules.filter((_, i) => i !== index));
-  };
-
-  const handleUpdateSchedule = (
-    index: number,
-    field: keyof CrawlingScheduleItem,
-    value: string | number | boolean
-  ) => {
+  const handleUpdateTime = (index: number, hour: number, minute: number) => {
     const updated = [...schedules];
     updated[index] = {
       ...updated[index],
-      [field]: value,
+      hour,
+      minute,
     };
     setSchedules(updated);
   };
 
   const handleSave = async () => {
-    // 유효성 검사
-    for (const schedule of schedules) {
-      if (!schedule.region_pattern.trim()) {
-        toaster.error({
-          title: '오류',
-          description: '지역 패턴을 입력해주세요.',
-        });
-        return;
-      }
-      if (schedule.hour < 0 || schedule.hour > 23) {
-        toaster.error({
-          title: '오류',
-          description: '시간은 0-23 사이의 값이어야 합니다.',
-        });
-        return;
-      }
-      if (schedule.minute < 0 || schedule.minute > 59) {
-        toaster.error({
-          title: '오류',
-          description: '분은 0-59 사이의 값이어야 합니다.',
-        });
-        return;
-      }
-    }
-
     setSaving(true);
     try {
       const request: CrawlingScheduleUpdateRequest = {
@@ -130,151 +81,111 @@ const CrawlingSchedulePage = () => {
 
   if (loading) {
     return (
-      <Container maxW="container.xl" py={8}>
-        <Flex justify="center" align="center" minH="400px">
-          <Spinner size="xl" />
-        </Flex>
-      </Container>
+      <Box
+        minH="100vh"
+        bg="gray.50"
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+      >
+        <VStack gap="4">
+          <Spinner size="xl" color="blue.600" />
+          <Text color="gray.600">로딩 중...</Text>
+        </VStack>
+      </Box>
     );
   }
 
   return (
-    <Container maxW="container.xl" py={8}>
-      <VStack align="stretch" gap={6}>
-        {/* 헤더 */}
-        <Flex justify="space-between" align="center">
-          <Heading size="lg">크롤링 스케줄 관리</Heading>
-          <HStack gap={2}>
+    <Box minH="100vh" bg="gray.50" p={{ base: '4', md: '6' }}>
+      <Container maxW="7xl">
+        <VStack align="stretch" gap={6}>
+          {/* 헤더 */}
+          <Flex justify="space-between" align="center">
+            <Heading fontSize="xl" fontWeight="bold">
+              크롤링 스케줄 관리
+            </Heading>
             <BaseButton
-              leftIcon={<LuPlus />}
-              onClick={handleAddSchedule}
-              variant="outline"
-            >
-              스케줄 추가
-            </BaseButton>
-            <BaseButton
-              leftIcon={<LuSave />}
               onClick={handleSave}
-              isLoading={saving}
+              loading={saving}
               loadingText="저장 중..."
+              w="auto"
             >
-              저장
+              <LuSave /> 저장
             </BaseButton>
-          </HStack>
-        </Flex>
+          </Flex>
 
-        {/* 스케줄 테이블 */}
-        <Card>
-          <Table.Root>
-            <Table.Header>
-              <Table.Row>
-                <Table.ColumnHeader>지역 패턴</Table.ColumnHeader>
-                <Table.ColumnHeader>시간</Table.ColumnHeader>
-                <Table.ColumnHeader>분</Table.ColumnHeader>
-                <Table.ColumnHeader>활성화</Table.ColumnHeader>
-                <Table.ColumnHeader>작업</Table.ColumnHeader>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {schedules.length === 0 ? (
-                <Table.Row>
-                  <Table.Cell colSpan={5} textAlign="center" py={8}>
-                    <Text color="gray.500">등록된 스케줄이 없습니다.</Text>
-                  </Table.Cell>
-                </Table.Row>
-              ) : (
-                schedules.map((schedule, index) => (
-                  <Table.Row key={index}>
-                    <Table.Cell>
-                      <Input
-                        value={schedule.region_pattern}
-                        onChange={(e) =>
-                          handleUpdateSchedule(
-                            index,
-                            'region_pattern',
-                            e.target.value
-                          )
+          {/* 스케줄 카드 그리드 */}
+          {schedules.length === 0 ? (
+            <Card.Root variant="elevated">
+              <Box textAlign="center" py="12" color="gray.500">
+                등록된 스케줄이 없습니다.
+              </Box>
+            </Card.Root>
+          ) : (
+            <Grid
+              templateColumns={{
+                base: 'repeat(2, 1fr)',
+                md: 'repeat(3, 1fr)',
+                lg: 'repeat(4, 1fr)',
+                xl: 'repeat(4, 1fr)',
+              }}
+              gap={10}
+            >
+              {schedules.map((schedule, index) => (
+                <Card.Root
+                  key={index}
+                  variant="elevated"
+                  p={3}
+                  _hover={{ shadow: 'lg', transform: 'translateY(-2px)' }}
+                  transition="all 0.2s"
+                >
+                  <VStack gap={3} align="stretch">
+                    {/* 지역 이름 - 카드 제목 */}
+                    <Box
+                      display="flex"
+                      alignItems="center"
+                      justifyContent="center"
+                      pb={2}
+                      borderBottom="1px solid"
+                      borderColor="gray.300"
+                    >
+                      <Text
+                        fontWeight="bold"
+                        fontSize={{ base: 'lg', md: 'xl' }}
+                        color="gray.800"
+                        textAlign="center"
+                      >
+                        {schedule.region_pattern}
+                      </Text>
+                    </Box>
+                    {/* 시간 입력 */}
+                    <Box
+                      display="flex"
+                      alignItems="center"
+                      justifyContent="center"
+                      pt={2}
+                    >
+                      <TimeInput
+                        hour={schedule.hour}
+                        minute={schedule.minute}
+                        onHourChange={(hour) =>
+                          handleUpdateTime(index, hour, schedule.minute)
                         }
-                        placeholder="예: 서울"
-                        size="sm"
-                      />
-                    </Table.Cell>
-                    <Table.Cell>
-                      <NativeSelect.Root size="sm">
-                        <NativeSelect.Field
-                          value={schedule.hour.toString()}
-                          onChange={(e) =>
-                            handleUpdateSchedule(
-                              index,
-                              'hour',
-                              parseInt(e.target.value)
-                            )
-                          }
-                        >
-                          {Array.from({ length: 24 }, (_, i) => (
-                            <option key={i} value={i.toString()}>
-                              {i.toString().padStart(2, '0')}시
-                            </option>
-                          ))}
-                        </NativeSelect.Field>
-                      </NativeSelect.Root>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <NativeSelect.Root size="sm">
-                        <NativeSelect.Field
-                          value={schedule.minute.toString()}
-                          onChange={(e) =>
-                            handleUpdateSchedule(
-                              index,
-                              'minute',
-                              parseInt(e.target.value)
-                            )
-                          }
-                        >
-                          {Array.from({ length: 60 }, (_, i) => (
-                            <option key={i} value={i.toString()}>
-                              {i.toString().padStart(2, '0')}분
-                            </option>
-                          ))}
-                        </NativeSelect.Field>
-                      </NativeSelect.Root>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <Switch
-                        checked={schedule.enabled}
-                        onCheckedChange={(e) =>
-                          handleUpdateSchedule(index, 'enabled', e.checked)
+                        onMinuteChange={(minute) =>
+                          handleUpdateTime(index, schedule.hour, minute)
                         }
                       />
-                    </Table.Cell>
-                    <Table.Cell>
-                      <IconButton
-                        aria-label="삭제"
-                        icon={<LuTrash2 />}
-                        variant="ghost"
-                        colorScheme="red"
-                        onClick={() => handleDeleteSchedule(index)}
-                      />
-                    </Table.Cell>
-                  </Table.Row>
-                ))
-              )}
-            </Table.Body>
-          </Table.Root>
-        </Card>
-
-        {/* 안내 메시지 */}
-        <Box p={4} bg="blue.50" borderRadius="md">
-          <Text fontSize="sm" color="gray.700">
-            <strong>안내:</strong> 크롤링 스케줄은 지역 패턴별로 설정할 수 있습니다.
-            시간과 분을 설정하여 해당 지역의 크롤링이 실행될 시각을 지정하세요.
-            활성화된 스케줄만 실행됩니다.
-          </Text>
-        </Box>
-      </VStack>
-    </Container>
+                    </Box>
+                  </VStack>
+                </Card.Root>
+              ))}
+            </Grid>
+          )}
+        </VStack>
+      </Container>
+    </Box>
   );
 };
 
 export default CrawlingSchedulePage;
-

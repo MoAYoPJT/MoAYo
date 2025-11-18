@@ -107,10 +107,7 @@ const AdminSidebar = () => {
                 <Drawer.Body p="4" display="flex" flexDirection="column" minH="0">
                   <VStack align="stretch" gap="3" flex="1">
                     {navItems.map((item) => {
-                      const isActive =
-                        item.path === '/admin'
-                          ? location.pathname === '/admin'
-                          : location.pathname.startsWith(item.path);
+                      const isActive = location.pathname === item.path;
                       return (
                         <Link
                           to={item.path}
@@ -198,10 +195,7 @@ const AdminSidebar = () => {
         {/* 네비게이션 메뉴 */}
         <VStack align="stretch" gap="3" flex="1">
           {navItems.map((item) => {
-            const isActive =
-              item.path === '/admin'
-                ? location.pathname === '/admin'
-                : location.pathname.startsWith(item.path);
+            const isActive = location.pathname === item.path;
             return (
               <Link to={item.path} key={item.path}>
                 <Flex
