@@ -408,25 +408,47 @@
 ## 파일 구조
 
 ```
-backend/src/crawling/
-├── service.py                          # 메인 서비스 (파이프라인 오케스트레이션)
-├── service_single_site.py              # 단일 사이트 크롤링
-├── router.py                           # API 라우터
-├── db_service.py                       # DB 저장 서비스 (중복 체크 포함)
-├── job_logger.py                       # 작업 로깅
-├── rule_sync.py                        # 규칙 동기화
-├── content_extractor_with_rules.py     # 목록 페이지 크롤링
-├── main_content_extractor_with_rules.py # 상세 페이지 크롤링
-├── crawl_rule_parser.py                # 규칙 파서
-├── config.py                           # 설정
-├── models.py                           # crawl_jobs, crawl_logs 모델
-├── rules/                              # JSON 규칙 파일
-│   ├── crawl_rule_seoul_example.json
-│   ├── crawl_rule_gangnam_example.json
-│   └── crawl_rule_seongdong_example.json
-└── data/                               # 크롤링 결과 (사이트별)
-    ├── extracted_contents_{site}.json
-    └── extracted_contents_with_content_{site}.json
+backend/src/
+├── crawling/                           # 크롤링 시스템
+│   ├── service.py                      # 메인 서비스 (파이프라인 오케스트레이션)
+│   ├── service_single_site.py          # 단일 사이트 크롤링
+│   ├── router.py                       # API 라우터
+│   ├── db_service.py                   # DB 저장 서비스 (중복 체크 포함)
+│   ├── job_logger.py                   # 작업 로깅
+│   ├── rule_sync.py                    # 규칙 동기화
+│   ├── content_extractor_with_rules.py # 목록 페이지 크롤링
+│   ├── main_content_extractor_with_rules.py # 상세 페이지 크롤링
+│   ├── crawl_rule_parser.py            # 규칙 파서
+│   ├── config.py                       # 설정
+│   ├── models.py                       # crawl_jobs, crawl_logs 모델
+│   ├── festival_crawler.py             # 축제 크롤러
+│   ├── scheduler_service.py            # 스케줄러 서비스
+│   ├── scheduler.py                    # 스케줄러
+│   ├── schedules.json                  # 스케줄 설정
+│   ├── rules/                          # JSON 규칙 파일
+│   │   ├── crawl_rule_seoul_example.json
+│   │   ├── crawl_rule_gangnam_example.json
+│   │   └── crawl_rule_seongdong_example.json
+│   └── data/                           # 크롤링 결과 (사이트별)
+│       ├── extracted_contents_{site}.json
+│       └── extracted_contents_with_content_{site}.json
+│
+└── admin/                              # 관리자 시스템
+    ├── router.py                       # 관리자 API 라우터
+    │   ├── /site                       # 사이트 관리
+    │   ├── /crawl-rule/generate        # 크롤링 룰 자동 생성
+    │   ├── /crawl-rule/callback        # n8n 콜백
+    │   └── /crawl-logs                 # 크롤링 로그 조회
+    ├── service.py                      # 관리자 서비스
+    │   ├── trigger_n8n_crawl_rule_generation()  # n8n 워크플로우 트리거
+    │   └── update_crawl_rule_from_n8n()         # 크롤링 룰 업데이트
+    ├── config.py                       # 관리자 설정 (n8n 설정 포함)
+    ├── schemas.py                      # 관리자 스키마
+    ├── models.py                       # 관리자 모델
+    └── dependencies.py                 # 의존성 (페이지네이션, 필터 등)
+
+docs/
+└── n8n_crawl_rule_workflow.md          # n8n 워크플로우 상세 문서
 ```
 
 ## 특징
@@ -465,6 +487,233 @@ S3_BASE_URL=...                        # 선택사항
 6. ✅ **local_sites.csv 미사용**: 모든 사이트 정보는 DB에서 조회
 7. ✅ **축제 크롤링 통합**: 전국 축제 데이터를 지역별로 크롤링하는 시스템 추가
 8. ✅ **지역별 개별 작업**: 각 지역마다 개별 `crawl_job` 생성하여 로깅
+9. ✅ **n8n 크롤링 룰 자동 생성**: 관리자 페이지에서 n8n 워크플로우를 통해 크롤링 룰 자동 생성 기능 추가
+
+---
+
+# n8n 크롤링 룰 자동 생성 시스템
+
+## 개요
+
+관리자 페이지에서 크롤링 룰을 수동으로 작성하는 대신, n8n 워크플로우를 통해 목록 페이지와 상세 페이지를 자동으로 분석하여 크롤링 룰을 생성하는 시스템입니다.
+
+## 전체 흐름도
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  관리자 페이지에서 "크롤링 룰 자동 생성" 버튼 클릭                │
+│  (frontend/src/pages/Admin/Crawling/index.tsx)                  │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  [1단계] API 호출: POST /api/admin/crawl-rule/generate          │
+│  (backend/src/admin/router.py)                                  │
+│                                                                   │
+│  요청 데이터:                                                    │
+│  {                                                               │
+│    "crawling_site_id": 123,                                      │
+│    "list_url": "https://example.com/list",                      │
+│    "max_items": 5                                                │
+│  }                                                               │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  [2단계] n8n 웹훅 호출                                           │
+│  (backend/src/admin/service.py)                                 │
+│                                                                   │
+│  • config.N8N_WEBHOOK_URL로 POST 요청                           │
+│  • 웹훅 페이로드:                                                │
+│    {                                                             │
+│      "crawling_site_id": 123,                                    │
+│      "list_url": "https://example.com/list",                    │
+│      "max_items": 5,                                             │
+│      "site_name": "서울시청",                                    │
+│      "callback_url": "https://k13s301.p.ssafy.io/api/admin/     │
+│                      crawl-rule/callback"                        │
+│    }                                                             │
+│  • 응답: { "workflow_id": "abc123" }                            │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  [3단계] n8n 워크플로우 실행                                     │
+│  (n8n 워크플로우)                                                │
+│                                                                   │
+│  1. 목록 페이지 크롤링 (HTTP Request)                           │
+│  2. HTML 파싱 (목록 항목 추출)                                   │
+│  3. 각 항목별 상세 페이지 크롤링 (Loop)                          │
+│  4. HTML 파싱 (상세 페이지 데이터 추출)                          │
+│  5. AI API 호출 (크롤링 룰 생성)                                 │
+│  6. 백엔드 콜백 호출 (생성된 룰 전송)                            │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  [4단계] 콜백 API: POST /api/admin/crawl-rule/callback          │
+│  (backend/src/admin/router.py)                                  │
+│                                                                   │
+│  요청 데이터:                                                    │
+│  {                                                               │
+│    "crawling_site_id": 123,                                      │
+│    "crawl_rule_json": {                                          │
+│      "list_page": {...},                                         │
+│      "detail_page": {...},                                       │
+│      "pagination": {...}                                         │
+│    },                                                             │
+│    "status": "success"                                           │
+│  }                                                               │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  [5단계] DB 업데이트                                             │
+│  (backend/src/admin/service.py)                                 │
+│                                                                   │
+│  • crawling_sites.crawl_rule_json 업데이트                      │
+│  • 업데이트된 사이트 정보 반환                                   │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+## 주요 컴포넌트
+
+### 1. 관리자 API 엔드포인트
+
+#### 크롤링 룰 자동 생성
+
+- **경로**: `POST /api/admin/crawl-rule/generate`
+- **파일**: `backend/src/admin/router.py`
+- **인증**: 관리자 전용
+- **요청 스키마**: `GenerateCrawlRuleRequest`
+  - `crawling_site_id` (int): 크롤링 대상 사이트 ID
+  - `list_url` (str): 목록 페이지 URL
+  - `max_items` (Optional[int]): 크롤링할 최대 항목 수 (기본값: 5, 최대: 20)
+- **응답 스키마**: `GenerateCrawlRuleResponse`
+  - `success` (bool): 성공 여부
+  - `message` (str): 응답 메시지
+  - `workflow_id` (Optional[str]): n8n 워크플로우 실행 ID
+
+#### 크롤링 룰 업데이트 콜백
+
+- **경로**: `POST /api/admin/crawl-rule/callback`
+- **파일**: `backend/src/admin/router.py`
+- **인증**: 불필요 (n8n에서만 호출, 내부 네트워크)
+- **요청 스키마**: `UpdateCrawlRuleRequest`
+  - `crawling_site_id` (int): 크롤링 대상 사이트 ID
+  - `crawl_rule_json` (Dict): 생성된 크롤링 룰 JSON
+  - `status` (str): 상태 (success/failed)
+  - `error_message` (Optional[str]): 에러 메시지 (실패 시)
+
+### 2. n8n 워크플로우 트리거 서비스
+
+- **파일**: `backend/src/admin/service.py`
+- **함수**: `trigger_n8n_crawl_rule_generation()`
+- **역할**:
+  - 크롤링 사이트 존재 확인
+  - n8n 웹훅 호출
+  - 워크플로우 트리거 결과 반환
+
+### 3. 크롤링 룰 업데이트 서비스
+
+- **파일**: `backend/src/admin/service.py`
+- **함수**: `update_crawl_rule_from_n8n()`
+- **역할**:
+  - n8n에서 생성된 크롤링 룰을 DB에 저장
+  - 크롤링 사이트의 `crawl_rule_json` 필드 업데이트
+
+### 4. n8n 설정
+
+- **파일**: `backend/src/admin/config.py`
+- **환경 변수 우선순위**:
+  - `N8N_WEBHOOK_URL`: 명시적 웹훅 URL (최우선)
+  - `WEBHOOK_URL`: 기존 env 변수 활용 (그대로 사용)
+  - `N8N_EDITOR_BASE_URL`: 기본 n8n URL (경로 추가)
+  - 기본값: `http://n8n:5678/webhook/generate-crawl-rule` (개발 환경)
+- **백엔드 기본 URL**:
+  - `BACKEND_BASE_URL`: 명시적 백엔드 URL
+  - `VITE_BASE_URL`: 기존 env 변수 활용
+  - 기본값: `http://backend:8000` (개발 환경)
+
+## n8n 워크플로우 구조
+
+자세한 내용은 `docs/n8n_crawl_rule_workflow.md` 참조
+
+### 주요 단계
+
+1. **Webhook 트리거**: 백엔드에서 웹훅 호출 수신
+2. **목록 페이지 크롤링**: HTTP Request로 목록 페이지 가져오기
+3. **HTML 파싱**: 목록 항목 추출 (제목, URL, 날짜)
+4. **상세 페이지 크롤링**: 각 항목별로 상세 페이지 크롤링 (Loop)
+5. **HTML 파싱**: 상세 페이지 데이터 추출 (제목, 본문, 첨부파일 등)
+6. **AI API 호출**: 수집한 데이터를 기반으로 크롤링 룰 생성
+7. **백엔드 콜백**: 생성된 룰을 백엔드로 전송
+
+## 환경 변수 설정
+
+### 개발 환경
+
+```env
+# n8n 설정 (선택사항, 기본값 사용 가능)
+N8N_WEBHOOK_URL=http://n8n:5678/webhook/generate-crawl-rule
+BACKEND_BASE_URL=http://backend:8000
+N8N_TIMEOUT_SECONDS=300
+```
+
+### 프로덕션 환경
+
+```env
+# 기존 env 변수 활용 (추가 설정 불필요)
+WEBHOOK_URL=https://k13s301.p.ssafy.io/n8n/
+VITE_BASE_URL=https://k13s301.p.ssafy.io
+
+# 또는 명시적 설정
+N8N_WEBHOOK_URL=https://k13s301.p.ssafy.io/n8n/webhook/generate-crawl-rule
+BACKEND_BASE_URL=https://k13s301.p.ssafy.io
+N8N_TIMEOUT_SECONDS=300
+```
+
+## 사용 방법
+
+### 1. 관리자 페이지에서 사용
+
+1. 관리자 페이지 → 크롤링 사이트 관리
+2. 크롤링 룰을 생성할 사이트 선택
+3. "크롤링 룰 자동 생성" 버튼 클릭
+4. 목록 페이지 URL 입력
+5. 최대 항목 수 설정 (기본값: 5)
+6. 생성 버튼 클릭
+7. n8n 워크플로우 실행 완료 대기
+8. 생성된 크롤링 룰이 자동으로 DB에 저장됨
+
+### 2. API 직접 호출
+
+```bash
+curl -X POST "https://k13s301.p.ssafy.io/api/admin/crawl-rule/generate" \
+  -H "Authorization: Bearer {admin_token}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "crawling_site_id": 123,
+    "list_url": "https://example.com/list",
+    "max_items": 5
+  }'
+```
+
+## 특징
+
+1. **자동화**: 수동으로 크롤링 룰을 작성할 필요 없음
+2. **AI 기반**: AI API를 통해 최적의 크롤링 룰 생성
+3. **비동기 처리**: n8n 워크플로우가 백그라운드에서 실행
+4. **콜백 기반**: 생성 완료 시 자동으로 DB 업데이트
+5. **에러 처리**: 워크플로우 실패 시 에러 메시지 기록
+6. **환경 변수 활용**: 기존 env 변수를 그대로 활용하여 설정 간소화
+
+## 제한사항
+
+- 최대 항목 수: 20개 (너무 많은 항목은 처리 시간 증가)
+- 타임아웃: 5분 (N8N_TIMEOUT_SECONDS)
+- n8n 워크플로우가 정상적으로 설정되어 있어야 함
+- AI API 키가 n8n 워크플로우에 설정되어 있어야 함
 
 ---
 
