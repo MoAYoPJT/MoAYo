@@ -10,6 +10,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from ..models import Post, Comment
 from ...auth.models import User
+from ...aws.s3_service import generate_presigned_url
 from ..schemas import (
     CommentCreate, CommentUpdate, CommentResponse, CommentListResponse, SimpleMessage
 )
@@ -212,6 +213,15 @@ async def _build_comment_response(comment: Comment, user_id: Optional[int] = Non
     if user_id and hasattr(comment, 'likes'):
         is_liked = any(like.user_id == user_id for like in comment.likes)
 
+    # 프로필 이미지 Presigned URL 생성
+    profile_image_url = None
+    if comment.user.profile_image and comment.user.profile_image.image_url:
+        try:
+            profile_image_url = await generate_presigned_url(comment.user.profile_image.image_url, expiration=3600)
+        except Exception as e:
+            logger.warning(f"프로필 이미지 Presigned URL 생성 실패: {comment.user.profile_image.image_url} - {str(e)}")
+            profile_image_url = None
+
     return CommentResponse(
         id=comment.id,
         post_id=comment.post_id,
@@ -222,7 +232,7 @@ async def _build_comment_response(comment: Comment, user_id: Optional[int] = Non
         parent_comment_id=comment.parent_comment_id,
         is_liked=is_liked,
         username=comment.user.username,
-        profile_image_url=comment.user.profile_image.image_url if comment.user.profile_image else None,
+        profile_image_url=profile_image_url,
         experience_level=comment.user.experience_level,
         reliability_score=comment.user.reliability_score,
         replies=replies

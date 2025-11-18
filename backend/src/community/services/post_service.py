@@ -509,6 +509,15 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
     if current_user_id and hasattr(post, 'likes'):
         is_liked = any(like.user_id == current_user_id for like in post.likes)
 
+    # 프로필 이미지 Presigned URL 생성
+    profile_image_url = None
+    if post.user.profile_image and post.user.profile_image.image_url:
+        try:
+            profile_image_url = await generate_presigned_url(post.user.profile_image.image_url, expiration=3600)
+        except Exception as e:
+            logger.warning(f"프로필 이미지 Presigned URL 생성 실패: {post.user.profile_image.image_url} - {str(e)}")
+            profile_image_url = None
+
     return PostResponse(
         id=post.id,
         topic_id=post.topic_id,
@@ -524,7 +533,7 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
         is_edited=post.is_edited,
         is_liked=is_liked,
         username=post.user.username,
-        profile_image_url=post.user.profile_image.image_url if post.user.profile_image else None,
+        profile_image_url=profile_image_url,
         experience_level=post.user.experience_level,
         reliability_score=post.user.reliability_score,
         topic_name=post.topic.name,
