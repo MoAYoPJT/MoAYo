@@ -153,11 +153,38 @@ const SearchFilterBar = ({
               </VStack>
             )}
 
+            {/* 검색 타입 드롭다운 */}
+            {searchTypeOptions && searchTypeOptions.length > 0 && (
+              <VStack align="stretch" gap={1} w={searchTypeWidth}>
+                <Dropdown
+                  options={searchTypeOptions}
+                  size="sm"
+                  value={searchType ? [searchType] : []}
+                  onValueChange={(details) => {
+                    if (onSearchTypeChange) {
+                      onSearchTypeChange(details.value[0] ?? '');
+                    }
+                  }}
+                  fullWidth
+                  controlProps={{
+                    h: '36px',
+                    bg: 'white',
+                    borderColor: 'gray.300',
+                    rounded: 'md',
+                    fontWeight: 'normal',
+                    _hover: { borderColor: 'gray.300', boxShadow: 'none' },
+                    _focus: { borderColor: 'gray.300', boxShadow: 'none' },
+                    _focusVisible: {
+                      borderColor: 'gray.300',
+                      boxShadow: 'none',
+                    },
+                  }}
+                />
+              </VStack>
+            )}
+
             {/* 검색 인풋 */}
             <VStack align="stretch" gap={1}>
-              <Text fontSize="xs" color="gray.600" fontWeight="medium">
-                검색
-              </Text>
               <InputGroup
                 maxW={searchMaxWidth}
                 startElement={
@@ -192,39 +219,6 @@ const SearchFilterBar = ({
               >
                 검색
               </BaseButton>
-            )}
-
-            {/* 검색 타입 드롭다운 */}
-            {searchTypeOptions && searchTypeOptions.length > 0 && (
-              <VStack align="stretch" gap={1} w={searchTypeWidth}>
-                <Text fontSize="xs" color="gray.600" fontWeight="medium">
-                  검색 타입
-                </Text>
-                <Dropdown
-                  options={searchTypeOptions}
-                  size="sm"
-                  value={searchType ? [searchType] : []}
-                  onValueChange={(details) => {
-                    if (onSearchTypeChange) {
-                      onSearchTypeChange(details.value[0] ?? '');
-                    }
-                  }}
-                  fullWidth
-                  controlProps={{
-                    h: '36px',
-                    bg: 'white',
-                    borderColor: 'gray.300',
-                    rounded: 'md',
-                    fontWeight: 'normal',
-                    _hover: { borderColor: 'gray.300', boxShadow: 'none' },
-                    _focus: { borderColor: 'gray.300', boxShadow: 'none' },
-                    _focusVisible: {
-                      borderColor: 'gray.300',
-                      boxShadow: 'none',
-                    },
-                  }}
-                />
-              </VStack>
             )}
 
             {/* 초기화 버튼 */}
