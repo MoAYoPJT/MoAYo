@@ -102,6 +102,9 @@ async def get_post(db: AsyncSession, post_id: int, current_user_id: Optional[int
         joinedload(Post.user).joinedload(User.profile_image),
         joinedload(Post.announcement),
         selectinload(Post.comments).joinedload(Comment.user).joinedload(User.profile_image),
+        selectinload(Post.comments).selectinload(Comment.replies).joinedload(Comment.user).joinedload(User.profile_image),
+        selectinload(Post.comments).selectinload(Comment.likes),
+        selectinload(Post.comments).selectinload(Comment.replies).selectinload(Comment.likes),
         selectinload(Post.attachments),
         selectinload(Post.likes)
     ).where(Post.id == post_id)
@@ -155,7 +158,7 @@ async def get_posts_paginated(
 
     post_responses = []
     for post in posts:
-        post_responses.append(await _build_post_response(post))
+        post_responses.append(await _build_post_response(post, current_user_id))
 
     meta = PostPaginationMeta(page=page, page_size=page_size, total=total)
     return PostListResponse(posts=post_responses, meta=meta)
@@ -240,6 +243,7 @@ async def search_posts(
         .options(
             joinedload(Post.topic),
             joinedload(Post.user).joinedload(User.profile_image),
+            joinedload(Post.announcement),
             selectinload(Post.attachments),
             selectinload(Post.likes),
         )
