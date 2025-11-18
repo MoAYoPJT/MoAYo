@@ -1,5 +1,5 @@
-import { forwardRef } from "react";
-import { Card, Text, Link } from "@chakra-ui/react";
+import { forwardRef } from 'react';
+import { Card, Text, Link } from '@chakra-ui/react';
 
 export interface ListCardProps {
   /** 상단 라벨 (예: 날짜, 카테고리 등) */
@@ -26,19 +26,16 @@ const ListCard = forwardRef<HTMLDivElement, ListCardProps>(
         borderRadius="xl"
         width="100%"
         overflow="hidden"
-        cursor={onClick ? "pointer" : "default"}
         transition="all 0.2s ease"
-        _hover={
-          onClick
-            ? {
-                boxShadow: "lg",
-                transform: "translateY(-2px)",
-              }
-            : {}
-        }
+        _hover={{
+          ...(onClick && {
+            boxShadow: 'lg',
+            transform: 'translateY(-2px)',
+          }),
+        }}
         onClick={onClick}
         className={className}
-        style={style}
+        style={{ cursor: 'pointer', ...style }} // style에 병합
       >
         <Card.Body gap={4}>
           {/* 라벨 */}
@@ -67,11 +64,11 @@ const ListCard = forwardRef<HTMLDivElement, ListCardProps>(
               color="gray.600"
               lineHeight="relaxed"
               css={{
-                display: "-webkit-box",
+                display: '-webkit-box',
                 WebkitLineClamp: 3,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
               {content}
@@ -86,7 +83,7 @@ const ListCard = forwardRef<HTMLDivElement, ListCardProps>(
             color="gray.500"
             fontWeight="medium"
             textDecoration="none"
-            _hover={{ color: "gray.700", textDecoration: "none" }}
+            _hover={{ color: 'gray.700', textDecoration: 'none' }}
           >
             더보기
           </Link>
@@ -96,6 +93,6 @@ const ListCard = forwardRef<HTMLDivElement, ListCardProps>(
   }
 );
 
-ListCard.displayName = "ListCard";
+ListCard.displayName = 'ListCard';
 
 export default ListCard;

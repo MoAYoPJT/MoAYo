@@ -8,13 +8,15 @@ import {
   HStack,
   Input,
   Textarea,
+  IconButton,
   type BoxProps,
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import ImageFileOnlyModal from '@/components/common/modal/ImageFileOnlyModal';
 import ImagePreview from '@/components/common/image/ImagePreview';
+import NoticeSelectModal from '@/components/common/modal/NoticeSelectModal';
 import { createPost } from '@/api/community';
-import { LuPaperclip, LuImage } from 'react-icons/lu';
+import { LuPaperclip, LuImage, LuX } from 'react-icons/lu';
 
 interface ImageFile {
   file: File;
@@ -47,6 +49,11 @@ const CommunityPostNewPage = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [invalidFiles, setInvalidFiles] = useState<string[]>([]);
+  const [isNoticeModalOpen, setIsNoticeModalOpen] = useState(false);
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<{
+    id: number;
+    title: string;
+  } | null>(null);
 
   const handleImageClick = () => {
     fileInputRef.current?.click();
@@ -117,7 +124,7 @@ const CommunityPostNewPage = ({
         title: title.trim(),
         content: content.trim(),
         attachments: attachmentFiles.length > 0 ? attachmentFiles : undefined,
-        // announcement_id는 추후 구현
+        announcement_id: selectedAnnouncement?.id,
       };
 
       const response = await createPost(postData);
@@ -209,6 +216,38 @@ const CommunityPostNewPage = ({
           />
         )}
 
+        {/* 선택된 공지사항 표시 */}
+        {selectedAnnouncement && (
+          <Box
+            p={3}
+            bg="blue.50"
+            borderRadius="md"
+            borderWidth="1px"
+            borderColor="blue.200"
+          >
+            <HStack justify="space-between" align="center">
+              <VStack align="stretch" gap={1} flex={1}>
+                <Text textStyle="body-sm" fontWeight="semibold" color="blue.700">
+                  첨부된 공지사항
+                </Text>
+                <Text textStyle="body-md" color="gray.800">
+                  {selectedAnnouncement.title}
+                </Text>
+              </VStack>
+              <IconButton
+                aria-label="공지사항 제거"
+                size="sm"
+                variant="ghost"
+                onClick={() => setSelectedAnnouncement(null)}
+                color="gray.500"
+                _hover={{ color: 'red.500' }}
+              >
+                <LuX size={16} />
+              </IconButton>
+            </HStack>
+          </Box>
+        )}
+
         {/* 하단: 첨부 옵션과 게시 버튼 */}
         <HStack justify="space-between" align="center">
           <HStack gap={4}>
@@ -217,11 +256,17 @@ const CommunityPostNewPage = ({
               cursor="pointer"
               _hover={{ color: 'blue.500' }}
               transition="color 0.2s"
+              onClick={() => setIsNoticeModalOpen(true)}
             >
               <LuPaperclip size={20} />
               <Text textStyle="body-md" color="gray.600">
                 공지사항 첨부
               </Text>
+              {selectedAnnouncement && (
+                <Text textStyle="body-sm" color="blue.500" fontWeight="600">
+                  (선택됨)
+                </Text>
+              )}
             </HStack>
             <Box position="relative">
               <input
@@ -275,6 +320,14 @@ const CommunityPostNewPage = ({
         isOpen={isImageModalOpen}
         onClose={() => setIsImageModalOpen(false)}
         invalidFiles={invalidFiles}
+      />
+
+      {/* 공지사항 선택 모달 */}
+      <NoticeSelectModal
+        isOpen={isNoticeModalOpen}
+        onClose={() => setIsNoticeModalOpen(false)}
+        onSelect={(notice) => setSelectedAnnouncement(notice)}
+        selectedNoticeId={selectedAnnouncement?.id}
       />
     </ContentWrapper>
   );
