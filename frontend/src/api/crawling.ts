@@ -255,3 +255,53 @@ export const getCrawlLogs = async (
 
   return getRequest<CrawlLogListResponse>(url);
 };
+
+// ===== 크롤링 스케줄 API =====
+
+/**
+ * 크롤링 스케줄 항목 타입
+ */
+export interface CrawlingScheduleItem {
+  region_pattern: string;
+  hour: number;
+  minute: number;
+  enabled: boolean;
+}
+
+/**
+ * 크롤링 스케줄 목록 응답 타입
+ */
+export interface CrawlingScheduleListResponse {
+  schedules: CrawlingScheduleItem[];
+}
+
+/**
+ * 크롤링 스케줄 업데이트 요청 타입
+ */
+export interface CrawlingScheduleUpdateRequest {
+  schedules: CrawlingScheduleItem[];
+}
+
+/**
+ * 크롤링 스케줄 목록 조회
+ *
+ * @returns Promise<CrawlingScheduleListResponse> - 크롤링 스케줄 목록
+ */
+export const getCrawlingSchedules = async (): Promise<CrawlingScheduleListResponse> => {
+  return getRequest<CrawlingScheduleListResponse>('/admin/crawling/schedules');
+};
+
+/**
+ * 크롤링 스케줄 업데이트
+ *
+ * @param data - 스케줄 업데이트 요청 데이터
+ * @returns Promise<CrawlingScheduleListResponse> - 업데이트된 스케줄 목록
+ */
+export const updateCrawlingSchedules = async (
+  data: CrawlingScheduleUpdateRequest
+): Promise<CrawlingScheduleListResponse> => {
+  return putRequest<CrawlingScheduleListResponse, CrawlingScheduleUpdateRequest>(
+    '/admin/crawling/schedules',
+    data
+  );
+};

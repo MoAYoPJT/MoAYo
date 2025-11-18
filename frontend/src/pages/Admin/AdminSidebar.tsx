@@ -6,6 +6,7 @@ import {
   FiLogOut,
   FiList,
   FiMenu,
+  FiClock,
 } from 'react-icons/fi';
 import { useState } from 'react';
 import { logout as logoutAPI } from '@/api/logout';
@@ -28,7 +29,8 @@ const AdminSidebar = () => {
 
   const navItems = [
     { name: '대시보드', path: '/admin', icon: FiLayout },
-    { name: '크롤링 관리', path: '/admin/crawling', icon: FiSquare },
+    { name: '크롤링 사이트', path: '/admin/crawling', icon: FiSquare },
+    { name: '크롤링 스케줄', path: '/admin/crawling-schedule', icon: FiClock },
     { name: '크롤링 로그', path: '/admin/crawl-logs', icon: FiList },
   ];
 
@@ -105,10 +107,7 @@ const AdminSidebar = () => {
                 <Drawer.Body p="4" display="flex" flexDirection="column" minH="0">
                   <VStack align="stretch" gap="3" flex="1">
                     {navItems.map((item) => {
-                      const isActive =
-                        item.path === '/admin'
-                          ? location.pathname === '/admin'
-                          : location.pathname.startsWith(item.path);
+                      const isActive = location.pathname === item.path;
                       return (
                         <Link
                           to={item.path}
@@ -196,10 +195,7 @@ const AdminSidebar = () => {
         {/* 네비게이션 메뉴 */}
         <VStack align="stretch" gap="3" flex="1">
           {navItems.map((item) => {
-            const isActive =
-              item.path === '/admin'
-                ? location.pathname === '/admin'
-                : location.pathname.startsWith(item.path);
+            const isActive = location.pathname === item.path;
             return (
               <Link to={item.path} key={item.path}>
                 <Flex
