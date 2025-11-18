@@ -39,3 +39,24 @@ export const formatRelativeTime = (value: Date | number | string): string => {
   return rtf.format(0, 'second');
 };
 
+/**
+ * 축제가 취소되었는지 확인하는 함수
+ * 시작일이 2000년 1월 1일인 경우 취소된 축제로 판단
+ * @param startAt 시작일 (ISO 날짜 문자열)
+ * @returns 취소된 축제인지 여부
+ */
+export const isCancelledFestival = (
+  startAt: string | null | undefined
+): boolean => {
+  if (!startAt) {
+    return false;
+  }
+
+  const startDateObj = new Date(startAt);
+  return (
+    startDateObj.getFullYear() === 2000 &&
+    startDateObj.getMonth() === 0 &&
+    startDateObj.getDate() === 1
+  );
+};
+

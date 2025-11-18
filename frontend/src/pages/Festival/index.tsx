@@ -19,6 +19,7 @@ import { CATEGORY_KEYWORD_MAP, SORT_OPTIONS } from '@/constants/announcements';
 import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
 import ListHeader from '@/components/common/listheader/ListHeader';
 import regionsData from '@/constants/regions.json';
+import { isCancelledFestival } from '@/utils/dateUtils';
 
 const FestivalListPage = () => {
   const navigate = useNavigate();
@@ -148,6 +149,12 @@ const FestivalListPage = () => {
     if (!startAt || !endAt) {
       return '';
     }
+    
+    // 취소된 축제 확인
+    if (isCancelledFestival(startAt)) {
+      return '';
+    }
+    
     const startDate = formatDate(startAt);
     const endDate = formatDate(endAt);
     return `${startDate} ~ ${endDate}`;
