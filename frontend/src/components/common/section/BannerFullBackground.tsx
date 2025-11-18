@@ -70,6 +70,7 @@ export default function BannerFullBackground({
             src={imageSrc}
             alt="banner background"
             objectFit="cover"
+            objectPosition="center"
             position="absolute"
             top={0}
             left={0}

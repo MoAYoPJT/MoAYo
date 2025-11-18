@@ -198,7 +198,7 @@ const KeywordPage = () => {
                 <Image
                   src={keywordImage}
                   alt="키워드 설정"
-                  maxW={{ base: '250px', md: '300px' }}
+                  maxW={{ base: '180px', md: '220px' }}
                   h="auto"
                 />
               </Box>

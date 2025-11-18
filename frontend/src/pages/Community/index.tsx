@@ -450,6 +450,7 @@ const CommunityListPage = () => {
                         alt="선택한 토픽이 없을 때 안내"
                         boxSize={{ base: '120px', md: '160px' }}
                         objectFit="contain"
+                        rounded="full"
                         mb="3"
                       />
                       <Text fontSize="md" color="gray.600" fontWeight="medium">
@@ -473,6 +474,7 @@ const CommunityListPage = () => {
                         alt="로그인 필요 안내"
                         boxSize={{ base: '120px', md: '160px' }}
                         objectFit="contain"
+                        rounded="full"
                         mb="3"
                       />
                       <Text fontSize="md" color="gray.600" fontWeight="medium">
@@ -505,31 +507,39 @@ const CommunityListPage = () => {
                 <Text fontSize="xl" fontWeight="bold" mb="0" mt="4">
                   전체게시글
                 </Text>
-                <Box mb="4" mt="4">
-                  <SearchFilterBar
-                    keyword={searchKeyword}
-                    onKeywordChange={setSearchKeyword}
-                    onSearch={(keyword) => {
-                      setSubmittedSearchKeyword(keyword);
-                      setCurrentPage(1);
-                    }}
-                    searchPlaceholder="게시글 제목, 내용으로 검색"
-                    searchTypeOptions={SEARCH_TYPE_OPTIONS}
-                    searchType={searchType}
-                    searchTypeWidth={{ base: '40%', md: '240px' }}
-                    onSearchTypeChange={(newSearchType) => {
-                      setSearchType(
-                        (newSearchType as
-                          | 'title'
-                          | 'content'
-                          | 'title_content') ?? 'title_content'
-                      );
-                      setCurrentPage(1);
-                    }}
-                  />
-                </Box>
-                <Flex align="center" justify="flex-end" mb="4" gap={4}>
-                  <Box w="100px">
+                <Flex
+                  align="flex-end"
+                  justify="space-between"
+                  gap={4}
+                  mb="4"
+                  mt="4"
+                  direction={{ base: 'column', md: 'row' }}
+                  wrap="wrap"
+                >
+                  <Box flex="1" minW="0">
+                    <SearchFilterBar
+                      keyword={searchKeyword}
+                      onKeywordChange={setSearchKeyword}
+                      onSearch={(keyword) => {
+                        setSubmittedSearchKeyword(keyword);
+                        setCurrentPage(1);
+                      }}
+                      searchPlaceholder="게시글 제목, 내용으로 검색"
+                      searchTypeOptions={SEARCH_TYPE_OPTIONS}
+                      searchType={searchType}
+                      searchTypeWidth={{ base: '40%', md: '240px' }}
+                      onSearchTypeChange={(newSearchType) => {
+                        setSearchType(
+                          (newSearchType as
+                            | 'title'
+                            | 'content'
+                            | 'title_content') ?? 'title_content'
+                        );
+                        setCurrentPage(1);
+                      }}
+                    />
+                  </Box>
+                  <Box w={{ base: '100%', md: '100px' }} flexShrink={0}>
                     <Dropdown
                       options={SORT_OPTIONS}
                       size="sm"
