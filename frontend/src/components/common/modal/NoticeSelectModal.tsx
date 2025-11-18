@@ -26,7 +26,7 @@ import { LIST_PAGE_SIZE } from '@/constants/pagination';
 export interface NoticeSelectModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (notice: { id: number; title: string }) => void;
+  onSelect: (notice: { id: number; title: string; summary?: string }) => void;
 }
 
 const NoticeSelectModal = ({
@@ -133,6 +133,7 @@ const NoticeSelectModal = ({
       onSelect({
         id: notice.id,
         title: notice.title || '',
+        summary: notice.summary || undefined,
       });
       onClose();
     }

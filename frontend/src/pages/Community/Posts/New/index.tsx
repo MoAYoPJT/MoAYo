@@ -15,6 +15,7 @@ import BaseButton from '@/components/common/basebutton/BaseButton';
 import ImageFileOnlyModal from '@/components/common/modal/ImageFileOnlyModal';
 import ImagePreview from '@/components/common/image/ImagePreview';
 import NoticeSelectModal from '@/components/common/modal/NoticeSelectModal';
+import AnnouncementEmbed from '@/components/features/community/AnnouncementEmbed';
 import { createPost } from '@/api/community';
 import { LuPaperclip, LuImage, LuX } from 'react-icons/lu';
 
@@ -53,6 +54,7 @@ const CommunityPostNewPage = ({
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<{
     id: number;
     title: string;
+    summary?: string;
   } | null>(null);
 
   const handleImageClick = () => {
@@ -218,33 +220,25 @@ const CommunityPostNewPage = ({
 
         {/* 선택된 공지사항 표시 */}
         {selectedAnnouncement && (
-          <Box
-            p={3}
-            bg="blue.50"
-            borderRadius="md"
-            borderWidth="1px"
-            borderColor="blue.200"
-          >
-            <HStack justify="space-between" align="center">
-              <VStack align="stretch" gap={1} flex={1}>
-                <Text textStyle="body-sm" fontWeight="semibold" color="blue.700">
-                  첨부된 공지사항
-                </Text>
-                <Text textStyle="body-md" color="gray.800">
-                  {selectedAnnouncement.title}
-                </Text>
-              </VStack>
-              <IconButton
-                aria-label="공지사항 제거"
-                size="sm"
-                variant="ghost"
-                onClick={() => setSelectedAnnouncement(null)}
-                color="gray.500"
-                _hover={{ color: 'red.500' }}
-              >
-                <LuX size={16} />
-              </IconButton>
-            </HStack>
+          <Box position="relative">
+            <AnnouncementEmbed
+              announcementId={selectedAnnouncement.id}
+              announcementTitle={selectedAnnouncement.title}
+              announcementSummary={selectedAnnouncement.summary}
+            />
+            <IconButton
+              aria-label="공지사항 제거"
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelectedAnnouncement(null)}
+              color="gray.500"
+              _hover={{ color: 'red.500' }}
+              position="absolute"
+              top={2}
+              right={2}
+            >
+              <LuX size={16} />
+            </IconButton>
           </Box>
         )}
 
