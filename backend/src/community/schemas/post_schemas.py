@@ -95,6 +95,8 @@ class PostResponse(BaseModel):
     announcement_id: Optional[int] = Field(None, description="연결된 공지사항 ID")
     announcement_title: Optional[str] = Field(None, description="공지사항 제목")
     announcement_content: Optional[str] = Field(None, description="공지사항 내용")
+    announcement_summary: Optional[str] = Field(None, description="공지사항 요약")
+    announcement_thumbnail_url: Optional[str] = Field(None, description="공지사항 썸네일 URL")
 
     class Config:
         from_attributes = True

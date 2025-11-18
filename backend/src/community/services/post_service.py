@@ -480,9 +480,13 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
 
     announcement_title = None
     announcement_content = None
+    announcement_summary = None
+    announcement_thumbnail_url = None
     if post.announcement:
         announcement_title = post.announcement.title
         announcement_content = post.announcement.content_text
+        announcement_summary = post.announcement.summary
+        announcement_thumbnail_url = post.announcement.thumbnail_url
 
     # 첨부파일 정보 구성 (Presigned URL 생성)
     attachments = []
@@ -543,5 +547,7 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
         topic_name=post.topic.name,
         announcement_id=post.announcement_id,
         announcement_title=announcement_title,
-        announcement_content=announcement_content
+        announcement_content=announcement_content,
+        announcement_summary=announcement_summary,
+        announcement_thumbnail_url=announcement_thumbnail_url
     )
