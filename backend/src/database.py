@@ -51,30 +51,5 @@ async def get_db():
         async with async_session() as session:
             try:
                 yield session
-            except Exception:
-                # 예외 발생 시 롤백
-                await session.rollback()
-                raise
-            finally:
-                # 세션 정리
-                await session.close()
-
-
-@asynccontextmanager
-async def get_db_session():
-    """
-    SSE 스트림 등에서 사용할 수 있는 독립적인 DB 세션 컨텍스트 매니저
-    
-    사용 예:
-        async with get_db_session() as session:
-            result = await some_query(session)
-    """
-    async with retry_on_failure():
-        async with async_session() as session:
-            try:
-                yield session
-            except Exception:
-                await session.rollback()
-                raise
             finally:
                 await session.close()
