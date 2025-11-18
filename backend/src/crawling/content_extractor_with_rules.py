@@ -13,6 +13,7 @@ import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 import certifi
+from concurrent.futures import ThreadPoolExecutor
 
 # 백엔드 내부 경로 설정
 script_dir = Path(__file__).parent.resolve()  # backend/src/crawling
@@ -31,7 +32,7 @@ try:
     import asyncio
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import AsyncSession
-    from src.database import get_db
+    from src.database import async_session
     from src.admin.models import SourceSite
 
     DB_AVAILABLE = True
@@ -60,8 +61,8 @@ async def _get_crawl_rule_from_db_standalone(site_name: str) -> Optional[Dict]:
         return None
 
     try:
-        # get_db()를 제너레이터로 사용
-        async for session in get_db():
+        # async_session을 직접 사용하여 세션 생성
+        async with async_session() as session:
             # SourceSite와 CrawlingSite에서 크롤링 규칙 조회
             stmt = select(SourceSite).where(
                 SourceSite.name == site_name
@@ -101,11 +102,38 @@ async def _get_crawl_rule_from_db_standalone(site_name: str) -> Optional[Dict]:
                         'crawl_rule_json': crawl_rule_json,
                         'is_active': is_active
                     }
-            break  # 제너레이터에서 하나의 세션만 사용
     except Exception as e:
         logger.error(f"DB에서 크롤링 규칙 조회 실패 ({site_name}): {e}")
 
     return None
+
+
+def _run_async_in_thread(coro):
+    """
+    별도 스레드에서 async 함수를 실행하는 헬퍼 함수
+
+    실행 중인 이벤트 루프와 충돌하지 않도록 별도 스레드에서 새로운 이벤트 루프를 생성합니다.
+    """
+    def run_in_thread():
+        # 별도 스레드에서 새로운 이벤트 루프 생성
+        new_loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(new_loop)
+        try:
+            return new_loop.run_until_complete(coro)
+        finally:
+            new_loop.close()
+
+    # ThreadPoolExecutor를 사용하여 별도 스레드에서 실행
+    try:
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(run_in_thread)
+            return future.result(timeout=10)  # 10초 타임아웃
+    except TimeoutError:
+        logger.warning("DB 조회 타임아웃 (10초 초과)")
+        return None
+    except Exception as e:
+        logger.error(f"별도 스레드에서 DB 조회 실패: {e}")
+        return None
 
 
 def get_crawl_rule_from_json(site_name: str) -> Optional[Dict]:
@@ -173,10 +201,19 @@ def get_crawl_rule(site_name: str, use_db: bool = False) -> Optional[Dict]:
     # DB 사용 옵션이 있고 DB가 사용 가능하면 DB에서 먼저 시도
     if use_db and DB_AVAILABLE:
         try:
-            # 비동기 함수를 동기적으로 실행 (독립 스크립트용)
-            rule = asyncio.run(_get_crawl_rule_from_db_standalone(site_name))
-            if rule:
-                return rule
+            # 실행 중인 이벤트 루프가 있는지 확인
+            try:
+                loop = asyncio.get_running_loop()
+                # 실행 중인 이벤트 루프가 있으면 별도 스레드에서 실행
+                logger.debug(f"실행 중인 이벤트 루프가 있어 별도 스레드에서 DB 조회: {site_name}")
+                rule = _run_async_in_thread(_get_crawl_rule_from_db_standalone(site_name))
+                if rule:
+                    return rule
+            except RuntimeError:
+                # 실행 중인 이벤트 루프가 없으면 asyncio.run() 사용 가능
+                rule = asyncio.run(_get_crawl_rule_from_db_standalone(site_name))
+                if rule:
+                    return rule
         except Exception as e:
             logger.warning(f"DB에서 크롤링 규칙 조회 실패, JSON 파일로 대체: {e}")
 
