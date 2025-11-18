@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.dependencies import get_current_user
 from src.auth.models import User
-from ...database import get_db
+from ...database import get_db, async_session
 from ..schemas import TopicResponse, TopicInterestSyncRequest, TopicInterestSyncResponse, TopicSimpleResponse
 from ..services.topic_service import get_topics, get_topics_with_interest_count, update_topic_interests, get_user_topic_interests, get_hot_topics
 
@@ -113,26 +113,46 @@ async def update_my_topic_interests(
 #Hot topic
 @router.get("/hot-topics/stream")
 async def stream_hot_topics(
-    db: AsyncSession = Depends(get_db),
     update_interval: int = 3600  # 기본 60분(3600초)마다 업데이트
 ):
     """
     SSE를 통해 실시간으로 핫토픽 순위를 스트리밍
+
+    **주의**: SSE는 요청을 오래 유지하므로, DB 세션을 무한 루프 내부에서 유지하면 안 됩니다.
+    매 루프마다 새 세션을 열고 닫아야 합니다.
     """
     async def event_generator():
         """SSE 이벤트 생성기"""
         try:
             while True:
-                # 핫토픽 데이터 조회
-                hot_topics = await get_hot_topics(db, days=7, limit=5)
-                
-                # JSON 형식으로 데이터 전송
-                data = hot_topics.model_dump_json()
-                yield f"data: {data}\n\n"
-                
-                # 지정된 간격만큼 대기
+                # 매 루프마다 새 세션을 열고 닫기 (세션을 오래 유지하지 않음)
+                # 이렇게 하면 SSE의 무한 루프 내부에서 세션이 오래 유지되지 않아
+                # "another operation is in progress" 오류를 방지할 수 있습니다.
+                success = False
+
+                try:
+                    # 새 세션 생성 및 사용
+                    # async with가 자동으로 세션을 닫고 연결을 풀로 반환함
+                    async with async_session() as db:
+                        # 핫토픽 데이터 조회
+                        hot_topics = await get_hot_topics(db, days=7, limit=5)
+
+                        # JSON 형식으로 데이터 전송
+                        data = hot_topics.model_dump_json()
+                        yield f"data: {data}\n\n"
+                        success = True
+
+                except Exception as db_error:
+                    # DB 조회 오류 발생 시
+                    logger.error(f"핫토픽 데이터 조회 오류: {db_error}", exc_info=True)
+                    error_data = json.dumps({"error": f"데이터 조회 실패: {str(db_error)}"})
+                    yield f"data: {error_data}\n\n"
+                    # 오류 발생 시 연결이 정리될 시간을 주기 위해 짧은 대기
+                    await asyncio.sleep(1)
+
+                # 지정된 간격만큼 대기 (세션은 이미 닫힌 상태)
                 await asyncio.sleep(update_interval)
-                
+
         except asyncio.CancelledError:
             logger.info("핫토픽 SSE 스트림 종료")
             raise
@@ -140,7 +160,7 @@ async def stream_hot_topics(
             logger.error(f"핫토픽 SSE 스트림 오류: {e}", exc_info=True)
             error_data = json.dumps({"error": str(e)})
             yield f"data: {error_data}\n\n"
-    
+
     return StreamingResponse(
         event_generator(),
         media_type="text/event-stream",
