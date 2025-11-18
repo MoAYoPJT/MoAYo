@@ -6,6 +6,7 @@ import {
   FiLogOut,
   FiList,
   FiMenu,
+  FiClock,
 } from 'react-icons/fi';
 import { useState } from 'react';
 import { logout as logoutAPI } from '@/api/logout';
@@ -28,7 +29,8 @@ const AdminSidebar = () => {
 
   const navItems = [
     { name: '대시보드', path: '/admin', icon: FiLayout },
-    { name: '크롤링 관리', path: '/admin/crawling', icon: FiSquare },
+    { name: '크롤링 사이트', path: '/admin/crawling', icon: FiSquare },
+    { name: '크롤링 스케줄', path: '/admin/crawling-schedule', icon: FiClock },
     { name: '크롤링 로그', path: '/admin/crawl-logs', icon: FiList },
   ];
 
