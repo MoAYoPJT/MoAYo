@@ -61,11 +61,7 @@ async def create_post(db: AsyncSession, user_id: int, post_data: PostCreate, att
     )
 
     db.add(new_post)
-    await db.commit()
-    await db.refresh(new_post)
-
-    # 관계 로드
-    await db.refresh(new_post, ['topic', 'user', 'likes'])
+    await db.flush()  # ID 생성
 
     # 첨부파일 처리 (attachments가 제공된 경우)
     if attachments:
@@ -80,15 +76,22 @@ async def create_post(db: AsyncSession, user_id: int, post_data: PostCreate, att
                 file_size=attachment_data.get('file_size')
             )
             db.add(attachment)
-        await db.commit()
-        # 첨부파일 로드
-        await db.refresh(new_post, ['attachments'])
-    else:
-        # 첨부파일이 없어도 관계를 로드하여 lazy load 방지
-        await db.refresh(new_post, ['attachments'])
+    await db.commit()
+
+    # 관계를 포함해서 게시글 다시 조회 (lazy loading 방지)
+    query = select(Post).options(
+        joinedload(Post.topic),
+        joinedload(Post.user).joinedload(User.profile_image),
+        joinedload(Post.announcement),
+        selectinload(Post.attachments),
+        selectinload(Post.likes)
+    ).where(Post.id == new_post.id)
+
+    result = await db.execute(query)
+    post_with_relations = result.scalar_one()
 
     logger.info(f"게시글 생성 성공: post_id={new_post.id}")
-    return await _build_post_response(new_post, user_id)
+    return await _build_post_response(post_with_relations, user_id)
 
 
 async def get_post(db: AsyncSession, post_id: int, current_user_id: Optional[int] = None) -> PostResponse:
@@ -264,7 +267,10 @@ async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: P
     # 게시글 조회 및 권한 확인
     query = select(Post).options(
         joinedload(Post.topic),
-        joinedload(Post.user)
+        joinedload(Post.user).joinedload(User.profile_image),  # profile_image도 eager load
+        joinedload(Post.announcement),
+        selectinload(Post.attachments),  # attachments도 eager load
+        selectinload(Post.likes)  # likes도 eager load
     ).where(Post.id == post_id)
 
     result = await db.execute(query)
@@ -363,7 +369,8 @@ async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: P
     result = await db.execute(
         select(Post).options(
             joinedload(Post.topic),
-            joinedload(Post.user),
+            joinedload(Post.user).joinedload(User.profile_image),  # profile_image도 eager load
+            joinedload(Post.announcement),
             selectinload(Post.attachments),
             selectinload(Post.likes)
         ).where(Post.id == post_id)
