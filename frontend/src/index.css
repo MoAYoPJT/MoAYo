@@ -85,7 +85,7 @@ button:focus-visible {
 }
 
 .swiper-pagination .swiper-pagination-bullet-active {
-  background: #268eff !important;
+  background: #ff6600 !important;
 }
 
 /* Swiper 네비게이션 버튼 숨기기 (커스텀 버튼 사용) */
@@ -96,5 +96,5 @@ button:focus-visible {
 
 /* Swiper Thumbs 커스텀 스타일 */
 .swiper-slide-thumb-active {
-  border-color: #268eff !important;
+  border-color: #ff6600 !important;
 }
