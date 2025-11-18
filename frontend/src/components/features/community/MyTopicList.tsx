@@ -5,9 +5,11 @@ import { getTopicIconById, getTopicNameById } from '@/constants/topics';
 
 interface MyTopicListProps {
   topics: CommunityTopicResponse[];
+  textColor?: string;
+  subTextColor?: string;
 }
 
-const MyTopicList = ({ topics }: MyTopicListProps) => {
+const MyTopicList = ({ topics, textColor = 'gray.700', subTextColor = 'gray.500' }: MyTopicListProps) => {
   if (topics.length === 0) {
     return null;
   }
@@ -17,7 +19,7 @@ const MyTopicList = ({ topics }: MyTopicListProps) => {
       <Wrap
         columnGap={{ base: '40px', md: '60px' }}
         rowGap={{ base: '36px', md: '48px' }}
-        justify="flex-start"
+        justify="center"
       >
         {topics.map((topic) => (
           <WrapItem key={topic.id}>
@@ -43,10 +45,10 @@ const MyTopicList = ({ topics }: MyTopicListProps) => {
                   bg="orange.400"
                 />
                 <VStack gap={0} align="center" textAlign="center">
-                  <Text textStyle="body-md" fontWeight="700" color="gray.700">
+                  <Text textStyle="body-md" fontWeight="700" color={textColor}>
                     {getTopicNameById(topic.name) ?? topic.name}
                   </Text>
-                  <Text textStyle="body-sm" color="gray.500">
+                  <Text textStyle="body-sm" color={subTextColor}>
                     관심 {topic.interest_count.toLocaleString()}명
                   </Text>
                 </VStack>
