@@ -34,7 +34,7 @@ export type PostDetailResponse = {
   topic_name: string;
   announcement_id: number | null;
   announcement_title: string | null;
-  announcement_content: string | null;
+  announcement_summary: string | null;
 };
 
 // 게시글 생성 요청 타입 (FormData용)

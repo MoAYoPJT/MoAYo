@@ -609,8 +609,8 @@ const CommunityListPage = () => {
                             announcementTitle={
                               post.announcement_title ?? undefined
                             }
-                            announcementContent={
-                              post.announcement_content ?? undefined
+                            announcementSummary={
+                              post.announcement_summary ?? undefined
                             }
                             isLiked={Boolean(post.is_liked)}
                             isLikeDisabled={isLikeLoading === post.id}

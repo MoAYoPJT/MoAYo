@@ -31,7 +31,7 @@ export interface CommunityPostItem {
   topic_name: string;
   announcement_id: number | null;
   announcement_title: string | null;
-  announcement_content: string | null;
+  announcement_summary: string | null;
 }
 
 export interface CommunityPostsMeta {

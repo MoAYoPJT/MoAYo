@@ -389,7 +389,7 @@ const TopicPostsList = () => {
                 profileImageUrl={post.profile_image_url ?? undefined}
                 announcementId={post.announcement_id ?? undefined}
                 announcementTitle={post.announcement_title ?? undefined}
-                announcementContent={post.announcement_content ?? undefined}
+                announcementSummary={post.announcement_summary ?? undefined}
                 paddingX={0}
                 paddingY={5}
                 isLiked={Boolean(post.is_liked)}
