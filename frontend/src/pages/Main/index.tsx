@@ -28,6 +28,7 @@ import {
 } from '@/api/announcements';
 import { getMainData, type MainItem } from '@/mocks/api';
 import { useRegionStore } from '@/stores/regionStore';
+import { formatDate, formatFestivalPeriod } from '@/utils/dateUtils';
 
 const heroSlides = [
   {
@@ -113,27 +114,6 @@ const MainPage = () => {
 
     fetchData();
   }, [useMockAPI, region]);
-
-  const formatDate = (isoDate: string): string => {
-    const date = new Date(isoDate);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}.${month}.${day}`;
-  };
-
-  // 축제 기간 포맷팅 함수
-  const formatFestivalPeriod = (item: MainItem | AnnouncementItem): string => {
-    // start_at과 end_at이 있는지 확인
-    const announcementItem = item as AnnouncementItem;
-    if (announcementItem.start_at && announcementItem.end_at) {
-      const startDate = formatDate(announcementItem.start_at);
-      const endDate = formatDate(announcementItem.end_at);
-      return `${startDate} ~ ${endDate}`;
-    }
-    // 기간 정보가 없으면 posted_at 사용
-    return formatDate(item.posted_at);
-  };
 
   const handleSwiperInit = (swiperInstance: SwiperType) => {
     setSwiper(swiperInstance);
@@ -468,22 +448,29 @@ const MainPage = () => {
                   borderRadius: '12px',
                 }}
               >
-                {festivalData.map((festival) => (
-                  <SwiperSlide key={festival.id}>
-                    <ImageCard
-                      title={festival.title}
-                      content={
-                        hasContentText(festival)
-                          ? festival.content_text
-                          : festival.summary
-                      }
-                      label={formatFestivalPeriod(festival)}
-                      imageUrl={festival.thumbnail_url || ''}
-                      imageAlt={festival.title}
-                      onClick={() => navigate(`/festival/${festival.id}`)}
-                    />
-                  </SwiperSlide>
-                ))}
+                {festivalData.map((festival) => {
+                  const announcementItem = festival as AnnouncementItem;
+                  return (
+                    <SwiperSlide key={festival.id}>
+                      <ImageCard
+                        title={festival.title}
+                        content={
+                          hasContentText(festival)
+                            ? festival.content_text
+                            : festival.summary
+                        }
+                        label={formatFestivalPeriod(
+                          announcementItem.start_at,
+                          announcementItem.end_at,
+                          festival.posted_at
+                        )}
+                        imageUrl={festival.thumbnail_url || ''}
+                        imageAlt={festival.title}
+                        onClick={() => navigate(`/festival/${festival.id}`)}
+                      />
+                    </SwiperSlide>
+                  );
+                })}
               </Swiper>
 
               {!isFestivalBeginning && (

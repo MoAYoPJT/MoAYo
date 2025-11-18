@@ -39,3 +39,40 @@ export const formatRelativeTime = (value: Date | number | string): string => {
   return rtf.format(0, 'second');
 };
 
+/**
+ * 날짜를 YYYY.MM.DD 형식으로 포맷팅
+ * @param isoDate - ISO 형식의 날짜 문자열
+ * @returns 포맷팅된 날짜 문자열 (예: "2025.01.15")
+ */
+export const formatDate = (isoDate: string): string => {
+  const date = new Date(isoDate);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}.${month}.${day}`;
+};
+
+/**
+ * 축제 기간을 시작일 ~ 종료일 형식으로 포맷팅
+ * @param startAt - 시작일 (ISO 형식 문자열 또는 null/undefined)
+ * @param endAt - 종료일 (ISO 형식 문자열 또는 null/undefined)
+ * @param fallbackDate - 기간 정보가 없을 때 사용할 대체 날짜 (ISO 형식 문자열)
+ * @returns 포맷팅된 기간 문자열 (예: "2025.01.01 ~ 2025.01.05") 또는 대체 날짜
+ */
+export const formatFestivalPeriod = (
+  startAt: string | null | undefined,
+  endAt: string | null | undefined,
+  fallbackDate?: string
+): string => {
+  if (startAt && endAt) {
+    const startDate = formatDate(startAt);
+    const endDate = formatDate(endAt);
+    return `${startDate} ~ ${endDate}`;
+  }
+  // 기간 정보가 없으면 대체 날짜 사용
+  if (fallbackDate) {
+    return formatDate(fallbackDate);
+  }
+  return '';
+};
+
