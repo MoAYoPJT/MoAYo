@@ -168,7 +168,12 @@ async def fetch_latest_by_type(
     if region_candidates:
         stmt = stmt.where(Announcement.location.in_(region_candidates))
 
-    stmt = stmt.order_by(desc(Announcement.posted_at)).limit(limit)
+    # 정렬: 축제는 start_at 기준, 공지는 posted_at 기준
+    if a_type == AnnouncementType.FESTIVAL:
+        # start_at이 NULL이면 posted_at 사용
+        stmt = stmt.order_by(desc(func.coalesce(Announcement.start_at, Announcement.posted_at))).limit(limit)
+    else:
+        stmt = stmt.order_by(desc(Announcement.posted_at)).limit(limit)
 
     try:
         rows = (await db.execute(stmt)).mappings().all()
@@ -286,7 +291,24 @@ async def search_announcements(
     if sort_by == AnnouncementSortType.POPULAR:
         order_columns = [desc(Announcement.view_count), desc(Announcement.posted_at)]
     else:
-        order_columns = [desc(Announcement.posted_at)]
+        # 최신순 정렬: 축제는 start_at 기준, 공지는 posted_at 기준
+        if announcement_type == AnnouncementType.FESTIVAL:
+            # start_at이 NULL이면 posted_at 사용
+            order_columns = [desc(func.coalesce(Announcement.start_at, Announcement.posted_at))]
+        elif announcement_type == AnnouncementType.NOTICE:
+            order_columns = [desc(Announcement.posted_at)]
+        else:
+            # 전체 조회 시: 축제는 start_at, 공지는 posted_at 기준
+            # CASE WHEN을 사용하여 타입별로 다른 컬럼 정렬
+            order_columns = [
+                desc(
+                    func.case(
+                        (Announcement.announcement_type == AnnouncementType.FESTIVAL.value,
+                         func.coalesce(Announcement.start_at, Announcement.posted_at)),
+                        else_=Announcement.posted_at
+                    )
+                )
+            ]
 
     SELECT_COLUMNS = select_columns_for_list()
     list_stmt = (
@@ -481,7 +503,7 @@ async def get_festival(
 ) -> NoticeSearchResponse:
     """
     행사(FESTIVAL)만 페이지네이션으로 조회합니다.
-    정렬: posted_at DESC
+    정렬: start_at DESC (start_at이 NULL이면 posted_at 사용)
 
     Args:
         db: 데이터베이스 세션
@@ -519,8 +541,9 @@ async def get_festival(
     if region_candidates:
         list_stmt = list_stmt.where(Announcement.location.in_(region_candidates))
 
+    # 정렬: 축제는 start_at 기준 (start_at이 NULL이면 posted_at 사용)
     list_stmt = (
-        list_stmt.order_by(desc(Announcement.posted_at))
+        list_stmt.order_by(desc(func.coalesce(Announcement.start_at, Announcement.posted_at)))
         .limit(page_size)
         .offset(offset)
     )
