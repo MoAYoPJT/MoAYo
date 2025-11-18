@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.dependencies import get_current_user
 from src.auth.models import User
-from ...database import get_db, get_db_session
+from ...database import get_db
 from ..schemas import TopicResponse, TopicInterestSyncRequest, TopicInterestSyncResponse, TopicSimpleResponse
 from ..services.topic_service import get_topics, get_topics_with_interest_count, update_topic_interests, get_user_topic_interests, get_hot_topics
 
@@ -113,6 +113,7 @@ async def update_my_topic_interests(
 #Hot topic
 @router.get("/hot-topics/stream")
 async def stream_hot_topics(
+    db: AsyncSession = Depends(get_db),
     update_interval: int = 3600  # 기본 60분(3600초)마다 업데이트
 ):
     """
@@ -122,24 +123,16 @@ async def stream_hot_topics(
         """SSE 이벤트 생성기"""
         try:
             while True:
-                # 각 쿼리마다 새로운 세션 생성 (SSE는 오래 지속되므로 세션을 공유하면 안 됨)
-                # get_db_session() 헬퍼 함수 사용으로 더 깔끔한 세션 관리
-                async with get_db_session() as session:
-                    try:
-                        # 핫토픽 데이터 조회
-                        hot_topics = await get_hot_topics(session, days=7, limit=5)
-
-                        # JSON 형식으로 데이터 전송
-                        data = hot_topics.model_dump_json()
-                        yield f"data: {data}\n\n"
-                    except Exception as e:
-                        logger.error(f"핫토픽 조회 중 오류: {e}", exc_info=True)
-                        error_data = json.dumps({"error": "데이터 조회 중 오류가 발생했습니다."})
-                        yield f"data: {error_data}\n\n"
-
+                # 핫토픽 데이터 조회
+                hot_topics = await get_hot_topics(db, days=7, limit=5)
+                
+                # JSON 형식으로 데이터 전송
+                data = hot_topics.model_dump_json()
+                yield f"data: {data}\n\n"
+                
                 # 지정된 간격만큼 대기
                 await asyncio.sleep(update_interval)
-
+                
         except asyncio.CancelledError:
             logger.info("핫토픽 SSE 스트림 종료")
             raise
@@ -147,7 +140,7 @@ async def stream_hot_topics(
             logger.error(f"핫토픽 SSE 스트림 오류: {e}", exc_info=True)
             error_data = json.dumps({"error": str(e)})
             yield f"data: {error_data}\n\n"
-
+    
     return StreamingResponse(
         event_generator(),
         media_type="text/event-stream",
