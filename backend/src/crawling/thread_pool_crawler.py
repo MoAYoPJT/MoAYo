@@ -343,7 +343,7 @@ class ThreadPoolCrawler:
                 # Announcement 저장
                 cursor.execute("""
                     INSERT INTO announcements (
-                        crawlsite_id,
+                        crawling_site_id,
                         origin_url,
                         title,
                         content_hash,
