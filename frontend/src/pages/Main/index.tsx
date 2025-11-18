@@ -7,7 +7,6 @@ import {
   IconButton,
   Flex,
   Stack,
-  Container,
 } from '@chakra-ui/react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
