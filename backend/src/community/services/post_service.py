@@ -158,7 +158,7 @@ async def get_posts_paginated(
 
     post_responses = []
     for post in posts:
-        post_responses.append(await _build_post_response(post, current_user_id))
+        post_responses.append(await _build_post_response(post,current_user_id))
 
     meta = PostPaginationMeta(page=page, page_size=page_size, total=total)
     return PostListResponse(posts=post_responses, meta=meta)
@@ -314,8 +314,7 @@ async def update_post(db: AsyncSession, post_id: int, user_id: int, post_data: P
         update_data['title'] = post_data.title
     if post_data.content is not None:
         update_data['content'] = post_data.content
-    if post_data.announcement_id is not None:
-        update_data['announcement_id'] = post_data.announcement_id
+    update_data['announcement_id'] = post_data.announcement_id    
     if update_data:
         update_data['is_edited'] = True
 
