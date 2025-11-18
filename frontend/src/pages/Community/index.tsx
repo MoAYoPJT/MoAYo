@@ -426,14 +426,16 @@ const CommunityListPage = () => {
                   <Text fontSize="xl" fontWeight="bold">
                     나의 TOPIC
                   </Text>
-                  <Link
-                    to="/community/topics"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    <Text fontSize="sm" color="gray.300" fontWeight="medium">
-                      변경하기
-                    </Text>
-                  </Link>
+                  {authUser && (
+                    <Link
+                      to="/community/topics"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      <Text fontSize="sm" color="gray.300" fontWeight="medium">
+                        변경하기
+                      </Text>
+                    </Link>
+                  )}
                 </Flex>
 
                 {isMyTopicsLoading ? (

@@ -1,13 +1,7 @@
 ﻿/* eslint-disable @typescript-eslint/no-unused-vars */
 // 주석 처리된 원래 배너 코드에서 Tag, Image, Autoplay를 사용 (되돌릴 때 필요)
 
-import {
-  Box,
-  Text,
-  IconButton,
-  Flex,
-  Stack,
-} from '@chakra-ui/react';
+import { Box, Text, IconButton, Flex, Stack } from '@chakra-ui/react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay } from 'swiper/modules';
@@ -21,6 +15,9 @@ import MoreButton from '@/components/common/button/morebutton/MoreButton';
 import BannerFullBackground from '@/components/common/section/BannerFullBackground';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import mainBanner04 from '@/assets/imgs/banner/main-banner-04.png';
+import mainBanner05 from '@/assets/imgs/banner/main-banner-05.png';
+import mainBanner06 from '@/assets/imgs/banner/main-banner-06.png';
 import {
   getMainAnnouncements,
   type AnnouncementItem,
@@ -31,20 +28,9 @@ import { formatDate, formatFestivalPeriod } from '@/utils/dateUtils';
 
 const heroSlides = [
   {
-    id: 'festival-now',
-    label: '지역 행사',
-    title:
-      '지금 열리는 축제?\n우리 지역에서 지금 열리고 있는 축제를 찾아보세요.',
-    description:
-      '다가오는 축제 소식을 한눈에 확인하고, 관심 있는 행사에는 바로 참가해 보세요.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=1200&h=600&fit=crop',
-    imageAlt: '불꽃놀이',
-  },
-  {
     id: 'local-news',
     label: '지역 소식',
-    title: '지역의 최신 소식을\n가장 빠르게 받아보세요.',
+    title: '지역의 최신 소식을\n빠르게 받아보세요.',
     description:
       '공공 공지부터 생활 정보까지 우리 동네에 필요한 소식을 지금 확인할 수 있어요.',
     imageUrl:
@@ -52,11 +38,21 @@ const heroSlides = [
     imageAlt: '도시 전경',
   },
   {
-    id: 'community',
-    label: '우리 동네',
-    title: '동네 주민과 함께 만드는\n따뜻한 지역 커뮤니티',
+    id: 'festival-now',
+    label: '지역 행사',
+    title: '지금 열리는 축제를\n여기서 확인해보세요.',
     description:
-      '자주 찾는 서비스와 맞춤 소식을 모아 지역 생활에 필요한 정보를 한 번에 받아보세요.',
+      '다가오는 축제 소식을 한눈에 확인하고, 관심 있는 행사에는 바로 참가해 보세요.',
+    imageUrl:
+      'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=1200&h=600&fit=crop',
+    imageAlt: '불꽃놀이',
+  },
+  {
+    id: 'community',
+    label: '커뮤니티',
+    title: '동네 이웃과 함께\n정보를 공유하세요',
+    description:
+      '관심 있는 주제별 게시글을 확인하고 이웃들과 자유롭게 의견을 공유해보세요',
     imageUrl:
       'https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=1200&h=600&fit=crop',
     imageAlt: '이웃과 함께하는 커뮤니티',
@@ -179,25 +175,24 @@ const MainPage = () => {
                   title={slide.label}
                   highlight={<Text whiteSpace="pre-line">{slide.title}</Text>}
                   description={slide.description}
-                  videoSrc={
-                    slide.id === 'festival-now'
-                      ? '/festival2.mp4'
-                      : slide.id === 'local-news'
-                      ? '/city.mp4'
-                      : slide.id === 'community'
-                      ? '/community2.mp4'
-                      : undefined
-                  }
                   imageSrc={
-                    slide.id !== 'festival-now' &&
-                    slide.id !== 'local-news' &&
-                    slide.id !== 'community'
-                      ? slide.imageUrl
-                      : undefined
+                    slide.id === 'festival-now'
+                      ? mainBanner05
+                      : slide.id === 'local-news'
+                      ? mainBanner04
+                      : slide.id === 'community'
+                      ? mainBanner06
+                      : slide.imageUrl
                   }
-                  overlayOpacity={0.5}
-                  minHeight={{ base: '340px', md: '400px' }}
-                  contentPx={{ base: 6, md: 16 }}
+                  overlayOpacity={0}
+                  minHeight={{ base: '420px', md: '500px' }}
+                  contentPx={{ base: 20, md: 32 }}
+                  textColor={
+                    slide.id === 'local-news' || slide.id === 'community'
+                      ? 'black'
+                      : 'white'
+                  }
+                  labelColor={slide.id === 'festival-now' ? 'white' : 'black'}
                 />
               </SwiperSlide>
             ))}
