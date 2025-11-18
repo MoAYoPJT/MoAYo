@@ -23,6 +23,7 @@ import {
   PostLikeStat,
   PostCommentStat,
 } from '@/components/features/community/PostReactionStat';
+import AnnouncementEmbed from '@/components/features/community/AnnouncementEmbed';
 import {
   getPostDetail,
   deletePost,
@@ -614,6 +615,17 @@ const CommunityPostDetailPage = ({
             </Text>
           </VStack>
         </Box>
+
+        {/* 첨부된 공지사항 */}
+        {postData.announcement_id && postData.announcement_title && (
+          <Box px={contentPaddingX} pb={4}>
+            <AnnouncementEmbed
+              announcementId={postData.announcement_id}
+              announcementTitle={postData.announcement_title}
+              announcementSummary={postData.announcement_summary}
+            />
+          </Box>
+        )}
 
         {/* 이미지 미리보기 */}
         {postData.attachments &&

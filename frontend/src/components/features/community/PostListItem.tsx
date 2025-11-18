@@ -7,13 +7,13 @@ import {
   VStack,
   chakra,
 } from '@chakra-ui/react';
-import { Link as RouterLink } from 'react-router-dom';
 import { memo, forwardRef, type ComponentProps } from 'react';
 import { formatRelativeTime } from '@/utils/dateUtils';
 import {
   PostCommentStat,
   PostLikeStat,
 } from '@/components/features/community/PostReactionStat';
+import AnnouncementEmbed from './AnnouncementEmbed';
 import carrot1 from '@/assets/imgs/carrot/carrot1.png';
 import carrot2 from '@/assets/imgs/carrot/carrot2.png';
 import carrot3 from '@/assets/imgs/carrot/carrot3.png';
@@ -41,14 +41,13 @@ export type PostListItemProps = {
   className?: string;
   announcementId?: number | null;
   announcementTitle?: string | null;
-  announcementContent?: string | null;
+  announcementSummary?: string | null;
   onAnnouncementClick?: (announcementId: number) => void;
   paddingX?: string | number;
   paddingY?: string | number;
 };
 
 const THUMBNAIL_SIZE = 104;
-const AnnouncementLink = chakra(RouterLink);
 type CardDivProps = ComponentProps<typeof chakra.div>;
 const CardDiv = forwardRef<HTMLDivElement, CardDivProps>(
   ({ children, ...rest }, ref) => (
@@ -105,7 +104,7 @@ const PostListItemComponent = ({
   className,
   announcementId,
   announcementTitle,
-  announcementContent,
+  announcementSummary,
   onAnnouncementClick,
   paddingX = '5',
   paddingY = '5',
@@ -219,59 +218,15 @@ const PostListItemComponent = ({
             ) : null}
           </Flex>
 
-          {hasAnnouncement ? (
-            onAnnouncementClick ? (
-              <chakra.button
-                type="button"
-                onClick={() => onAnnouncementClick(announcementId)}
-                bg="white"
-                borderRadius="lg"
-                borderWidth="1px"
-                borderColor="gray.200"
-                textAlign="left"
-                px="4"
-                py="3"
-                _hover={{ bg: 'gray.50' }}
-                transition="background-color 0.2s ease"
-              >
-                <VStack align="stretch" gap="1">
-                  <Text fontSize="sm" fontWeight="semibold" color="gray.800">
-                    {announcementTitle}
-                  </Text>
-                  {announcementContent ? (
-                    <Text fontSize="xs" color="gray.600" lineClamp={2}>
-                      {announcementContent}
-                    </Text>
-                  ) : null}
-                </VStack>
-              </chakra.button>
-            ) : (
-              <AnnouncementLink
-                to={`/notice/${announcementId}`}
-                bg="white"
-                borderRadius="lg"
-                borderWidth="1px"
-                borderColor="gray.200"
-                textAlign="left"
-                px="4"
-                py="3"
-                _hover={{ bg: 'gray.50' }}
-                transition="background-color 0.2s ease"
-                display="block"
-              >
-                <VStack align="stretch" gap="1">
-                  <Text fontSize="sm" fontWeight="semibold" color="gray.800">
-                    {announcementTitle}
-                  </Text>
-                  {announcementContent ? (
-                    <Text fontSize="xs" color="gray.600" lineClamp={2}>
-                      {announcementContent}
-                    </Text>
-                  ) : null}
-                </VStack>
-              </AnnouncementLink>
-            )
-          ) : null}
+          {hasAnnouncement && (
+            <AnnouncementEmbed
+              announcementId={announcementId}
+              announcementTitle={announcementTitle || ''}
+              announcementSummary={announcementSummary ?? undefined}
+              onClick={onAnnouncementClick}
+              disableLink={true}
+            />
+          )}
 
           <HStack gap="3" mt="1">
             <PostLikeStat

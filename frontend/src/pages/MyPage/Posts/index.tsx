@@ -124,8 +124,8 @@ const MyPostsPage = () => {
                       profileImageUrl={post.profile_image_url ?? undefined}
                       announcementId={post.announcement_id ?? undefined}
                       announcementTitle={post.announcement_title ?? undefined}
-                      announcementContent={
-                        post.announcement_content ?? undefined
+                      announcementSummary={
+                        post.announcement_summary ?? undefined
                       }
                       topicName={
                         TOPIC_NAMES[post.topic_name] ?? post.topic_name

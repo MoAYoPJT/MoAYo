@@ -8,13 +8,16 @@ import {
   HStack,
   Input,
   Textarea,
+  IconButton,
   type BoxProps,
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import ImageFileOnlyModal from '@/components/common/modal/ImageFileOnlyModal';
 import ImagePreview from '@/components/common/image/ImagePreview';
+import NoticeSelectModal from '@/components/common/modal/NoticeSelectModal';
+import AnnouncementEmbed from '@/components/features/community/AnnouncementEmbed';
 import { createPost } from '@/api/community';
-import { LuPaperclip, LuImage } from 'react-icons/lu';
+import { LuPaperclip, LuImage, LuX } from 'react-icons/lu';
 
 interface ImageFile {
   file: File;
@@ -47,6 +50,12 @@ const CommunityPostNewPage = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [invalidFiles, setInvalidFiles] = useState<string[]>([]);
+  const [isNoticeModalOpen, setIsNoticeModalOpen] = useState(false);
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<{
+    id: number;
+    title: string;
+    summary?: string;
+  } | null>(null);
 
   const handleImageClick = () => {
     fileInputRef.current?.click();
@@ -117,7 +126,7 @@ const CommunityPostNewPage = ({
         title: title.trim(),
         content: content.trim(),
         attachments: attachmentFiles.length > 0 ? attachmentFiles : undefined,
-        // announcement_id는 추후 구현
+        announcement_id: selectedAnnouncement?.id,
       };
 
       const response = await createPost(postData);
@@ -180,21 +189,73 @@ const CommunityPostNewPage = ({
           />
         </Box>
 
-        {/* 내용 입력 영역 */}
-        <Box>
-          <Textarea
-            placeholder="내용을 입력해주세요"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            minH="400px"
-            resize="none"
-            bg="white"
-            borderColor="gray.300"
-            _focus={{
-              borderColor: 'blue.300',
-              boxShadow: '0 0 0 1px #A4B8FB',
-            }}
-          />
+        <Box position="relative">
+          <Box position="relative">
+            <Textarea
+              placeholder="내용을 입력해주세요"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              minH="400px"
+              resize="none"
+              bg="white"
+              borderColor="gray.300"
+              pb={selectedAnnouncement ? '120px' : undefined} // 공지사항이 있을 때 하단 여백 추가
+              css={{
+                '&::-webkit-scrollbar': {
+                  width: '8px',
+                },
+                '&::-webkit-scrollbar-track': {
+                  background: 'transparent',
+                },
+                '&::-webkit-scrollbar-thumb': {
+                  background: 'transparent',
+                  borderRadius: '4px',
+                },
+                '&:hover::-webkit-scrollbar-thumb': {
+                  background: '#CBD5E0',
+                },
+                '&::-webkit-scrollbar-thumb:hover': {
+                  background: '#A0AEC0',
+                },
+              }}
+            />
+
+            {/* 선택된 공지사항 표시 - textarea 내부 하단 */}
+            {selectedAnnouncement && (
+              <Box
+                position="absolute"
+                bottom="24px"
+                left="10px"
+                right="10px"
+                pointerEvents="none" // textarea 입력 방해하지 않도록
+              >
+                <Box position="relative" pointerEvents="auto">
+                  {' '}
+                  {/* 삭제 버튼만 클릭 가능하도록 */}
+                  <AnnouncementEmbed
+                    announcementId={selectedAnnouncement.id}
+                    announcementTitle={selectedAnnouncement.title}
+                    announcementSummary={selectedAnnouncement.summary}
+                  />
+                  <IconButton
+                    aria-label="공지사항 제거"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setSelectedAnnouncement(null)}
+                    color="gray.500"
+                    _hover={{ color: 'red.500' }}
+                    position="absolute"
+                    top={2}
+                    right={2}
+                    bg="white"
+                    boxShadow="sm"
+                  >
+                    <LuX size={16} />
+                  </IconButton>
+                </Box>
+              </Box>
+            )}
+          </Box>
         </Box>
 
         {/* 이미지 미리보기 */}
@@ -217,11 +278,17 @@ const CommunityPostNewPage = ({
               cursor="pointer"
               _hover={{ color: 'blue.500' }}
               transition="color 0.2s"
+              onClick={() => setIsNoticeModalOpen(true)}
             >
               <LuPaperclip size={20} />
               <Text textStyle="body-md" color="gray.600">
                 공지사항 첨부
               </Text>
+              {selectedAnnouncement && (
+                <Text textStyle="body-sm" color="blue.500" fontWeight="600">
+                  (선택됨)
+                </Text>
+              )}
             </HStack>
             <Box position="relative">
               <input
@@ -275,6 +342,13 @@ const CommunityPostNewPage = ({
         isOpen={isImageModalOpen}
         onClose={() => setIsImageModalOpen(false)}
         invalidFiles={invalidFiles}
+      />
+
+      {/* 공지사항 선택 모달 */}
+      <NoticeSelectModal
+        isOpen={isNoticeModalOpen}
+        onClose={() => setIsNoticeModalOpen(false)}
+        onSelect={(notice) => setSelectedAnnouncement(notice)}
       />
     </ContentWrapper>
   );
