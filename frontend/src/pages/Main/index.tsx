@@ -294,7 +294,7 @@ const MainPage = () => {
       */}
 
       {/* 나머지 콘텐츠 - 최대 너비 적용 */}
-      <Box maxW="8xl" mx="auto">
+      <Box maxW="8xl" mx="auto" px={{ base: 4, md: 6 }}>
         <Stack gap={{ base: 12, md: 16 }}>
           <Box>
             <Flex
