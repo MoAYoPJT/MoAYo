@@ -16,6 +16,8 @@ export type AnnouncementItem = {
   posted_at: string;
   announcement_type: string;
   thumbnail_url: string | null;
+  start_at?: string | null; // 축제 시작일 (FESTIVAL일 때만 존재)
+  end_at?: string | null; // 축제 종료일 (FESTIVAL일 때만 존재)
 };
 
 export type MainAnnouncementsResponse = {

@@ -122,6 +122,19 @@ const MainPage = () => {
     return `${year}.${month}.${day}`;
   };
 
+  // 축제 기간 포맷팅 함수
+  const formatFestivalPeriod = (item: MainItem | AnnouncementItem): string => {
+    // start_at과 end_at이 있는지 확인
+    const announcementItem = item as AnnouncementItem;
+    if (announcementItem.start_at && announcementItem.end_at) {
+      const startDate = formatDate(announcementItem.start_at);
+      const endDate = formatDate(announcementItem.end_at);
+      return `${startDate} ~ ${endDate}`;
+    }
+    // 기간 정보가 없으면 posted_at 사용
+    return formatDate(item.posted_at);
+  };
+
   const handleSwiperInit = (swiperInstance: SwiperType) => {
     setSwiper(swiperInstance);
     setIsBeginning(swiperInstance.isBeginning);
@@ -464,7 +477,7 @@ const MainPage = () => {
                           ? festival.content_text
                           : festival.summary
                       }
-                      label={formatDate(festival.posted_at)}
+                      label={formatFestivalPeriod(festival)}
                       imageUrl={festival.thumbnail_url || ''}
                       imageAlt={festival.title}
                       onClick={() => navigate(`/festival/${festival.id}`)}
