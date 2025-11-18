@@ -9,6 +9,8 @@ from sqlalchemy import select, update, delete
 from sqlalchemy.orm import joinedload, selectinload
 
 from ..models import Post, Comment
+from ...auth.models import User
+from ...aws.s3_service import generate_presigned_url
 from ..schemas import (
     CommentCreate, CommentUpdate, CommentResponse, CommentListResponse, SimpleMessage
 )
@@ -66,8 +68,8 @@ async def create_comment(db: AsyncSession, user_id: int, comment_data: CommentCr
 
     # 관계를 포함해서 댓글 다시 조회 (lazy loading 방지)
     query = select(Comment).options(
-        joinedload(Comment.user),
-        selectinload(Comment.replies).joinedload(Comment.user),
+        joinedload(Comment.user).joinedload(User.profile_image),  # profile_image도 eager load
+        selectinload(Comment.replies).joinedload(Comment.user).joinedload(User.profile_image),  # 답글의 profile_image도 eager load
         selectinload(Comment.likes),  # 좋아요 관계도 eager load
         selectinload(Comment.replies).selectinload(Comment.likes)  # 답글의 좋아요도 eager load
     ).where(Comment.id == new_comment.id)
@@ -92,8 +94,8 @@ async def get_comments_by_post(db: AsyncSession, post_id: int, user_id: Optional
     # 댓글 조회 (계층 구조로)
     # 모든 댓글을 조회하고 관계를 미리 로드 (lazy loading 방지)
     all_comments_query = select(Comment).options(
-        joinedload(Comment.user),
-        selectinload(Comment.replies).joinedload(Comment.user),
+        joinedload(Comment.user).joinedload(User.profile_image),  # profile_image도 eager load
+        selectinload(Comment.replies).joinedload(Comment.user).joinedload(User.profile_image),  # 답글의 profile_image도 eager load
         selectinload(Comment.likes),  # 좋아요 관계도 eager load
         selectinload(Comment.replies).selectinload(Comment.likes)  # 답글의 좋아요도 eager load
     ).where(
@@ -119,8 +121,10 @@ async def update_comment(db: AsyncSession, comment_id: int, user_id: int, commen
 
     # 댓글 조회 및 권한 확인
     query = select(Comment).options(
-        joinedload(Comment.user),
-        selectinload(Comment.replies).joinedload(Comment.user)
+        joinedload(Comment.user).joinedload(User.profile_image),  # profile_image도 eager load
+        selectinload(Comment.replies).joinedload(Comment.user).joinedload(User.profile_image),  # 답글의 profile_image도 eager load
+        selectinload(Comment.likes),  # 좋아요 관계도 eager load
+        selectinload(Comment.replies).selectinload(Comment.likes)  # 답글의 좋아요도 eager load
     ).where(Comment.id == comment_id)
 
     result = await db.execute(query)
@@ -147,8 +151,8 @@ async def update_comment(db: AsyncSession, comment_id: int, user_id: int, commen
     
     # 해당 게시글의 모든 댓글을 조회하고 관계를 미리 로드
     all_comments_query = select(Comment).options(
-        joinedload(Comment.user),
-        selectinload(Comment.replies).joinedload(Comment.user),
+        joinedload(Comment.user).joinedload(User.profile_image),  # profile_image도 eager load
+        selectinload(Comment.replies).joinedload(Comment.user).joinedload(User.profile_image),  # 답글의 profile_image도 eager load
         selectinload(Comment.likes),  # 좋아요 관계도 eager load
         selectinload(Comment.replies).selectinload(Comment.likes)  # 답글의 좋아요도 eager load
     ).where(
@@ -209,6 +213,15 @@ async def _build_comment_response(comment: Comment, user_id: Optional[int] = Non
     if user_id and hasattr(comment, 'likes'):
         is_liked = any(like.user_id == user_id for like in comment.likes)
 
+    # 프로필 이미지 Presigned URL 생성
+    profile_image_url = None
+    if comment.user.profile_image and comment.user.profile_image.image_url:
+        try:
+            profile_image_url = await generate_presigned_url(comment.user.profile_image.image_url, expiration=3600)
+        except Exception as e:
+            logger.warning(f"프로필 이미지 Presigned URL 생성 실패: {comment.user.profile_image.image_url} - {str(e)}")
+            profile_image_url = None
+
     return CommentResponse(
         id=comment.id,
         post_id=comment.post_id,
@@ -219,7 +232,7 @@ async def _build_comment_response(comment: Comment, user_id: Optional[int] = Non
         parent_comment_id=comment.parent_comment_id,
         is_liked=is_liked,
         username=comment.user.username,
-        profile_image_url=comment.user.profile_image.image_url if comment.user.profile_image else None,
+        profile_image_url=profile_image_url,
         experience_level=comment.user.experience_level,
         reliability_score=comment.user.reliability_score,
         replies=replies
