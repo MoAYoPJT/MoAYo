@@ -68,6 +68,18 @@ const isDefaultDate = (date: string | null | undefined): boolean => {
 };
 
 /**
+ * 축제가 취소되었는지 확인하는 함수
+ * 시작일이 2000년 1월 1일인 경우 취소된 축제로 판단
+ * @param startAt 시작일 (ISO 날짜 문자열)
+ * @returns 취소된 축제인지 여부
+ */
+export const isCancelledFestival = (
+  startAt: string | null | undefined
+): boolean => {
+  return isDefaultDate(startAt);
+};
+
+/**
  * 두 날짜 사이의 일수 계산
  * @param startDate - 시작일 (Date 객체)
  * @param endDate - 종료일 (Date 객체)

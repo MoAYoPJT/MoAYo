@@ -1,31 +1,30 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  Box,
-  Center,
-  Flex,
-  Menu,
-  Spinner,
-  Text,
-  chakra,
-  Icon,
-} from '@chakra-ui/react';
+import { useEffect, useState } from 'react';
+import { Box, Center, Flex, Separator, Spinner, Text } from '@chakra-ui/react';
 import { useNavigate, useOutletContext, useLocation } from 'react-router-dom';
-import { FiChevronDown } from 'react-icons/fi';
 import PostListItem from '@/components/features/community/PostListItem';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import {
-  getCommunityPosts,
   getMyPosts,
+  searchCommunityPosts,
   type CommunityPostItem,
   type CommunityPostsMeta,
 } from '@/api/communityPosts';
 import { type TopicFeedOutletContext } from './index';
+import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
+import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
+import Dropdown from '@/components/common/dropdown/Dropdown';
 import { likePost, unlikePost, getPostDetail } from '@/api/community';
 import { useAuthStore } from '@/stores/authStore';
 import { toaster } from '@/components/ui/toaster';
 
-const SortMenuButton = chakra('button');
 const PAGE_SIZE = 10;
+
+// 검색 타입 옵션
+const SEARCH_TYPE_OPTIONS: DropdownOption[] = [
+  { label: '제목+본문', value: 'title_content' },
+  { label: '제목', value: 'title' },
+  { label: '본문', value: 'content' },
+] as const;
 
 const TopicPostsList = () => {
   const navigate = useNavigate();
@@ -37,7 +36,6 @@ const TopicPostsList = () => {
   const showMyPosts = location.pathname.includes('/my-posts');
 
   const [currentPage, setCurrentPage] = useState(1);
-  const [sortOrder, setSortOrder] = useState<'latest' | 'popular'>('latest');
   const [posts, setPosts] = useState<CommunityPostItem[]>([]);
   const [postsMeta, setPostsMeta] = useState<CommunityPostsMeta>({
     page: 1,
@@ -45,6 +43,14 @@ const TopicPostsList = () => {
     total: 0,
   });
   const [isPostsLoading, setIsPostsLoading] = useState(false);
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [submittedSearchKeyword, setSubmittedSearchKeyword] = useState('');
+  const [searchType, setSearchType] = useState<
+    'title' | 'content' | 'title_content'
+  >('title_content');
+  const [sortBy, setSortBy] = useState<
+    'recent' | 'views' | 'likes' | 'comments'
+  >('recent');
   const [isLikeLoading, setIsLikeLoading] = useState<number | null>(null);
   const authUser = useAuthStore((state) => state.user);
 
@@ -222,10 +228,15 @@ const TopicPostsList = () => {
         } else {
           // 토픽별 게시글 조회
           if (!topicId) return;
-          response = await getCommunityPosts({
+
+          // 정렬 기능을 사용하기 위해 검색 API 사용 (검색어가 없어도 빈 문자열로 검색 가능)
+          response = await searchCommunityPosts({
+            find: submittedSearchKeyword.trim() || '',
             page: currentPage,
             page_size: PAGE_SIZE,
-            topic_id: topicId,
+            topic_id: Number(topicId),
+            sort_by: sortBy,
+            search_type: searchType,
           });
         }
 
@@ -272,72 +283,86 @@ const TopicPostsList = () => {
     };
 
     fetchPosts();
-  }, [topicId, currentPage, onPostsMetaUpdate, showMyPosts]);
+  }, [
+    topicId,
+    currentPage,
+    onPostsMetaUpdate,
+    showMyPosts,
+    submittedSearchKeyword,
+    searchType,
+    sortBy,
+  ]);
 
-  const sortedPosts = useMemo(() => {
-    if (sortOrder === 'popular') {
-      return [...posts].sort((a, b) => b.likes_count - a.likes_count);
-    }
-    return [...posts].sort(
-      (a, b) =>
-        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
-  }, [posts, sortOrder]);
+  // 서버에서 이미 정렬된 결과를 받으므로 클라이언트 정렬 불필요
+  const sortedPosts = posts;
 
   const totalCount = postsMeta.total;
 
+  // 정렬 옵션
+  const sortOptions: DropdownOption[] = [
+    { label: '최신순', value: 'recent' },
+    { label: '조회수순', value: 'views' },
+    { label: '좋아요순', value: 'likes' },
+    { label: '댓글수순', value: 'comments' },
+  ];
+
   return (
     <Box>
+      {/* 검색창 */}
+      <Box mb={10} bg="gray.50" p={4} borderRadius="md">
+        <SearchFilterBar
+          keyword={searchKeyword}
+          onKeywordChange={setSearchKeyword}
+          onSearch={(keyword) => {
+            setSubmittedSearchKeyword(keyword);
+            setCurrentPage(1);
+          }}
+          searchPlaceholder="게시글 제목, 내용으로 검색"
+          searchTypeOptions={SEARCH_TYPE_OPTIONS}
+          searchType={searchType}
+          searchTypeWidth={{ base: '40%', md: '240px' }}
+          onSearchTypeChange={(newSearchType) => {
+            setSearchType(
+              (newSearchType as 'title' | 'content' | 'title_content') ??
+                'title_content'
+            );
+            setCurrentPage(1);
+          }}
+        />
+      </Box>
+
       <Flex align="center" justify="space-between" mb={3} gap={4}>
         <Text fontSize="2xl" fontWeight="bold">
           {showMyPosts ? '내 게시글' : '게시글'}
         </Text>
-        <Menu.Root>
-          <Menu.Trigger asChild>
-            <SortMenuButton
-              type="button"
-              display="flex"
-              alignItems="center"
-              gap={1}
-              color="gray.600"
-              fontSize="sm"
-              fontWeight="normal"
-              px={2}
-              py={1}
-              bg="transparent"
-              border="none"
-              _hover={{ color: 'gray.800' }}
-              _focus={{ outline: 'none' }}
-              _focusVisible={{ outline: 'none' }}
-            >
-              {sortOrder === 'latest' ? '최신순' : '인기순'}
-              <Icon as={FiChevronDown} />
-            </SortMenuButton>
-          </Menu.Trigger>
-          <Menu.Positioner>
-            <Menu.Content>
-              <Menu.Item
-                value="latest"
-                onSelect={() => {
-                  setSortOrder('latest');
-                  setCurrentPage(1);
-                }}
-              >
-                최신순
-              </Menu.Item>
-              <Menu.Item
-                value="popular"
-                onSelect={() => {
-                  setSortOrder('popular');
-                  setCurrentPage(1);
-                }}
-              >
-                인기순
-              </Menu.Item>
-            </Menu.Content>
-          </Menu.Positioner>
-        </Menu.Root>
+        <Box w="100px">
+          <Dropdown
+            options={sortOptions}
+            size="sm"
+            value={sortBy ? [sortBy] : []}
+            onValueChange={(details) => {
+              setSortBy(
+                (details.value[0] as
+                  | 'recent'
+                  | 'views'
+                  | 'likes'
+                  | 'comments') ?? 'recent'
+              );
+              setCurrentPage(1);
+            }}
+            fullWidth
+            controlProps={{
+              h: '36px',
+              bg: 'white',
+              color: 'gray.400',
+              fontWeight: 'normal',
+              indicatorColor: 'gray.400',
+              indicatorGap: '0',
+            }}
+          />
+        </Box>
       </Flex>
+      <Separator mb={3} />
 
       {isPostsLoading ? (
         <Center py={20}>
@@ -382,8 +407,18 @@ const TopicPostsList = () => {
         </>
       ) : (
         <Center py={12} color="gray.500" flexDirection="column" gap={0}>
-          <Text>앗! 아직 작성된 게시글이 없어요</Text>
-          <Text>첫 게시글을 작성해보세요</Text>
+          {submittedSearchKeyword ? (
+            <>
+              <Text>
+                '{submittedSearchKeyword}'에 대한 검색 결과가 없습니다.
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text>앗! 아직 작성된 게시글이 없어요</Text>
+              <Text>첫 게시글을 작성해보세요</Text>
+            </>
+          )}
         </Center>
       )}
 

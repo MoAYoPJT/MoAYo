@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   FiLayout,
   FiSquare,
-  FiFileText,
   FiLogOut,
   FiList,
   FiMenu,
@@ -31,7 +30,6 @@ const AdminSidebar = () => {
     { name: '대시보드', path: '/admin', icon: FiLayout },
     { name: '크롤링 관리', path: '/admin/crawling', icon: FiSquare },
     { name: '크롤링 로그', path: '/admin/crawl-logs', icon: FiList },
-    { name: '게시글 관리', path: '/admin/posts', icon: FiFileText },
   ];
 
   return (

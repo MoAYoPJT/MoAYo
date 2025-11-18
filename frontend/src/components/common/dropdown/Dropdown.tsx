@@ -122,12 +122,12 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
           <ChakraSelect.Trigger {...controlProps}>
             <ChakraSelect.ValueText placeholder={placeholder} />
           </ChakraSelect.Trigger>
-          <ChakraSelect.IndicatorGroup>
+          <ChakraSelect.IndicatorGroup gap={controlProps?.indicatorGap || undefined}>
             <ChakraSelect.Indicator
               css={{
                 '[data-state=open] &': { transform: 'rotate(180deg)' },
               }}
-              color="gray.600"
+              color={(controlProps?.indicatorColor as string) || 'gray.600'}
             />
           </ChakraSelect.IndicatorGroup>
         </ChakraSelect.Control>

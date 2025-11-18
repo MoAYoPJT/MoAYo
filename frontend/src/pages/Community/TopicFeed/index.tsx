@@ -32,7 +32,7 @@ import { type CommunityPostsMeta, getMyPosts } from '@/api/communityPosts';
 import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 import { getUserProfile } from '@/api/users';
 import {
-  getTopicIconByName,
+  getTopicIconById,
   COMMUNITY_TOPICS,
   getTopicNameById,
 } from '@/constants/topics';
@@ -326,8 +326,8 @@ const CommunityTopicFeedPage = () => {
               >
                 <HStack align="flex-end" gap={6}>
                   <Image
-                    src={getTopicIconByName(topic.name)}
-                    alt={topic.name}
+                    src={topic ? getTopicIconById(topic.id) : ''}
+                    alt={topic?.name ?? ''}
                     w={{ base: '80px', md: '100px' }}
                     h={{ base: '80px', md: '100px' }}
                     objectFit="cover"

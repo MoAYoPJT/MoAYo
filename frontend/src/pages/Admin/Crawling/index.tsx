@@ -13,6 +13,7 @@ import {
   Flex,
   IconButton,
   Input,
+  InputGroup,
   Checkbox,
   Heading,
   Icon,
@@ -20,7 +21,6 @@ import {
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import Modal from '@/components/common/modal/Modal';
 import CommonPagination from '@/components/common/pagination/Pagination';
-import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
 import { toaster } from '@/components/ui/toaster';
 import { getSites, createSite, type SiteCreateRequest } from '@/api/crawling';
 import { useAuthStore } from '@/stores/authStore';
@@ -30,6 +30,7 @@ import {
   LuChevronsLeft,
   LuChevronsRight,
   LuPower,
+  LuSearch,
 } from 'react-icons/lu';
 
 interface SubUrl {
@@ -90,8 +91,12 @@ const CrawlingPage = () => {
       });
 
       // API 호출 (page는 1부터 시작)
-      // TODO: 백엔드에 검색 파라미터 지원 추가 시 사용
-      const response = await getSites(currentPage, pageSize);
+      const response = await getSites(
+        currentPage,
+        pageSize,
+        undefined,
+        submittedKeyword || undefined
+      );
       console.log('크롤링 사이트 조회 API 응답:', response);
       console.log('사이트 목록:', response.sites);
       console.log('전체 개수:', response.total);
@@ -195,26 +200,15 @@ const CrawlingPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, pageSize]);
+  }, [currentPage, pageSize, submittedKeyword]);
 
   useEffect(() => {
     loadSites();
   }, [loadSites]);
 
-  // 검색 필터링 (클라이언트 사이드 - submittedKeyword 사용)
-  const filteredSites = submittedKeyword
-    ? sites.filter(
-        (site) =>
-          site.site_name
-            .toLowerCase()
-            .includes(submittedKeyword.toLowerCase()) ||
-          site.site_url.toLowerCase().includes(submittedKeyword.toLowerCase())
-      )
-    : sites;
-
   // 페이지네이션 계산 (서버 사이드 페이지네이션 사용)
   const totalPages = Math.ceil(total / pageSize);
-  const paginatedSites = filteredSites;
+  const paginatedSites = sites;
 
   const handleReset = useCallback(() => {
     setKeyword('');
@@ -453,18 +447,26 @@ const CrawlingPage = () => {
           gap="4"
         >
           <HStack gap="2" flex="1" maxW={{ base: '100%', md: '800px' }}>
-            <Box flex="1">
-              <SearchFilterBar
-                keyword={keyword}
-                onKeywordChange={setKeyword}
-                onSearch={(searchKeyword) => {
-                  setSubmittedKeyword(searchKeyword);
-                  setCurrentPage(1);
+            <InputGroup
+              flex="1"
+              startElement={
+                <Box as="span" color="gray.400">
+                  <LuSearch size={18} />
+                </Box>
+              }
+            >
+              <Input
+                placeholder="사이트 검색"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    setSubmittedKeyword(keyword);
+                    setCurrentPage(1);
+                  }
                 }}
-                searchPlaceholder="사이트 검색"
-                searchMaxWidth="100%"
               />
-            </Box>
+            </InputGroup>
             <BaseButton
               onClick={handleReset}
               variant="outline"
@@ -472,6 +474,18 @@ const CrawlingPage = () => {
               w={{ base: 'auto', md: 'auto' }}
             >
               초기화
+            </BaseButton>
+            <BaseButton
+              onClick={() => {
+                setSubmittedKeyword(keyword);
+                setCurrentPage(1);
+              }}
+              colorPalette="brand"
+              variant="primary"
+              size={{ base: 'sm', md: 'md' }}
+              w={{ base: 'auto', md: 'auto' }}
+            >
+              검색
             </BaseButton>
           </HStack>
           <HStack gap="4" w={{ base: 'full', md: 'auto' }}>
@@ -490,7 +504,7 @@ const CrawlingPage = () => {
         </Flex>
 
         {/* Control Bar */}
-        {filteredSites.length > 0 && (
+        {sites.length > 0 && (
           <Flex justify="space-between" align="center" mb="4">
             <Checkbox.Root
               checked={selectedAll}
@@ -533,7 +547,7 @@ const CrawlingPage = () => {
 
         {/* Table */}
         <Card.Root variant="elevated">
-          {filteredSites.length === 0 && !loading ? (
+          {sites.length === 0 && !loading ? (
             <Box textAlign="center" py="12" color="gray.500">
               {submittedKeyword
                 ? '검색 결과가 없습니다.'

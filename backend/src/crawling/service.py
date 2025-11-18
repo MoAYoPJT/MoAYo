@@ -55,9 +55,14 @@ async def run_crawling_test(
 ) -> Dict:
     """
     크롤링 테스트 실행 및 자동 DB 저장
+    
+    🔧 ThreadPoolExecutor 패턴 적용:
+    - origincrawl의 threading.local() 패턴 사용
+    - 각 스레드가 독립적인 DB 연결 사용
+    - asyncpg 이벤트 루프 충돌 방지
 
     Args:
-        db: 데이터베이스 세션
+        db: 데이터베이스 세션 (사이트 목록 조회용)
         max_items_per_office: 각 사이트당 최대 크롤링 개수 (None이면 config의 MAX_ITEMS_PER_OFFICE 사용, 기본값: 20)
         office_names: 크롤링할 사이트 이름 리스트 (None이면 전체, source_site.name 기준)
         auto_save_to_db: 크롤링 완료 후 자동으로 DB에 저장할지 여부 (기본값: True)
@@ -166,89 +171,52 @@ async def run_crawling_test(
             })
             logger.debug(f"크롤링 대상: {source_site.name} - {cs.crawlsite_url} (source_base_url: {source_site.base_url})")
 
-        # 각 사이트별로 순차적으로 크롤링 (개별 작업 생성)
-        from .job_logger import CrawlJobLogger
-
-        all_results = []
-        total_saved = 0
-        total_skipped = 0
-
-        for site_info in sites_data:
-            crawling_site_id = site_info['crawling_site_id']
-            site_job_logger = CrawlJobLogger(db, crawling_site_id)
-
-            try:
-                # 사이트별 작업 시작
-                await site_job_logger.start_job()
-                await site_job_logger.log("INFO", f"크롤링 시작: {site_info['name']} - {site_info['base_url']}")
-
-                # 단일 사이트 크롤링 실행
-                from .service_single_site import _run_single_site_crawling
-                loop = asyncio.get_event_loop()
-                site_result = await loop.run_in_executor(
-                    None,
-                    _run_single_site_crawling,
-                    max_items_per_office,
-                    site_info
-                )
-
-                # 크롤링 성공 시 DB 저장
-                if site_result.get("success") and auto_save_to_db:
-                    await site_job_logger.log("INFO", "[단계 3] DB 저장 시작")
-                    try:
-                        from .db_service import save_crawling_results_to_db
-
-                        json_file_path = site_result.get("json_file_path")
-                        if json_file_path:
-                            db_result = await save_crawling_results_to_db(db, json_file_path)
-
-                            saved_count = db_result.get("saved_count", 0)
-                            skipped_count = db_result.get("skipped_count", 0)
-                            total_saved += saved_count
-                            total_skipped += skipped_count
-
-                            await site_job_logger.update_stats(
-                                announcements_added=saved_count,
-                                announcements_updated=0
-                            )
-                            await site_job_logger.log("INFO", f"DB 저장 완료: {saved_count}개 저장, {skipped_count}개 건너뛰기")
-
-                            site_result["db_save"] = db_result
-                        else:
-                            await site_job_logger.log("WARNING", "저장할 JSON 파일이 없습니다")
-                    except Exception as e:
-                        await site_job_logger.log("ERROR", f"DB 저장 중 오류 발생: {str(e)}")
-                        logger.error(f"[{site_info['name']}] DB 저장 중 오류: {e}", exc_info=True)
-
-                # 사이트별 작업 종료
-                saved_count = site_result.get("db_save", {}).get("saved_count", 0) if site_result.get("success") else 0
-                await site_job_logger.finish_job(
-                    status="success" if site_result.get("success") else "failed",
-                    error_message=site_result.get("error"),
-                    announcements_added=saved_count
-                )
-                await db.commit()
-
-                all_results.append({
-                    'site': site_info['name'],
-                    'result': site_result
-                })
-
-            except Exception as e:
-                error_msg = str(e)
-                await site_job_logger.fail_job(error_msg)
-                await db.commit()
-                logger.error(f"[{site_info['name']}] 크롤링 중 오류: {e}", exc_info=True)
-                all_results.append({
-                    'site': site_info['name'],
-                    'result': {
-                        "success": False,
-                        "error": error_msg
-                    }
-                })
+        # 🧵 ThreadPoolExecutor를 사용한 병렬 크롤링 (origincrawl 패턴)
+        logger.info("="*60)
+        logger.info(f"🧵 ThreadPoolExecutor 병렬 크롤링 시작: {len(sites_data)}개 사이트")
+        logger.info("="*60)
+        
+        # DB 연결 정보 가져오기
+        import os
+        from dotenv import load_dotenv
+        load_dotenv()
+        
+        connection_params = {
+            'host': os.getenv('POSTGRES_HOST', 'localhost'),
+            'port': int(os.getenv('POSTGRES_PORT', 5432)),
+            'database': os.getenv('POSTGRES_NAME', 'postgres'),
+            'user': os.getenv('POSTGRES_USER', 'postgres'),
+            'password': os.getenv('POSTGRES_PASSWORD', 'password')
+        }
+        
+        # ThreadPoolCrawler 생성
+        from .thread_pool_crawler import ThreadPoolCrawler
+        
+        crawler = ThreadPoolCrawler(
+            connection_params=connection_params,
+            max_workers=5  # 동시 크롤링 스레드 수
+        )
+        
+        try:
+            # 병렬 크롤링 실행 (블로킹 작업이므로 executor에서 실행)
+            loop = asyncio.get_event_loop()
+            all_results = await loop.run_in_executor(
+                None,
+                crawler.crawl_multiple_sites,
+                sites_data,
+                max_items_per_office
+            )
+            
+            # 결과 집계
+            total_saved = sum(r.get('saved_count', 0) for r in all_results if r.get('success'))
+            total_skipped = 0  # ThreadPoolCrawler에서는 별도로 추적하지 않음
+            
+        finally:
+            # 크롤러 종료 및 리소스 정리
+            crawler.shutdown()
 
         # 전체 결과 집계
-        success_count = sum(1 for r in all_results if r['result'].get("success"))
+        success_count = sum(1 for r in all_results if r.get("success"))
         failed_count = len(all_results) - success_count
 
         result = {

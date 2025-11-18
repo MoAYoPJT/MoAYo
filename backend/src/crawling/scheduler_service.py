@@ -290,6 +290,12 @@ async def _save_festival_to_db(
         except:
             pass
 
+    # 기본값 설정 (NULL 방지)
+    if start_at is None:
+        start_at = datetime(2000, 1, 1)
+    if end_at is None:
+        end_at = datetime(2000, 1, 2)
+
     # 새로운 공지사항 생성
     announcement = Announcement(
         crawlsite_id=crawling_site_id,  # 트리거가 이걸로 location 자동 설정! (Python 속성명은 crawlsite_id)

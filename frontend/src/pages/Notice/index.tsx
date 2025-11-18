@@ -13,7 +13,8 @@ import {
   getAllNoticesAPI,
   type NoticeSearchResponse,
 } from '@/api/announcements';
-import BannerSection from '@/components/common/section/BannerSection';
+import BannerFullBackground from '@/components/common/section/BannerFullBackground';
+import noticeBannerImage from '@/assets/imgs/banner/notice-banner2.png';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { useRegionStore } from '@/stores/regionStore';
 import { LIST_PAGE_SIZE } from '@/constants/pagination';
@@ -133,17 +134,21 @@ const NoticeListPage = () => {
       <VStack align="stretch" gap={0}>
         {/* 배너 - 페이지 패딩 제거하여 전체 너비 */}
         <Box mx="-pageX">
-          <BannerSection
+          <BannerFullBackground
             title="우리 동네 소식,"
             highlight={
-              <>
-                <Box as="span" fontWeight="800">
+              <Text>
+                <Text as="span" fontWeight="800">
                   여기서 한번에
-                </Box>{' '}
+                </Text>{' '}
                 확인하세요
-              </>
+              </Text>
             }
             description="지자체와 주민센터의 소식을 이곳에서 쉽고 빠르게 만나볼 수 있습니다."
+            imageSrc={noticeBannerImage}
+            overlayOpacity={0.5}
+            minHeight={{ base: '280px', md: '320px' }}
+            contentPx={{ base: 6, md: 16 }}
           />
         </Box>
         <Box>

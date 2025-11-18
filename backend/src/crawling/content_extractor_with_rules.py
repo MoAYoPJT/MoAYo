@@ -25,18 +25,14 @@ from .config import MAX_ITEMS_PER_OFFICE
 # crawl_rule_parser import (같은 폴더에서)
 from .crawl_rule_parser import CrawlRuleParser
 
-# DB에서 크롤링 규칙 가져오기 (독립 스크립트용)
-# FastAPI에서는 service.py의 run_crawling_test()에서 CrawlingSite를 직접 조회
+# DB 연결 가능 여부 (psycopg2 사용)
 try:
-    import asyncio
-    from sqlalchemy import select
-    from sqlalchemy.ext.asyncio import AsyncSession
-    from src.database import get_db
-    from src.admin.models import SourceSite
-
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
     DB_AVAILABLE = True
 except ImportError:
     DB_AVAILABLE = False
+    psycopg2 = None
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -51,57 +47,66 @@ USER_AGENT = (
 )
 
 
-async def _get_crawl_rule_from_db_standalone(site_name: str) -> Optional[Dict]:
+def _get_crawl_rule_from_db_sync(site_name: str, connection_params: Dict) -> Optional[Dict]:
     """
-    DB에서 크롤링 규칙 가져오기 (독립 스크립트용)
-    FastAPI에서는 service.py의 run_crawling_test()에서 CrawlingSite를 직접 조회합니다.
+    DB에서 크롤링 규칙 동기 조회 (ThreadPool 환경용)
+
+    🔧 origincrawl 패턴 적용:
+    - 각 스레드가 자체 DB 연결 사용 (psycopg2)
+    - asyncio 이벤트 루프 의존성 제거
+    - 동기 방식으로 간단하고 안정적
+
+    Args:
+        site_name: 사이트 이름 (예: '서울시청')
+        connection_params: PostgreSQL 연결 파라미터
+
+    Returns:
+        크롤링 규칙 딕셔너리 또는 None
     """
     if not DB_AVAILABLE:
         return None
 
     try:
-        # get_db()를 제너레이터로 사용
-        async for session in get_db():
-            # SourceSite와 CrawlingSite에서 크롤링 규칙 조회
-            stmt = select(SourceSite).where(
-                SourceSite.name == site_name
-            ).limit(1)
+        # 새 연결 생성 (스레드 안전)
+        conn = psycopg2.connect(**connection_params)
 
-            result = await session.execute(stmt)
-            source_site = result.scalar_one_or_none()
+        try:
+            with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                # SourceSite 조회
+                cursor.execute("""
+                    SELECT id, name, base_url
+                    FROM source_sites
+                    WHERE name = %s
+                    LIMIT 1
+                """, (site_name,))
 
-            if source_site:
-                # crawl_rule_json이 SourceSite에 직접 있는지 확인
-                # 없으면 CrawlingSite에서 가져오기
-                crawl_rule_json = None
-                is_active = True
+                source_site = cursor.fetchone()
 
-                # SourceSite에 crawl_rule_json 속성이 있는지 확인
-                if hasattr(source_site, 'crawl_rule_json'):
-                    crawl_rule_json = source_site.crawl_rule_json
-                    is_active = getattr(source_site, 'is_active', True)
-                else:
-                    # CrawlingSite에서 가져오기
-                    from src.admin.models import CrawlingSite
-                    stmt_crawl = select(CrawlingSite).where(
-                        CrawlingSite.site_id == source_site.id,
-                        CrawlingSite.is_active == True
-                    ).limit(1)
-                    result_crawl = await session.execute(stmt_crawl)
-                    crawling_site = result_crawl.scalar_one_or_none()
-                    if crawling_site:
-                        crawl_rule_json = crawling_site.crawl_rule_json
-                        is_active = crawling_site.is_active
+                if not source_site:
+                    return None
 
-                if crawl_rule_json:
+                # CrawlingSite에서 규칙 조회
+                cursor.execute("""
+                    SELECT crawl_rule_json, is_active
+                    FROM crawling_sites
+                    WHERE site_id = %s AND is_active = true
+                    LIMIT 1
+                """, (source_site['id'],))
+
+                crawling_site = cursor.fetchone()
+
+                if crawling_site and crawling_site['crawl_rule_json']:
                     return {
-                        'id': source_site.id,
-                        'name': source_site.name,
-                        'base_url': source_site.base_url,
-                        'crawl_rule_json': crawl_rule_json,
-                        'is_active': is_active
+                        'id': source_site['id'],
+                        'name': source_site['name'],
+                        'base_url': source_site['base_url'],
+                        'crawl_rule_json': crawling_site['crawl_rule_json'],
+                        'is_active': crawling_site['is_active']
                     }
-            break  # 제너레이터에서 하나의 세션만 사용
+
+        finally:
+            conn.close()
+
     except Exception as e:
         logger.error(f"DB에서 크롤링 규칙 조회 실패 ({site_name}): {e}")
 
@@ -159,26 +164,34 @@ def get_crawl_rule_from_json(site_name: str) -> Optional[Dict]:
         return None
 
 
-def get_crawl_rule(site_name: str, use_db: bool = False) -> Optional[Dict]:
+def get_crawl_rule(site_name: str, use_db: bool = False, connection_params: Dict = None) -> Optional[Dict]:
     """
     크롤링 규칙 가져오기 (JSON 파일 우선, DB는 옵션)
+
+    🔧 origincrawl 패턴 적용:
+    - 동기 방식 DB 조회로 변경
+    - 각 스레드가 독립적인 연결 사용
 
     Args:
         site_name: 사이트 이름
         use_db: True면 DB에서 가져오기 시도, False면 JSON 파일만 사용 (기본값: False)
+        connection_params: DB 연결 파라미터 (use_db=True일 때 필수)
 
     Returns:
         크롤링 규칙 딕셔너리 또는 None
     """
     # DB 사용 옵션이 있고 DB가 사용 가능하면 DB에서 먼저 시도
     if use_db and DB_AVAILABLE:
-        try:
-            # 비동기 함수를 동기적으로 실행 (독립 스크립트용)
-            rule = asyncio.run(_get_crawl_rule_from_db_standalone(site_name))
-            if rule:
-                return rule
-        except Exception as e:
-            logger.warning(f"DB에서 크롤링 규칙 조회 실패, JSON 파일로 대체: {e}")
+        if not connection_params:
+            logger.warning("use_db=True이지만 connection_params가 없어 DB 조회 생략")
+        else:
+            try:
+                # 동기 방식 DB 조회 (스레드 안전)
+                rule = _get_crawl_rule_from_db_sync(site_name, connection_params)
+                if rule:
+                    return rule
+            except Exception as e:
+                logger.warning(f"DB에서 크롤링 규칙 조회 실패, JSON 파일로 대체: {e}")
 
     # JSON 파일에서 가져오기 (기본)
     return get_crawl_rule_from_json(site_name)

@@ -4,6 +4,7 @@ GPU 서버용 키워드 분류 서비스
 """
 
 import logging
+from datetime import datetime
 from typing import Optional
 from sqlalchemy import select, update, MetaData, Table, Column, BigInteger
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,7 +13,18 @@ from sqlalchemy.exc import SQLAlchemyError
 from ..announcements.models import Announcement
 from ..announcements.constants import AnnouncementStatus
 from ..keyword.models import Keyword
-from ..crawling.models import CrawlLog
+from ..keyword.service import (
+    create_notifications_for_keyword,
+    send_pending_keyword_notifications,
+)
+from .config import (
+    API_KEY,
+    ANNOUNCEMENT_BASE_URL,
+    NOTIFICATION_PAGE_URL,
+    KEYWORD_SETTINGS_URL,
+    KEYWORD_EMAIL_LOOKBACK_MINUTES,
+)
+from ..crawling.models import CrawlJob, CrawlLog
 from .schemas import BatchClassifyItemResponse
 from ..announcements.exceptions import db_query_failed
 
@@ -142,10 +154,24 @@ async def classify_and_update_announcement(
 
             result = await db.execute(update_stmt)
 
+            status_updated = result.rowcount > 0
+
+            created_notifications = await create_notifications_for_keyword(
+                db=db,
+                announcement_id=announcement_id,
+                keyword_id=keyword.id,
+            )
+            logger.info(
+                "알림 생성 결과: announcement_id=%d, keyword_id=%d, created=%d",
+                announcement_id,
+                keyword.id,
+                created_notifications,
+            )
+
             if auto_commit:
                 await db.commit()
 
-            if result.rowcount > 0:
+            if status_updated:
                 logger.info("상태 업데이트 성공: announcement_id=%d", announcement_id)
                 return True
             else:
@@ -181,6 +207,17 @@ async def batch_classify_and_update_announcements(
         dict: 처리 결과 {"total": int, "success_count": int, "failed_count": int, "results": [...]}
     """
     logger.info("배치 키워드 분류 시작: 총 %d건", len(classifications))
+
+    # 키워드 분류 작업 생성
+    crawl_job = CrawlJob(
+        crawling_site_id=None,  # 키워드 분류 작업은 사이트와 무관
+        started_at=datetime.now(),
+        status="running",
+        announcements_added=0,
+        announcements_updated=0
+    )
+    db.add(crawl_job)
+    await db.flush()  # ID 생성
 
     # 로그 버퍼 (작업 종료 시 하나로 통합)
     log_buffer = []  # (level, message) 튜플 리스트
@@ -246,6 +283,11 @@ async def batch_classify_and_update_announcements(
                 )
             )
 
+    # 작업 상태 결정 (실패가 있으면 failed, 없으면 success)
+    job_status = "failed" if failed_count > 0 else "success"
+    crawl_job.status = job_status
+    crawl_job.ended_at = datetime.now()
+
     # 모든 로그를 하나의 메시지로 통합하여 저장
     if log_buffer:
         try:
@@ -264,8 +306,20 @@ async def batch_classify_and_update_announcements(
 
             # 하나의 로그로 저장
             crawl_log = CrawlLog(
-                crawl_job_id=None,  # 분류 작업은 별도 job_id 없음
+                crawl_job_id=crawl_job.id,
                 level=max_level,
+                message=combined_message
+            )
+            db.add(crawl_log)
+        except Exception as log_exc:
+            logger.warning("크롤링 로그 기록 실패: %s", log_exc)
+    else:
+        # 로그 버퍼가 비어있어도 기본 로그 생성
+        try:
+            combined_message = f"[INFO] 배치 키워드 분류 시작: 총 {len(classifications)}건\n[INFO] 배치 키워드 분류 완료: 성공={success_count}건, 실패={failed_count}건, 전체={len(classifications)}건"
+            crawl_log = CrawlLog(
+                crawl_job_id=crawl_job.id,
+                level="INFO",
                 message=combined_message
             )
             db.add(crawl_log)
@@ -274,12 +328,43 @@ async def batch_classify_and_update_announcements(
 
     await db.commit()
 
-    logger.info("배치 키워드 분류 완료: 성공=%d건, 실패=%d건, 전체=%d건", success_count, failed_count, len(classifications))
+    email_result = None
+    if (
+        ANNOUNCEMENT_BASE_URL
+        and NOTIFICATION_PAGE_URL
+        and KEYWORD_SETTINGS_URL
+    ):
+        try:
+            email_result = await send_pending_keyword_notifications(
+                db=db,
+                announcement_base_url=ANNOUNCEMENT_BASE_URL,
+                notification_page_url=NOTIFICATION_PAGE_URL,
+                keyword_settings_url=KEYWORD_SETTINGS_URL,
+                lookback_minutes=KEYWORD_EMAIL_LOOKBACK_MINUTES,
+            )
+            logger.info(
+                "키워드 이메일 전송 완료: %s",
+                email_result,
+            )
+        except Exception as exc:
+            logger.warning("키워드 이메일 전송 실패: %s", exc, exc_info=True)
+    else:
+        logger.info(
+            "키워드 이메일 전송 스킵: ANNOUNCEMENT_BASE_URL/NOTIFICATION_PAGE_URL/KEYWORD_SETTINGS_URL 미설정"
+        )
+
+    logger.info(
+        "배치 키워드 분류 완료: 성공=%d건, 실패=%d건, 전체=%d건",
+        success_count,
+        failed_count,
+        len(classifications),
+    )
 
     return {
         "total": len(classifications),
         "success_count": success_count,
         "failed_count": failed_count,
-        "results": results
+        "results": results,
+        "email": email_result,
     }
 

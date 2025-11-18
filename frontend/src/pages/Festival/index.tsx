@@ -11,7 +11,8 @@ import {
   searchAnnouncementsAPI,
   type NoticeSearchResponse,
 } from '@/api/announcements';
-import BannerSection from '@/components/common/section/BannerSection';
+import BannerFullBackground from '@/components/common/section/BannerFullBackground';
+import festivalBannerImage from '@/assets/imgs/banner/festival-banner3.png';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { LIST_PAGE_SIZE } from '@/constants/pagination';
 import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
@@ -144,17 +145,21 @@ const FestivalListPage = () => {
       <VStack align="stretch" gap={0}>
         {/* 배너 - 페이지 패딩 제거하여 전체 너비 */}
         <Box mx="-pageX">
-          <BannerSection
+          <BannerFullBackground
             title="다양한 축제 정보를"
             highlight={
-              <>
-                <Box as="span" fontWeight="800">
+              <Text>
+                <Text as="span" fontWeight="800">
                   여기서 한번에
-                </Box>{' '}
+                </Text>{' '}
                 만나보세요
-              </>
+              </Text>
             }
             description="지역 축제와 문화 행사의 소식을 한눈에 확인하고 즐겨보세요."
+            imageSrc={festivalBannerImage}
+            overlayOpacity={0.7}
+            minHeight={{ base: '280px', md: '320px' }}
+            contentPx={{ base: 6, md: 16 }}
           />
         </Box>
         <Box>

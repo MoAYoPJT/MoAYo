@@ -89,12 +89,14 @@ export interface SiteListResponse {
  * @param page - 페이지 번호 (1부터 시작, 기본값: 1)
  * @param pageSize - 페이지당 항목 수 (기본값: 10)
  * @param isActive - 활성화 필터 (true: 활성만, false: 비활성만, undefined: 전체)
+ * @param find - 검색어 (사이트명, URL에서 검색)
  * @returns Promise<SiteListResponse> - 사이트 목록과 페이지네이션 정보
  */
 export const getSites = async (
   page: number = 1,
   pageSize: number = 10,
-  isActive?: boolean | null
+  isActive?: boolean | null,
+  find?: string | null
 ): Promise<SiteListResponse> => {
   const params = new URLSearchParams({
     page: page.toString(),
@@ -103,6 +105,10 @@ export const getSites = async (
 
   if (isActive !== undefined && isActive !== null) {
     params.append('is_active', isActive.toString());
+  }
+
+  if (find !== undefined && find !== null && find.trim() !== '') {
+    params.append('find', find.trim());
   }
 
   return getRequest<SiteListResponse>(`/admin/site?${params.toString()}`);

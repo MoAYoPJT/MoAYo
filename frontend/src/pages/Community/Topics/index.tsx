@@ -11,7 +11,7 @@ import {
   Center,
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
-import { COMMUNITY_TOPICS, getTopicIconByName, getTopicNameById } from '@/constants/topics';
+import { COMMUNITY_TOPICS, getTopicIconById, getTopicNameById } from '@/constants/topics';
 import {
   getAllCommunityTopics,
   getMyCommunityTopics,
@@ -127,7 +127,8 @@ const CommunityTopicsPage = () => {
               const topicMeta = COMMUNITY_TOPICS.find(
                 (meta) => meta.name === topic.name
               );
-              const iconSrc = getTopicIconByName(topic.name);
+              // topic.id를 사용해서 직접 아이콘 가져오기
+              const iconSrc = getTopicIconById(topic.id);
               const interestCount =
                 topic.interest_count ?? topicMeta?.postCount ?? 0;
 
