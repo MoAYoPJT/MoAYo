@@ -6,6 +6,7 @@ import {
   VStack,
   Spinner,
   Center,
+  Separator,
 } from '@chakra-ui/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
@@ -23,13 +24,30 @@ import {
 } from '@/api/communityTopics';
 import { useAuthStore } from '@/stores/authStore';
 import {
-  getCommunityPosts,
+  searchCommunityPosts,
   type CommunityPostItem,
   type CommunityPostsMeta,
 } from '@/api/communityPosts';
 import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
+import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
+import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
 
 const PAGE_SIZE = 10;
+
+// 정렬 옵션
+const SORT_OPTIONS: DropdownOption[] = [
+  { label: '최신순', value: 'recent' },
+  { label: '조회수순', value: 'views' },
+  { label: '좋아요순', value: 'likes' },
+  { label: '댓글수순', value: 'comments' },
+] as const;
+
+// 검색 타입 옵션
+const SEARCH_TYPE_OPTIONS: DropdownOption[] = [
+  { label: '제목+본문', value: 'title_content' },
+  { label: '제목', value: 'title' },
+  { label: '본문', value: 'content' },
+] as const;
 
 const CommunityListPage = () => {
   const navigate = useNavigate();
@@ -52,6 +70,14 @@ const CommunityListPage = () => {
     page_size: PAGE_SIZE,
     total: 0,
   });
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [submittedSearchKeyword, setSubmittedSearchKeyword] = useState('');
+  const [searchType, setSearchType] = useState<
+    'title' | 'content' | 'title_content'
+  >('title_content');
+  const [sortBy, setSortBy] = useState<
+    'recent' | 'views' | 'likes' | 'comments'
+  >('recent');
 
   const hotTopicItems = useMemo<HotTopicItem[]>(() => {
     if (streamedHotTopics.length > 0) {
@@ -118,32 +144,62 @@ const CommunityListPage = () => {
         setIsPostsLoading(true);
         setPostsError(null);
 
+        // 선택한 토픽이 없을 때: 모든 게시글에서 검색/조회
         if (myTopicIds.length === 0) {
-          const response = await getCommunityPosts({
+          const response = await searchCommunityPosts({
+            find: submittedSearchKeyword.trim() || '',
             page: currentPage,
             page_size: PAGE_SIZE,
+            sort_by: sortBy,
+            search_type: searchType,
           });
           setPosts(response.posts);
           setPostsMeta(response.meta);
           return;
         }
 
+        // 선택한 토픽이 있을 때: 선택한 토픽 내에서만 검색/조회
+        // 각 토픽별로 검색 API 호출 (검색어가 있으면 검색, 없으면 조회)
         const pageSizePerTopic = PAGE_SIZE * currentPage;
         const responses = await Promise.all(
           myTopicIds.map((topicId) =>
-            getCommunityPosts({
+            searchCommunityPosts({
+              find: submittedSearchKeyword.trim() || '',
               page: 1,
               page_size: pageSizePerTopic,
               topic_id: topicId,
+              sort_by: sortBy,
+              search_type: searchType,
             })
           )
         );
 
+        // 모든 토픽의 결과를 합치기
         const mergedPosts = responses.flatMap((res) => res.posts);
-        const sortedPosts = mergedPosts.sort(
-          (a, b) =>
-            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
+
+        // 정렬 (서버에서 이미 정렬되었지만, 여러 토픽 결과를 합쳤으므로 다시 정렬)
+        let sortedPosts = mergedPosts;
+        if (sortBy === 'recent') {
+          sortedPosts = mergedPosts.sort(
+            (a, b) =>
+              new Date(b.created_at).getTime() -
+              new Date(a.created_at).getTime()
+          );
+        } else if (sortBy === 'views') {
+          sortedPosts = mergedPosts.sort(
+            (a, b) => b.views_count - a.views_count
+          );
+        } else if (sortBy === 'likes') {
+          sortedPosts = mergedPosts.sort(
+            (a, b) => b.likes_count - a.likes_count
+          );
+        } else if (sortBy === 'comments') {
+          sortedPosts = mergedPosts.sort(
+            (a, b) => b.comments_count - a.comments_count
+          );
+        }
+
+        // 페이지네이션
         const total = responses.reduce(
           (acc, res) => acc + (res.meta?.total ?? 0),
           0
@@ -171,7 +227,14 @@ const CommunityListPage = () => {
     };
 
     fetchPosts();
-  }, [currentPage, myTopicIds, isMyTopicsLoading]);
+  }, [
+    currentPage,
+    myTopicIds,
+    isMyTopicsLoading,
+    submittedSearchKeyword,
+    searchType,
+    sortBy,
+  ]);
 
   return (
     <Box px="pageX" py={{ base: 8, md: 10 }}>
@@ -281,6 +344,42 @@ const CommunityListPage = () => {
                 <Text fontSize="xl" fontWeight="bold" mb="0" mt="4">
                   전체게시글
                 </Text>
+                <Box mb="4" mt="4">
+                  <SearchFilterBar
+                    keyword={searchKeyword}
+                    onKeywordChange={setSearchKeyword}
+                    onSearch={(keyword) => {
+                      setSubmittedSearchKeyword(keyword);
+                      setCurrentPage(1);
+                    }}
+                    searchPlaceholder="게시글 제목, 내용으로 검색"
+                    searchTypeOptions={SEARCH_TYPE_OPTIONS}
+                    searchType={searchType}
+                    searchTypeWidth={{ base: '40%', md: '240px' }}
+                    onSearchTypeChange={(newSearchType) => {
+                      setSearchType(
+                        (newSearchType as
+                          | 'title'
+                          | 'content'
+                          | 'title_content') ?? 'title_content'
+                      );
+                      setCurrentPage(1);
+                    }}
+                    sortOptions={SORT_OPTIONS}
+                    sortBy={sortBy}
+                    onSortChange={(newSort) => {
+                      setSortBy(
+                        (newSort as
+                          | 'recent'
+                          | 'views'
+                          | 'likes'
+                          | 'comments') ?? 'recent'
+                      );
+                      setCurrentPage(1);
+                    }}
+                  />
+                </Box>
+                <Separator mb="4" />
                 <VStack align="stretch" gap="0">
                   {isPostsLoading ? (
                     <Center py={10}>
@@ -336,7 +435,9 @@ const CommunityListPage = () => {
                     })
                   ) : (
                     <Center py={10} color="gray.500">
-                      {myTopicIds.length > 0
+                      {submittedSearchKeyword
+                        ? `'${submittedSearchKeyword}'에 대한 검색 결과가 없습니다.`
+                        : myTopicIds.length > 0
                         ? '관심 TOPIC 관련 게시글이 아직 없습니다.'
                         : '아직 게시글이 없습니다.'}
                     </Center>
