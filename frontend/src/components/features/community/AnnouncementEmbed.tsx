@@ -8,6 +8,7 @@ export interface AnnouncementEmbedProps {
   announcementTitle: string;
   announcementSummary?: string | null;
   onClick?: (announcementId: number) => void;
+  disableLink?: boolean; // 목록에서 사용 시 링크 비활성화
 }
 
 const AnnouncementEmbed = ({
@@ -15,6 +16,7 @@ const AnnouncementEmbed = ({
   announcementTitle,
   announcementSummary,
   onClick,
+  disableLink = false,
 }: AnnouncementEmbedProps) => {
   if (onClick) {
     return (
@@ -56,9 +58,11 @@ const AnnouncementEmbed = ({
       textAlign="left"
       px="4"
       py="3"
-      _hover={{ bg: 'gray.50' }}
+      _hover={disableLink ? {} : { bg: 'gray.50' }}
       transition="background-color 0.2s ease"
       display="block"
+      pointerEvents={disableLink ? "none" : "auto"}
+      cursor={disableLink ? "default" : "pointer"}
     >
       <VStack align="stretch" gap="1">
         <Text fontSize="sm" fontWeight="semibold" color="gray.800">

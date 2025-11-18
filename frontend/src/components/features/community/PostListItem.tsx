@@ -224,6 +224,7 @@ const PostListItemComponent = ({
               announcementTitle={announcementTitle}
               announcementSummary={announcementSummary}
               onClick={onAnnouncementClick}
+              disableLink={true}
             />
           )}
 
