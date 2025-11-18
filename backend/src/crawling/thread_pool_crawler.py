@@ -156,12 +156,13 @@ class ThreadPoolCrawler:
                 site_info=site_info
             )
 
-            # 3. DB 저장
+            # 3. DB 저장 (기존 db_service 사용 - ThreadPool에서는 동기 방식으로)
             if crawl_result.get('success'):
                 json_file_path = crawl_result.get('json_file_path')
 
                 if json_file_path:
-                    saved_count = self._save_to_db(json_file_path, site_info['crawling_site_id'])
+                    # 기존 db_service를 동기 방식으로 호출
+                    saved_count = self._save_to_db_full(json_file_path, site_info['crawling_site_id'])
                     crawl_result['saved_count'] = saved_count
 
                     # 작업 완료 기록
@@ -243,47 +244,196 @@ class ThreadPoolCrawler:
 
             logger.debug(f"작업 완료 기록: job_id={job_id}, status={status}")
 
-    def _save_to_db(self, json_file_path: str, crawling_site_id: int) -> int:
-        """JSON 파일을 DB에 저장"""
+    def _save_to_db_full(self, json_file_path: str, crawling_site_id: int) -> int:
+        """
+        JSON 파일을 DB에 저장 (모든 필드 포함)
+        기존 db_service.py의 save_crawling_results_to_db 로직을 동기 방식으로 구현
+        """
         import json
+        import hashlib
+        import re
+        from datetime import datetime, timezone, timedelta
+        from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
+
+        def normalize_url(url: str) -> str:
+            """URL 정규화: 페이지네이션 파라미터 제거"""
+            if not url:
+                return url
+            try:
+                parsed = urlparse(url)
+                query_params = parse_qs(parsed.query, keep_blank_values=True)
+                # 페이지네이션 관련 파라미터 제거
+                pagination_params = ['pageIndex', 'pgno', 'page', 'fetchStart', 'pageUnit', 'nttShowPd']
+                for param in pagination_params:
+                    query_params.pop(param, None)
+                normalized_query = urlencode(query_params, doseq=True)
+                return urlunparse(parsed._replace(query=normalized_query))
+            except:
+                return url
+
+        def parse_date(date_str: str) -> datetime:
+            """날짜 문자열 파싱 (다양한 형식 지원)"""
+            if not date_str:
+                return None
+            try:
+                date_str = date_str.strip()
+                # 날짜가 아닌 문자열 제외
+                if not re.match(r'\d{4}', date_str):
+                    return None
+                # 점을 대시로 변경
+                date_str = date_str.replace('.', '-')
+                # 여러 형식 시도
+                formats = [
+                    '%Y-%m-%d %H:%M:%S',
+                    '%Y-%m-%d',
+                ]
+                kst = timezone(timedelta(hours=9))
+                for fmt in formats:
+                    try:
+                        dt = datetime.strptime(date_str, fmt)
+                        if dt.tzinfo is None:
+                            dt = dt.replace(tzinfo=kst)
+                        return dt
+                    except ValueError:
+                        continue
+                return None
+            except:
+                return None
 
         with open(json_file_path, 'r', encoding='utf-8') as f:
             items = json.load(f)
 
         saved_count = 0
+        skipped_count = 0
+
+        # 1. DB에서 기존 URL 조회 (정규화하여 비교)
+        with self.db_manager.get_cursor() as cursor:
+            cursor.execute("SELECT origin_url FROM announcements")
+            all_existing_urls = [row['origin_url'] for row in cursor.fetchall()]
+            normalized_existing_urls = {normalize_url(url) for url in all_existing_urls if url}
 
         with self.db_manager.get_cursor() as cursor:
             for item in items:
-                # 중복 체크
-                cursor.execute("""
-                    SELECT id FROM announcements
-                    WHERE origin_url = %s
-                """, (item['url'],))
+                # extraction_status 체크
+                extraction_status = item.get('extraction_status', '')
+                if extraction_status in ['failed', 'error']:
+                    skipped_count += 1
+                    logger.debug(f"건너뛰기: extraction_status='{extraction_status}'")
+                    continue
 
-                if cursor.fetchone():
-                    continue  # 이미 존재
+                origin_url = item.get('url')
+                if not origin_url:
+                    skipped_count += 1
+                    continue
 
-                # 저장
+                # 중복 체크 (정규화된 URL 기준)
+                normalized_url = normalize_url(origin_url)
+                if normalized_url in normalized_existing_urls:
+                    skipped_count += 1
+                    logger.debug(f"건너뛰기: 이미 DB에 존재 - {origin_url[:80]}...")
+                    continue
+
+                # content_hash 생성 (MD5 사용 - db_service.py와 동일)
+                content = item.get('content') or item.get('html_content', '')
+                content_hash = hashlib.md5(content.encode('utf-8')).hexdigest() if content else None
+
+                # 날짜 파싱
+                posted_at = parse_date(item.get('posted_at') or item.get('date', ''))
+
+                # Announcement 저장
                 cursor.execute("""
                     INSERT INTO announcements (
-                        crawling_site_id,
+                        crawlsite_id,
                         origin_url,
                         title,
+                        content_hash,
                         content_text,
+                        summary,
+                        location,
+                        thumbnail_url,
                         posted_at,
-                        created_at
-                    ) VALUES (%s, %s, %s, %s, %s, NOW())
+                        start_at,
+                        end_at,
+                        announcement_type,
+                        status,
+                        view_count,
+                        created_at,
+                        updated_at
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())
+                    RETURNING id
                 """, (
                     crawling_site_id,
-                    item['url'],
-                    item['title'],
-                    item.get('content', ''),
-                    item.get('date')
+                    origin_url,
+                    item.get('title') or None,
+                    content_hash,
+                    content or None,
+                    item.get('summary') or None,
+                    item.get('location') or None,
+                    item.get('thumbnail_url') or None,
+                    posted_at,
+                    None,  # start_at
+                    None,  # end_at
+                    'NOTICE',
+                    'PENDING',  # GPU 서버 키워드 분류 대기
+                    0
                 ))
 
-                saved_count += 1
+                announcement_id = cursor.fetchone()['id']
 
-        logger.info(f"DB 저장 완료: {saved_count}개")
+                # Attachment 저장
+                attachments = item.get('attachments', [])
+                if attachments and isinstance(attachments, list):
+                    for att in attachments:
+                        if isinstance(att, dict):
+                            file_url = att.get('url') or att.get('file_url', '')
+                            file_name = att.get('filename') or att.get('file_name') or att.get('name') or ''
+                            s3_key = att.get('s3_key')
+                            local_path = s3_key if s3_key else att.get('local_path')
+
+                            # file_type 추출 (확장자)
+                            file_type = None
+                            if file_name:
+                                from pathlib import Path
+                                try:
+                                    ext = Path(file_name).suffix.lower()
+                                    if ext:
+                                        file_type = ext[1:].lower()
+                                except:
+                                    pass
+
+                            if not file_type and file_url:
+                                try:
+                                    from pathlib import Path
+                                    parsed_url = urlparse(file_url)
+                                    ext = Path(parsed_url.path).suffix.lower()
+                                    if ext:
+                                        file_type = ext[1:].lower()
+                                except:
+                                    pass
+
+                            if file_url:
+                                cursor.execute("""
+                                    INSERT INTO attachments (
+                                        announcement_id,
+                                        file_url,
+                                        file_name,
+                                        file_type,
+                                        local_path,
+                                        created_at
+                                    ) VALUES (%s, %s, %s, %s, %s, NOW())
+                                """, (
+                                    announcement_id,
+                                    file_url,
+                                    file_name or None,
+                                    file_type,
+                                    local_path or None
+                                ))
+
+                saved_count += 1
+                # 중복 방지를 위해 set에 추가
+                normalized_existing_urls.add(normalized_url)
+
+        logger.info(f"DB 저장 완료: {saved_count}개 저장, {skipped_count}개 건너뛰기")
         return saved_count
 
     def crawl_multiple_sites(
