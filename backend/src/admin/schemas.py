@@ -202,3 +202,27 @@ class CrawlLogListResponse(BaseModel):
     total: int = Field(..., description="전체 로그 수")
     page: int = Field(..., description="현재 페이지")
     size: int = Field(..., description="페이지 크기")
+
+
+# 크롤링 룰 자동 생성
+class GenerateCrawlRuleRequest(BaseModel):
+    """크롤링 룰 자동 생성 요청 스키마"""
+    crawling_site_id: int = Field(..., description="크롤링 대상 사이트 ID")
+    list_url: str = Field(..., description="목록 페이지 URL")
+    max_items: Optional[int] = Field(5, ge=1, le=20, description="크롤링할 최대 항목 수 (기본값: 5)")
+
+
+class GenerateCrawlRuleResponse(BaseModel):
+    """크롤링 룰 자동 생성 응답 스키마"""
+    success: bool = Field(..., description="성공 여부")
+    message: str = Field(..., description="응답 메시지")
+    workflow_id: Optional[str] = Field(None, description="n8n 워크플로우 실행 ID")
+    crawl_rule_json: Optional[Dict[str, Any]] = Field(None, description="생성된 크롤링 룰 JSON (완료 시)")
+
+
+class UpdateCrawlRuleRequest(BaseModel):
+    """크롤링 룰 업데이트 요청 스키마 (n8n에서 콜백용)"""
+    crawling_site_id: int = Field(..., description="크롤링 대상 사이트 ID")
+    crawl_rule_json: Dict[str, Any] = Field(..., description="생성된 크롤링 룰 JSON")
+    status: str = Field(..., description="상태 (success/failed)")
+    error_message: Optional[str] = Field(None, description="에러 메시지 (실패 시)")

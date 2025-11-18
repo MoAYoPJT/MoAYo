@@ -1,7 +1,7 @@
 from typing import List, Optional
 import logging
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -341,3 +341,102 @@ async def get_crawl_logs(
         page=page,
         size=page_size,
     )
+
+
+# 크롤링 룰 자동 생성
+@router.post(
+    "/crawl-rule/generate",
+    response_model=schemas.GenerateCrawlRuleResponse,
+    status_code=status.HTTP_200_OK,
+    summary="크롤링 룰 자동 생성",
+)
+async def generate_crawl_rule(
+    request: schemas.GenerateCrawlRuleRequest,
+    db: AsyncSession = Depends(get_db),
+    admin_user: User = Depends(get_admin_user)
+):
+    """
+    **역할**: n8n 워크플로우를 트리거하여 크롤링 룰을 자동 생성합니다.\n
+    **사용처**: 관리자 페이지에서 크롤링 룰을 자동으로 생성할 때 사용됩니다.\n
+    **권한**: 관리자 전용\n
+
+    **작동 방식**:
+    1. n8n 워크플로우를 트리거하여 목록 페이지와 상세 페이지를 크롤링합니다.
+    2. AI API를 통해 크롤링 룰을 자동 생성합니다.
+    3. 생성된 룰을 콜백을 통해 DB에 저장합니다.
+
+    **Args**:
+    - `request` (GenerateCrawlRuleRequest): 크롤링 룰 생성 요청 데이터.
+      - `crawling_site_id` (int): 크롤링 대상 사이트 ID.
+      - `list_url` (str): 목록 페이지 URL.
+      - `max_items` (Optional[int]): 크롤링할 최대 항목 수 (기본값: 5, 최대: 20).
+
+    **Returns**:
+    - `GenerateCrawlRuleResponse`: 워크플로우 트리거 결과.
+      - `success` (bool): 성공 여부.
+      - `message` (str): 응답 메시지.
+      - `workflow_id` (Optional[str]): n8n 워크플로우 실행 ID.
+
+    **Raises**:
+    - `SiteNotFoundException`: 지정된 `crawling_site_id`에 해당하는 사이트를 찾을 수 없는 경우 (HTTP 404 Not Found).
+    - `SiteValidationException`: n8n 워크플로우 호출 실패 시 (HTTP 422 Unprocessable Entity).
+    - `HTTPException` (403): 관리자 권한이 없는 경우.
+    - `HTTPException` (500): 서버 오류 발생 시.
+    """
+    logger.info(f"크롤링 룰 자동 생성 API 호출: admin_user={admin_user.username}, crawling_site_id={request.crawling_site_id}")
+    try:
+        result = await service.trigger_n8n_crawl_rule_generation(db, request)
+        logger.info(f"크롤링 룰 자동 생성 API 완료: workflow_id={result.workflow_id}")
+        return result
+    except exceptions.SiteNotFoundException:
+        raise
+    except exceptions.SiteValidationException:
+        raise
+    except Exception as e:
+        logger.exception(f"크롤링 룰 자동 생성 중 오류: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"서버 오류: {str(e)}")
+
+
+# 크롤링 룰 업데이트 콜백 (n8n에서 호출)
+@router.post(
+    "/crawl-rule/callback",
+    response_model=schemas.SiteResponse,
+    status_code=status.HTTP_200_OK,
+    summary="크롤링 룰 업데이트 콜백",
+)
+async def update_crawl_rule_callback(
+    request: schemas.UpdateCrawlRuleRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    **역할**: n8n에서 생성된 크롤링 룰을 DB에 업데이트합니다 (콜백용).\n
+    **사용처**: n8n 워크플로우가 크롤링 룰 생성 완료 후 자동으로 호출합니다.\n
+    **권한**: 인증 불필요 (내부 콜백용)\n
+
+    **주의**: 이 엔드포인트는 n8n에서만 호출되므로 인증을 생략합니다.
+    내부 네트워크에서만 접근 가능하도록 nginx 설정이 필요합니다.
+
+    **Args**:
+    - `request` (UpdateCrawlRuleRequest): 크롤링 룰 업데이트 요청 데이터.
+      - `crawling_site_id` (int): 크롤링 대상 사이트 ID.
+      - `crawl_rule_json` (Dict): 생성된 크롤링 룰 JSON.
+      - `status` (str): 상태 (success/failed).
+      - `error_message` (Optional[str]): 에러 메시지 (실패 시).
+
+    **Returns**:
+    - `SiteResponse`: 업데이트된 사이트 정보.
+
+    **Raises**:
+    - `SiteNotFoundException`: 지정된 `crawling_site_id`에 해당하는 사이트를 찾을 수 없는 경우 (HTTP 404 Not Found).
+    - `HTTPException` (500): 서버 오류 발생 시.
+    """
+    logger.info(f"크롤링 룰 업데이트 콜백 호출: crawling_site_id={request.crawling_site_id}, status={request.status}")
+    try:
+        updated_site = await service.update_crawl_rule_from_n8n(db, request)
+        logger.info(f"크롤링 룰 업데이트 콜백 완료: crawling_site_id={request.crawling_site_id}")
+        return schemas.SiteResponse.model_validate(updated_site.site)
+    except exceptions.SiteNotFoundException:
+        raise
+    except Exception as e:
+        logger.exception(f"크롤링 룰 업데이트 콜백 중 오류: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"서버 오류: {str(e)}")

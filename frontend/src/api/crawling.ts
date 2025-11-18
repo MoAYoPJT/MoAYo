@@ -257,3 +257,40 @@ export const getCrawlLogs = async (
 
   return getRequest<CrawlLogListResponse>(url);
 };
+
+// ===== 크롤링 룰 자동 생성 API =====
+
+/**
+ * 크롤링 룰 자동 생성 요청 데이터 타입
+ */
+export interface GenerateCrawlRuleRequest {
+  crawling_site_id: number;
+  list_url: string;
+  max_items?: number;
+}
+
+/**
+ * 크롤링 룰 자동 생성 응답 데이터 타입
+ */
+export interface GenerateCrawlRuleResponse {
+  success: boolean;
+  message: string;
+  workflow_id?: string | null;
+  crawl_rule_json?: Record<string, any> | null;
+}
+
+/**
+ * 크롤링 룰 자동 생성
+ * n8n 워크플로우를 트리거하여 크롤링 룰을 자동 생성합니다.
+ *
+ * @param data - 크롤링 룰 생성 요청 데이터
+ * @returns Promise<GenerateCrawlRuleResponse> - 생성 요청 결과
+ */
+export const generateCrawlRule = async (
+  data: GenerateCrawlRuleRequest
+): Promise<GenerateCrawlRuleResponse> => {
+  return postRequest<GenerateCrawlRuleResponse, GenerateCrawlRuleRequest>(
+    '/admin/crawl-rule/generate',
+    data
+  );
+};

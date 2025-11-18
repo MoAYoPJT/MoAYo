@@ -2,13 +2,14 @@ from typing import List, Optional
 from datetime import datetime
 import logging
 import json
+import httpx
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, func, desc, or_
 from sqlalchemy.orm import selectinload
 from sqlalchemy.exc import IntegrityError
 
-from . import models, schemas, exceptions, utils, constants
+from . import models, schemas, exceptions, utils, constants, config
 from .constants import CrawlLogSearchField
 from ..crawling.models import CrawlLog, CrawlJob
 
@@ -508,4 +509,109 @@ async def get_crawl_logs(
             site_name_map[site_id] = site_name
 
     return logs, total, site_name_map
+
+
+async def trigger_n8n_crawl_rule_generation(
+    db: AsyncSession,
+    request: schemas.GenerateCrawlRuleRequest
+) -> schemas.GenerateCrawlRuleResponse:
+    """
+    n8n 워크플로우를 트리거하여 크롤링 룰을 자동 생성합니다.
+    
+    Args:
+        db: 데이터베이스 세션
+        request: 크롤링 룰 생성 요청
+        
+    Returns:
+        GenerateCrawlRuleResponse: 워크플로우 트리거 결과
+    """
+    logger.info(f"크롤링 룰 자동 생성 요청: crawling_site_id={request.crawling_site_id}, list_url={request.list_url}")
+    
+    # 크롤링 사이트 존재 확인
+    crawling_site = await db.execute(
+        select(models.CrawlingSite)
+        .where(models.CrawlingSite.id == request.crawling_site_id)
+    )
+    crawling_site = crawling_site.scalar_one_or_none()
+    
+    if not crawling_site:
+        logger.error(f"크롤링 사이트를 찾을 수 없음: crawling_site_id={request.crawling_site_id}")
+        raise exceptions.SiteNotFoundException(f"크롤링 사이트 ID {request.crawling_site_id}를 찾을 수 없습니다")
+    
+    # n8n 웹훅 호출
+    try:
+        webhook_payload = {
+            "crawling_site_id": request.crawling_site_id,
+            "list_url": request.list_url,
+            "max_items": request.max_items,
+            "site_name": crawling_site.crawlsite_name,
+            "callback_url": f"{config.BACKEND_BASE_URL}/api/admin/crawl-rule/callback"
+        }
+        
+        async with httpx.AsyncClient(timeout=config.N8N_TIMEOUT_SECONDS) as client:
+            response = await client.post(
+                config.N8N_WEBHOOK_URL,
+                json=webhook_payload,
+                headers={"Content-Type": "application/json"}
+            )
+            response.raise_for_status()
+            result = response.json()
+            
+        logger.info(f"n8n 워크플로우 트리거 성공: workflow_id={result.get('workflow_id')}")
+        
+        return schemas.GenerateCrawlRuleResponse(
+            success=True,
+            message="크롤링 룰 생성 워크플로우가 시작되었습니다",
+            workflow_id=result.get("workflow_id"),
+            crawl_rule_json=None
+        )
+        
+    except httpx.HTTPError as e:
+        logger.error(f"n8n 웹훅 호출 실패: {str(e)}")
+        raise exceptions.SiteValidationException(f"n8n 워크플로우 호출 실패: {str(e)}")
+    except Exception as e:
+        logger.error(f"크롤링 룰 생성 요청 중 오류: {str(e)}")
+        raise exceptions.SiteValidationException(f"크롤링 룰 생성 요청 실패: {str(e)}")
+
+
+async def update_crawl_rule_from_n8n(
+    db: AsyncSession,
+    request: schemas.UpdateCrawlRuleRequest
+) -> models.CrawlingSite:
+    """
+    n8n에서 생성된 크롤링 룰을 DB에 업데이트합니다 (콜백용).
+    
+    Args:
+        db: 데이터베이스 세션
+        request: 크롤링 룰 업데이트 요청
+        
+    Returns:
+        CrawlingSite: 업데이트된 크롤링 사이트
+    """
+    logger.info(f"크롤링 룰 업데이트 요청: crawling_site_id={request.crawling_site_id}, status={request.status}")
+    
+    # 크롤링 사이트 조회
+    crawling_site = await db.execute(
+        select(models.CrawlingSite)
+        .where(models.CrawlingSite.id == request.crawling_site_id)
+    )
+    crawling_site = crawling_site.scalar_one_or_none()
+    
+    if not crawling_site:
+        logger.error(f"크롤링 사이트를 찾을 수 없음: crawling_site_id={request.crawling_site_id}")
+        raise exceptions.SiteNotFoundException(f"크롤링 사이트 ID {request.crawling_site_id}를 찾을 수 없습니다")
+    
+    if request.status == "success":
+        # 크롤링 룰 검증
+        validated_rule = utils.validate_crawl_rule_json_for_schema(request.crawl_rule_json)
+        crawling_site.crawl_rule_json = validated_rule
+        logger.info(f"크롤링 룰 업데이트 성공: crawling_site_id={request.crawling_site_id}")
+    else:
+        logger.warning(f"크롤링 룰 생성 실패: crawling_site_id={request.crawling_site_id}, error={request.error_message}")
+        # 실패 시에도 로그는 남기지만 룰은 업데이트하지 않음
+    
+    await db.commit()
+    await db.refresh(crawling_site)
+    
+    return crawling_site
 
