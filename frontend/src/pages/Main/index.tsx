@@ -172,43 +172,45 @@ const MainPage = () => {
     <Box pt={0} pb={{ base: 10, md: 12 }}>
       {/* 배너 영역 - BannerFullBackground 컴포넌트를 Swiper로 감싼 캐러셀 */}
       <Box mb={{ base: 12, md: 16 }} mx="-pageX" overflowX="hidden">
-        <Swiper
-          modules={[Pagination, Autoplay]}
-          slidesPerView={1}
-          pagination={{ clickable: true }}
-          autoplay={{ delay: 8000, disableOnInteraction: false }}
-          spaceBetween={0}
-          style={{ paddingBottom: '32px' }}
-        >
-          {heroSlides.map((slide) => (
-            <SwiperSlide key={slide.id}>
-              <BannerFullBackground
-                title={slide.label}
-                highlight={<Text whiteSpace="pre-line">{slide.title}</Text>}
-                description={slide.description}
-                videoSrc={
-                  slide.id === 'festival-now'
-                    ? '/festival2.mp4'
-                    : slide.id === 'local-news'
-                    ? '/city.mp4'
-                    : slide.id === 'community'
-                    ? '/community2.mp4'
-                    : undefined
-                }
-                imageSrc={
-                  slide.id !== 'festival-now' &&
-                  slide.id !== 'local-news' &&
-                  slide.id !== 'community'
-                    ? slide.imageUrl
-                    : undefined
-                }
-                overlayOpacity={0.5}
-                minHeight={{ base: '340px', md: '400px' }}
-                contentPx={{ base: 6, md: 16 }}
-              />
-            </SwiperSlide>
-          ))}
-        </Swiper>
+        <Box position="relative">
+          <Swiper
+            modules={[Pagination, Autoplay]}
+            slidesPerView={1}
+            pagination={{ clickable: true }}
+            autoplay={{ delay: 8000, disableOnInteraction: false }}
+            spaceBetween={0}
+            className="main-banner-swiper"
+          >
+            {heroSlides.map((slide) => (
+              <SwiperSlide key={slide.id}>
+                <BannerFullBackground
+                  title={slide.label}
+                  highlight={<Text whiteSpace="pre-line">{slide.title}</Text>}
+                  description={slide.description}
+                  videoSrc={
+                    slide.id === 'festival-now'
+                      ? '/festival2.mp4'
+                      : slide.id === 'local-news'
+                      ? '/city.mp4'
+                      : slide.id === 'community'
+                      ? '/community2.mp4'
+                      : undefined
+                  }
+                  imageSrc={
+                    slide.id !== 'festival-now' &&
+                    slide.id !== 'local-news' &&
+                    slide.id !== 'community'
+                      ? slide.imageUrl
+                      : undefined
+                  }
+                  overlayOpacity={0.5}
+                  minHeight={{ base: '340px', md: '400px' }}
+                  contentPx={{ base: 6, md: 16 }}
+                />
+              </SwiperSlide>
+            ))}
+          </Swiper>
+        </Box>
       </Box>
 
       {/* ========== 원래 히어로 캐러셀 코드 (주석 처리) ========== */}
