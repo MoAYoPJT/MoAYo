@@ -1,12 +1,18 @@
 from typing import Optional
 from datetime import datetime
 
+import jwt
+from jwt import InvalidTokenError
 from fastapi import Depends, HTTPException, Query
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
-from ..auth.dependencies import get_current_active_user
+from ..auth.dependencies import bearer_scheme_optional
 from ..auth.models import User
+from ..auth.service import is_token_blacklisted
+from ..auth.config import SECRET_KEY, ALGORITHM
 from . import service, schemas, exceptions, constants
 from .constants import CrawlLogSearchField
 
@@ -93,7 +99,8 @@ def get_crawl_log_filter_params(
     }
 
 async def get_admin_user(
-    current_user: User = Depends(get_current_active_user)
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme_optional),
+    db: AsyncSession = Depends(get_db)
 ) -> User:
     """
     관리자 권한 확인 의존성
@@ -104,11 +111,42 @@ async def get_admin_user(
         User: 관리자 사용자
 
     Raises:
-        HTTPException: 관리자 권한이 없을 때 403 에러
+        HTTPException: 인증 실패 시 401 에러, 관리자 권한이 없을 때 403 에러
 
     Note:
-        Bearer Token을 통해 인증된 사용자의 role을 확인
+        1. 먼저 인증을 확인 (토큰이 없거나 유효하지 않으면 401 반환)
+        2. 그 다음 관리자 권한을 확인 (403 반환)
     """
+    # 1. 인증 체크 먼저 (권한 체크 전에) - get_current_user의 로직 재사용
+    auth_exception = HTTPException(
+        status_code=401,
+        detail="Not authenticated",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    if credentials is None:
+        raise auth_exception
+
+    try:
+        # get_current_user의 로직 재사용
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        identity: str = payload.get("sub")
+        jti: str = payload.get("jti")
+        if identity is None or jti is None:
+            raise auth_exception
+
+        if await is_token_blacklisted(db, jti):
+            raise auth_exception
+
+        result = await db.execute(select(User).where(User.email == identity))
+        current_user = result.scalars().first()
+        if current_user is None:
+            raise auth_exception
+    except InvalidTokenError:
+        raise auth_exception
+
+    # 2. 권한 체크 (인증 성공 후) - 관리자는 이메일 검증 불필요
     if current_user.role != "admin":
         raise HTTPException(
             status_code=403,
