@@ -35,6 +35,7 @@ import CommunityPostEditPage from '../pages/Community/Posts/Edit';
 import CommunityTopicFeedPage from '../pages/Community/TopicFeed';
 import TopicPostsList from '../pages/Community/TopicFeed/TopicPostsList';
 import TopicPostDetailRoute from '../pages/Community/TopicFeed/TopicPostDetailRoute';
+import TopicPostNewRoute from '../pages/Community/TopicFeed/TopicPostNewRoute';
 
 // Admin Pages
 import AdminLayout from '../pages/Admin/AdminLayout';
@@ -97,6 +98,7 @@ const AppRouter = () => {
       >
         <Route index element={<TopicPostsList />} />
         <Route path="my-posts" element={<TopicPostsList />} />
+        <Route path="posts/new" element={<TopicPostNewRoute />} />
         <Route path="posts/:postId" element={<TopicPostDetailRoute />} />
       </Route>
 

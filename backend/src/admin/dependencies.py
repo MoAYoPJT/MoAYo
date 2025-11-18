@@ -50,13 +50,15 @@ def get_pagination_params(
     return {"page": page, "page_size": page_size}
 
 def get_site_filter_params(
-    is_active: Optional[bool] = Query(None, description="활성 상태 필터")
+    is_active: Optional[bool] = Query(None, description="활성 상태 필터"),
+    find: Optional[str] = Query(None, min_length=1, max_length=255, description="검색어 (사이트명, URL)")
 ) -> dict:
     """
     사이트 필터 파라미터 의존성
 
     Args:
         is_active: 활성 상태 필터
+        find: 검색어 (사이트명, URL에서 검색)
 
     Returns:
         dict: 필터 파라미터
@@ -64,7 +66,7 @@ def get_site_filter_params(
     Note:
         I/O 작업이 없으므로 동기 함수로 정의
     """
-    return {"is_active": is_active}
+    return {"is_active": is_active, "find": find}
 
 
 def get_crawl_log_filter_params(

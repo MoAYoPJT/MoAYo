@@ -40,12 +40,7 @@
   },
   "detail_page": {
     "content_container": {
-      "selectors": [
-        "#post_content",
-        "#view_ct",
-        "article",
-        ".content"
-      ],
+      "selectors": ["#view_ct #post_content"],
       "fallback_strategy": "largest_text"
     },
     "title": {
@@ -59,9 +54,12 @@
       "required": false
     },
     "content": {
-      "selector": "#post_content",
+      "type": "comment",
       "include_html": true,
-      "exclude_selectors": [".post-meta", ".tags"]
+      "comment": {
+        "start": "<!-- wp본문시작 -->",
+        "end": "<!-- wp본문끝 -->"
+      }
     },
     "attachments": {
       "link_selector": "a[href$='.pdf'], a[href$='.hwp'], a[href$='.doc']",
@@ -74,11 +72,7 @@
         "img[alt*='내 손안에 서울']",
         "img[alt*='관련 콘텐츠']"
       ],
-      "skip_keywords": [
-        "내 손안에 서울",
-        "관련 콘텐츠",
-        "보러가기"
-      ]
+      "skip_keywords": ["내 손안에 서울", "관련 콘텐츠", "보러가기"]
     },
     "special_handling": {
       "use_selenium": false,
@@ -86,4 +80,3 @@
     }
   }
 }
-

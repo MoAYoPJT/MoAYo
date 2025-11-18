@@ -46,6 +46,6 @@ export const CATEGORY_OPTIONS: DropdownOption[] = [
  */
 export const SORT_OPTIONS: DropdownOption[] = [
   { label: '인기순', value: 'popular' },
-  { label: '최신순', value: 'latest' },
+  { label: '최신순', value: 'recent' },
 ] as const;
 

@@ -49,10 +49,10 @@ export type PostListItemProps = {
 
 const THUMBNAIL_SIZE = 104;
 const AnnouncementLink = chakra(RouterLink);
-type CardButtonProps = ComponentProps<typeof chakra.button>;
-const CardButton = forwardRef<HTMLButtonElement, CardButtonProps>(
+type CardDivProps = ComponentProps<typeof chakra.div>;
+const CardDiv = forwardRef<HTMLDivElement, CardDivProps>(
   ({ children, ...rest }, ref) => (
-    <chakra.button
+    <chakra.div
       ref={ref}
       outline="none"
       boxShadow="none"
@@ -64,10 +64,10 @@ const CardButton = forwardRef<HTMLButtonElement, CardButtonProps>(
       {...rest}
     >
       {children}
-    </chakra.button>
+    </chakra.div>
   )
 );
-CardButton.displayName = 'CardButton';
+CardDiv.displayName = 'CardDiv';
 
 type CardArticleProps = ComponentProps<typeof chakra.article>;
 const CardArticle = forwardRef<HTMLElement, CardArticleProps>(
@@ -293,14 +293,21 @@ const PostListItemComponent = ({
 
   if (onClick) {
     return (
-      <CardButton
+      <CardDiv
         {...sharedCardProps}
-        type="button"
         onClick={onClick}
         cursor="pointer"
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClick();
+          }
+        }}
       >
         {cardContent}
-      </CardButton>
+      </CardDiv>
     );
   }
 

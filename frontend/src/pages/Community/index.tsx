@@ -30,7 +30,11 @@ import {
 } from '@/api/communityPosts';
 import { useHotTopicsStream } from '@/hooks/useHotTopicsStream';
 import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
-import type { DropdownOption } from '@/components/common/dropdown/Dropdown';
+import Dropdown, {
+  type DropdownOption,
+} from '@/components/common/dropdown/Dropdown';
+import { likePost, unlikePost, getPostDetail } from '@/api/community';
+import { toaster } from '@/components/ui/toaster';
 
 const PAGE_SIZE = 10;
 
@@ -78,6 +82,98 @@ const CommunityListPage = () => {
   const [sortBy, setSortBy] = useState<
     'recent' | 'views' | 'likes' | 'comments'
   >('recent');
+  const [isLikeLoading, setIsLikeLoading] = useState<number | null>(null);
+
+  const handleLikeClick = async (postId: number, currentIsLiked: boolean) => {
+    if (isLikeLoading === postId) return;
+
+    // 로그인 체크
+    if (!authUser) {
+      toaster.create({
+        title: '로그인이 필요합니다',
+        description: '좋아요 기능을 사용하려면 로그인해주세요.',
+        type: 'warning',
+        meta: { closable: true },
+      });
+      return;
+    }
+
+    try {
+      setIsLikeLoading(postId);
+
+      // 먼저 서버에서 최신 상태 확인
+      const serverPost = await getPostDetail(postId);
+      const serverIsLiked = serverPost.is_liked;
+
+      // 서버 상태와 클라이언트 상태가 다르면 서버 상태로 동기화
+      if (serverIsLiked !== currentIsLiked) {
+        setPosts((prevPosts) =>
+          prevPosts.map((post) =>
+            post.id === postId
+              ? {
+                  ...post,
+                  is_liked: serverPost.is_liked,
+                  likes_count: serverPost.likes_count,
+                }
+              : post
+          )
+        );
+        // 서버 상태에 따라 올바른 액션 수행
+        if (serverIsLiked) {
+          await unlikePost(postId);
+        } else {
+          await likePost(postId);
+        }
+      } else {
+        // 상태가 일치하면 클라이언트 상태에 따라 액션 수행
+        if (currentIsLiked) {
+          await unlikePost(postId);
+        } else {
+          await likePost(postId);
+        }
+      }
+
+      // 좋아요 성공 후 서버에서 최신 상태 조회하여 동기화
+      const updatedPost = await getPostDetail(postId);
+      setPosts((prevPosts) =>
+        prevPosts.map((post) =>
+          post.id === postId
+            ? {
+                ...post,
+                is_liked: updatedPost.is_liked,
+                likes_count: updatedPost.likes_count,
+              }
+            : post
+        )
+      );
+    } catch (error) {
+      console.error('좋아요 처리 실패:', error);
+
+      // 에러 발생 시 서버 상태를 조회하여 동기화
+      try {
+        const updatedPost = await getPostDetail(postId);
+        setPosts((prevPosts) =>
+          prevPosts.map((post) =>
+            post.id === postId
+              ? {
+                  ...post,
+                  is_liked: updatedPost.is_liked,
+                  likes_count: updatedPost.likes_count,
+                }
+              : post
+          )
+        );
+      } catch (syncError) {
+        console.error('상태 동기화 실패:', syncError);
+      }
+
+      // 사용자에게 피드백 제공
+      const errorMessage = '좋아요 처리에 실패했습니다. 다시 시도해주세요.';
+      console.warn(errorMessage);
+    } finally {
+      setIsLikeLoading(null);
+    }
+  };
 
   const hotTopicItems = useMemo<HotTopicItem[]>(() => {
     if (streamedHotTopics.length > 0) {
@@ -155,6 +251,39 @@ const CommunityListPage = () => {
           });
           setPosts(response.posts);
           setPostsMeta(response.meta);
+
+          // 로그인한 사용자가 있으면 각 게시글의 is_liked 상태를 서버에서 확인하여 동기화
+          if (authUser) {
+            const syncPromises = response.posts.map(async (post) => {
+              try {
+                const serverPost = await getPostDetail(post.id);
+                return {
+                  id: post.id,
+                  is_liked: serverPost.is_liked,
+                  likes_count: serverPost.likes_count,
+                };
+              } catch (error) {
+                console.warn(`게시글 ${post.id} 상태 동기화 실패:`, error);
+                return null;
+              }
+            });
+
+            const syncResults = await Promise.all(syncPromises);
+            setPosts((prevPosts) =>
+              prevPosts.map((post) => {
+                const syncResult = syncResults.find(
+                  (r) => r && r.id === post.id
+                );
+                return syncResult
+                  ? {
+                      ...post,
+                      is_liked: syncResult.is_liked,
+                      likes_count: syncResult.likes_count,
+                    }
+                  : post;
+              })
+            );
+          }
           return;
         }
 
@@ -214,6 +343,37 @@ const CommunityListPage = () => {
           page_size: PAGE_SIZE,
           total: total || sortedPosts.length,
         });
+
+        // 로그인한 사용자가 있으면 각 게시글의 is_liked 상태를 서버에서 확인하여 동기화
+        if (authUser) {
+          const syncPromises = paginated.map(async (post) => {
+            try {
+              const serverPost = await getPostDetail(post.id);
+              return {
+                id: post.id,
+                is_liked: serverPost.is_liked,
+                likes_count: serverPost.likes_count,
+              };
+            } catch (error) {
+              console.warn(`게시글 ${post.id} 상태 동기화 실패:`, error);
+              return null;
+            }
+          });
+
+          const syncResults = await Promise.all(syncPromises);
+          setPosts((prevPosts) =>
+            prevPosts.map((post) => {
+              const syncResult = syncResults.find((r) => r && r.id === post.id);
+              return syncResult
+                ? {
+                    ...post,
+                    is_liked: syncResult.is_liked,
+                    likes_count: syncResult.likes_count,
+                  }
+                : post;
+            })
+          );
+        }
       } catch (error) {
         console.error('게시글 목록 조회 실패:', error);
         setPosts([]);
@@ -234,6 +394,7 @@ const CommunityListPage = () => {
     submittedSearchKeyword,
     searchType,
     sortBy,
+    authUser,
   ]);
 
   return (
@@ -365,20 +526,36 @@ const CommunityListPage = () => {
                       );
                       setCurrentPage(1);
                     }}
-                    sortOptions={SORT_OPTIONS}
-                    sortBy={sortBy}
-                    onSortChange={(newSort) => {
-                      setSortBy(
-                        (newSort as
-                          | 'recent'
-                          | 'views'
-                          | 'likes'
-                          | 'comments') ?? 'recent'
-                      );
-                      setCurrentPage(1);
-                    }}
                   />
                 </Box>
+                <Flex align="center" justify="flex-end" mb="4" gap={4}>
+                  <Box w="100px">
+                    <Dropdown
+                      options={SORT_OPTIONS}
+                      size="sm"
+                      value={sortBy ? [sortBy] : []}
+                      onValueChange={(details) => {
+                        setSortBy(
+                          (details.value[0] as
+                            | 'recent'
+                            | 'views'
+                            | 'likes'
+                            | 'comments') ?? 'recent'
+                        );
+                        setCurrentPage(1);
+                      }}
+                      fullWidth
+                      controlProps={{
+                        h: '36px',
+                        bg: 'white',
+                        color: 'gray.400',
+                        fontWeight: 'normal',
+                        indicatorColor: 'gray.400',
+                        indicatorGap: '0',
+                      }}
+                    />
+                  </Box>
+                </Flex>
                 <Separator mb="4" />
                 <VStack align="stretch" gap="0">
                   {isPostsLoading ? (
@@ -425,7 +602,11 @@ const CommunityListPage = () => {
                             announcementContent={
                               post.announcement_content ?? undefined
                             }
-                            isLiked={post.is_liked}
+                            isLiked={Boolean(post.is_liked)}
+                            isLikeDisabled={isLikeLoading === post.id}
+                            onLikeClick={() => {
+                              handleLikeClick(post.id, post.is_liked);
+                            }}
                             onClick={() =>
                               navigate(`/community/posts/${post.id}`)
                             }

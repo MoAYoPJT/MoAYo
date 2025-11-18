@@ -98,7 +98,7 @@ const DetailCard = ({
               {/* 작성일 */}
               <HStack gap="65px">
                 <Text color="gray.400" fontWeight="medium" minW="fit-content">
-                  작성일
+                  기간
                 </Text>
                 <Text color="gray.600">{date}</Text>
               </HStack>
