@@ -134,20 +134,11 @@ const FestivalDetailPage = () => {
   }
 
   // 축제 기간 표시 (null이면 "-" 표시)
-  // 2000.01.01은 취소된 축제 값이므로 빈 값으로 처리
-  const normalizeDate = (
-    date: string | null | undefined
-  ): string | null | undefined => {
-    if (!date) return date;
-    const dateStr = new Date(date).toISOString().split('T')[0];
-    return dateStr === '2000-01-01' ? null : date;
-  };
-
   const displayDate =
     formatFestivalPeriod(
-      normalizeDate(festivalData.start_at),
-      normalizeDate(festivalData.end_at),
-      normalizeDate(festivalData.posted_at)
+      festivalData.start_at,
+      festivalData.end_at,
+      festivalData.posted_at
     ) || '-';
 
   const detailProps: FestivalDetailPageProps = {

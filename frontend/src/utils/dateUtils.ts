@@ -53,25 +53,51 @@ export const formatDate = (isoDate: string): string => {
 };
 
 /**
+ * 날짜가 2000-01-01(취소된 축제 기본값)인지 확인
+ * @param date - ISO 형식의 날짜 문자열
+ * @returns 2000-01-01이면 true
+ */
+const isDefaultDate = (date: string | null | undefined): boolean => {
+  if (!date) return false;
+  try {
+    const dateStr = new Date(date).toISOString().split('T')[0];
+    return dateStr === '2000-01-01';
+  } catch {
+    return false;
+  }
+};
+
+/**
  * 축제 기간을 시작일 ~ 종료일 형식으로 포맷팅
  * @param startAt - 시작일 (ISO 형식 문자열 또는 null/undefined)
  * @param endAt - 종료일 (ISO 형식 문자열 또는 null/undefined)
  * @param fallbackDate - 기간 정보가 없을 때 사용할 대체 날짜 (ISO 형식 문자열)
- * @returns 포맷팅된 기간 문자열 (예: "2025.01.01 ~ 2025.01.05") 또는 대체 날짜
+ * @returns 포맷팅된 기간 문자열 (예: "2025.01.01 ~ 2025.01.05" 또는 "2025.01.01") 또는 대체 날짜
  */
 export const formatFestivalPeriod = (
   startAt: string | null | undefined,
   endAt: string | null | undefined,
   fallbackDate?: string
 ): string => {
-  if (startAt && endAt) {
-    const startDate = formatDate(startAt);
-    const endDate = formatDate(endAt);
+  // 2000-01-01은 취소된 축제 값이므로 null로 처리
+  const normalizedStartAt = isDefaultDate(startAt) ? null : startAt;
+  const normalizedEndAt = isDefaultDate(endAt) ? null : endAt;
+  const normalizedFallbackDate = isDefaultDate(fallbackDate)
+    ? undefined
+    : fallbackDate;
+
+  if (normalizedStartAt && normalizedEndAt) {
+    const startDate = formatDate(normalizedStartAt);
+    const endDate = formatDate(normalizedEndAt);
+    // 시작일과 종료일이 같으면 시작일만 반환
+    if (startDate === endDate) {
+      return startDate;
+    }
     return `${startDate} ~ ${endDate}`;
   }
   // 기간 정보가 없으면 대체 날짜 사용
-  if (fallbackDate) {
-    return formatDate(fallbackDate);
+  if (normalizedFallbackDate) {
+    return formatDate(normalizedFallbackDate);
   }
   return '';
 };
