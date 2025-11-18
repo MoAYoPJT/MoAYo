@@ -18,6 +18,7 @@ import {
   type CommunityPostsMeta,
 } from '@/api/communityPosts';
 import { useAuthStore } from '@/stores/authStore';
+import { TOPIC_NAMES } from '@/constants/topics';
 
 const PAGE_SIZE = 10;
 
@@ -126,7 +127,9 @@ const MyPostsPage = () => {
                       announcementContent={
                         post.announcement_content ?? undefined
                       }
-                      topicName={post.topic_name}
+                      topicName={
+                        TOPIC_NAMES[post.topic_name] ?? post.topic_name
+                      }
                       paddingX={0}
                       paddingY={5}
                       isLiked={post.is_liked}
