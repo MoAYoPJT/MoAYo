@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.database import get_db
 from src.auth.dependencies import get_optional_user
 from src.auth.models import User
+from src.admin.dependencies import get_admin_user
 from .schemas import (
     MainAnnouncementsResponse,
     NoticeSearchResponse,
@@ -19,6 +20,7 @@ from .service import (
     get_festival,
     get_announcement_detail,
     search_announcements,
+    delete_announcement,
 )
 from .constants import (
     AnnouncementType,
@@ -231,4 +233,40 @@ async def get_announcement_detail_endpoint(
     user_id = current_user.id if current_user else None
     logger.info("[API 호출] GET /announcements/%s, user_id=%s", announcement_id, user_id)
     return await get_announcement_detail(db=db, announcement_id=announcement_id, user_id=user_id)
+
+
+@router.delete(
+    "/{announcement_id}",
+    status_code=status.HTTP_200_OK,
+    summary="공지/행사 삭제",
+    responses={
+        200: {"description": "공지/행사가 성공적으로 삭제되었습니다."},
+        404: {"description": "요청한 공지/행사를 찾을 수 없습니다."},
+        403: {"description": "관리자 권한이 필요합니다."},
+        401: {"description": "인증 토큰이 없거나 유효하지 않습니다."},
+    },
+)
+async def delete_announcement_endpoint(
+    announcement_id: int = Path(..., ge=1, description="삭제할 공지/행사 ID"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_admin_user),
+):
+    """
+    **역할**: 특정 공지/행사를 삭제합니다.\n
+    **사용처**: 관리자 대시보드에서 공지/행사를 삭제할 때 사용됩니다.\n
+    **권한**: 관리자만 (Bearer Token 필요, role='admin')\n
+
+    **Args**:
+    - `announcement_id` (int): 삭제할 공지/행사 ID.
+
+    **Returns**:
+    - `dict`: 삭제 결과 메시지.
+
+    **Raises**:
+    - `HTTPException` (404): 해당 ID의 공지/행사를 찾을 수 없는 경우.
+    - `HTTPException` (403): 관리자 권한이 없는 경우.
+    - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
+    """
+    logger.info("[API 호출] DELETE /announcements/%s, admin_user_id=%s", announcement_id, current_user.id)
+    return await delete_announcement(db=db, announcement_id=announcement_id)
 

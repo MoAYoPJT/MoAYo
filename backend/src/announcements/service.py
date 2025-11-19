@@ -13,6 +13,7 @@ from sqlalchemy import (
     or_,
     select,
     update,
+    delete,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
@@ -735,3 +736,44 @@ async def get_announcement_detail(
         is_bookmarked,
     )
     return resp
+
+
+async def delete_announcement(
+    db: AsyncSession,
+    announcement_id: int
+) -> dict:
+    """
+    공지/행사 삭제 (관리자 전용)
+    
+    Args:
+        db: 데이터베이스 세션
+        announcement_id: 삭제할 공지/행사 ID
+    
+    Returns:
+        dict: 삭제 결과 메시지
+    
+    Raises:
+        announcement_not_found: 공지/행사를 찾을 수 없는 경우
+        db_query_failed: 데이터베이스 오류
+    """
+    logger.info(f"공지/행사 삭제 시도: announcement_id={announcement_id}")
+    
+    # 공지/행사 존재 확인
+    announcement_query = select(Announcement).where(Announcement.id == announcement_id)
+    announcement_result = await db.execute(announcement_query)
+    announcement = announcement_result.scalar_one_or_none()
+    
+    if not announcement:
+        raise announcement_not_found(f"공지/행사를 찾을 수 없습니다. (ID: {announcement_id})")
+    
+    try:
+        # 삭제 실행
+        await db.execute(delete(Announcement).where(Announcement.id == announcement_id))
+        await db.commit()
+        
+        logger.info(f"공지/행사 삭제 성공: announcement_id={announcement_id}")
+        return {"message": "공지/행사가 성공적으로 삭제되었습니다."}
+    except SQLAlchemyError as exc:
+        await db.rollback()
+        logger.exception(f"공지/행사 삭제 중 DB 오류 발생: announcement_id={announcement_id}")
+        raise db_query_failed("삭제 중 데이터베이스 오류가 발생했습니다.") from exc

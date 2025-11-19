@@ -405,9 +405,9 @@ async def add_attachments_to_post(db: AsyncSession, post_id: int, attachments_da
     await db.commit()
 
 
-async def delete_post(db: AsyncSession, post_id: int, user_id: int) -> SimpleMessage:
-    """게시글 삭제"""
-    logger.info(f"게시글 삭제 시도: post_id={post_id}, user_id={user_id}")
+async def delete_post(db: AsyncSession, post_id: int, user_id: int, is_admin: bool = False) -> SimpleMessage:
+    """게시글 삭제 (작성자 또는 관리자)"""
+    logger.info(f"게시글 삭제 시도: post_id={post_id}, user_id={user_id}, is_admin={is_admin}")
 
     # 게시글 존재 및 권한 확인
     query = select(Post).where(Post.id == post_id)
@@ -417,14 +417,15 @@ async def delete_post(db: AsyncSession, post_id: int, user_id: int) -> SimpleMes
     if not post:
         raise PostNotFoundException(post_id)
 
-    if post.user_id != user_id:
+    # 작성자이거나 관리자인지 확인
+    if not is_admin and post.user_id != user_id:
         raise UnauthorizedActionException("게시글 삭제")
 
     # 삭제 실행
     await db.execute(delete(Post).where(Post.id == post_id))
     await db.commit()
 
-    logger.info(f"게시글 삭제 성공: post_id={post_id}")
+    logger.info(f"게시글 삭제 성공: post_id={post_id}, deleted_by={'admin' if is_admin else 'author'}")
     return SimpleMessage(message="게시글이 성공적으로 삭제되었습니다.")
 
 

@@ -207,8 +207,8 @@ async def delete_post_endpoint(
 ):
     """
     **역할**: 특정 게시글을 삭제합니다.\n
-    **사용처**: 게시글 상세 페이지에서 작성자가 게시글을 삭제할 때 호출됩니다.\n
-    **권한**: 게시글 작성자만 (Bearer Token 필요)\n
+    **사용처**: 게시글 상세 페이지에서 작성자 또는 관리자가 게시글을 삭제할 때 호출됩니다.\n
+    **권한**: 게시글 작성자 또는 관리자 (Bearer Token 필요)\n
 
     **Args**:
     - `post_id` (int): 삭제할 게시글 ID.
@@ -218,11 +218,12 @@ async def delete_post_endpoint(
 
     **Raises**:
     - `HTTPException` (404): 해당 ID의 게시글을 찾을 수 없는 경우.
-    - `HTTPException` (403): 게시글 작성자가 아닌 경우.
+    - `HTTPException` (403): 게시글 작성자도 관리자도 아닌 경우.
     - `HTTPException` (401): 인증 토큰이 없거나 유효하지 않은 경우.
     """
-    logger.info(f"게시글 삭제 API 호출: post_id={post_id}, user_id={current_user.id}")
-    return await delete_post(db, post_id, current_user.id)
+    logger.info(f"게시글 삭제 API 호출: post_id={post_id}, user_id={current_user.id}, role={current_user.role}")
+    is_admin = current_user.role == "admin"
+    return await delete_post(db, post_id, current_user.id, is_admin=is_admin)
 
 
 @router.get("/posts/{post_id}", status_code=status.HTTP_200_OK, response_model=PostResponse)
