@@ -20,6 +20,7 @@ import { COMMUNITY_TOPICS, TOPIC_ID_MAP } from '@/constants/topics';
 import { getPostDetail } from '@/api/community';
 import { updateCommunityPost } from '@/api/communityPosts';
 import type { UpdateCommunityPostParams } from '@/api/communityPosts';
+import { getAnnouncementDetail } from '@/api/announcements';
 import { LuPaperclip, LuImage, LuX } from 'react-icons/lu';
 
 interface ImageFile {
@@ -58,6 +59,7 @@ const CommunityPostEditPage = () => {
     id: number;
     title: string;
     summary?: string;
+    announcementType: 'NOTICE' | 'FESTIVAL';
   } | null>(null);
 
   // 기존 게시글 데이터 불러오기
@@ -84,11 +86,30 @@ const CommunityPostEditPage = () => {
 
         // 기존 공지사항 설정
         if (postData.announcement_id && postData.announcement_title) {
-          setSelectedAnnouncement({
-            id: postData.announcement_id,
-            title: postData.announcement_title,
-            summary: postData.announcement_summary ?? undefined,
-          });
+          // announcement_type을 가져오기 위해 공지사항 상세 정보 조회
+          try {
+            const announcementDetail = await getAnnouncementDetail(
+              postData.announcement_id
+            );
+            setSelectedAnnouncement({
+              id: postData.announcement_id,
+              title: postData.announcement_title,
+              summary: postData.announcement_summary ?? undefined,
+              announcementType:
+                (announcementDetail.announcement_type as
+                  | 'NOTICE'
+                  | 'FESTIVAL') || 'NOTICE',
+            });
+          } catch (error) {
+            console.error('공지사항 상세 정보 조회 실패:', error);
+            // 실패 시 기본값으로 NOTICE 설정
+            setSelectedAnnouncement({
+              id: postData.announcement_id,
+              title: postData.announcement_title,
+              summary: postData.announcement_summary ?? undefined,
+              announcementType: 'NOTICE',
+            });
+          }
         }
 
         // 기존 첨부파일 설정 (이미지만)
@@ -331,6 +352,7 @@ const CommunityPostEditPage = () => {
                   announcementId={selectedAnnouncement.id}
                   announcementTitle={selectedAnnouncement.title}
                   announcementSummary={selectedAnnouncement.summary}
+                  announcementType={selectedAnnouncement.announcementType}
                 />
                 <IconButton
                   aria-label="공지사항 제거"

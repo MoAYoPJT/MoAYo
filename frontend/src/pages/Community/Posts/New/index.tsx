@@ -55,6 +55,7 @@ const CommunityPostNewPage = ({
     id: number;
     title: string;
     summary?: string;
+    announcementType: 'NOTICE' | 'FESTIVAL';
   } | null>(null);
 
   const handleImageClick = () => {
@@ -236,6 +237,7 @@ const CommunityPostNewPage = ({
                     announcementId={selectedAnnouncement.id}
                     announcementTitle={selectedAnnouncement.title}
                     announcementSummary={selectedAnnouncement.summary}
+                    announcementType={selectedAnnouncement.announcementType}
                   />
                   <IconButton
                     aria-label="공지사항 제거"

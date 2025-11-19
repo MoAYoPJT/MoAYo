@@ -28,7 +28,12 @@ import ListHeader from '@/components/common/listheader/ListHeader';
 export interface NoticeSelectModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (notice: { id: number; title: string; summary?: string }) => void;
+  onSelect: (notice: {
+    id: number;
+    title: string;
+    summary?: string;
+    announcementType: 'NOTICE' | 'FESTIVAL';
+  }) => void;
 }
 
 type TabType = 'NOTICE' | 'FESTIVAL';
@@ -156,6 +161,7 @@ const NoticeSelectModal = ({
         id: notice.id,
         title: notice.title || '',
         summary: notice.summary || undefined,
+        announcementType: selectedTab,
       });
       onClose();
     }
