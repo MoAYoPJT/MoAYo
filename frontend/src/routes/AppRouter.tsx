@@ -44,6 +44,10 @@ import CrawlingPage from '../pages/Admin/Crawling';
 import CrawlingSchedulePage from '../pages/Admin/CrawlingSchedule';
 import CrawlLogsPage from '../pages/Admin/CrawlLogs';
 
+// Protected Routes
+import ProtectedRoute from '../components/ProtectedRoute';
+import ProtectedAdminRoute from '../components/ProtectedAdminRoute';
+
 // Typography Page (임시)
 import TypographyPage from '../pages/Typography';
 
@@ -63,19 +67,61 @@ const AppRouter = () => {
       {/* Main Route */}
       <Route path="/" element={<MainPage />} />
 
-      {/* MyPage Routes */}
-      <Route path="/mypage" element={<MyPageHome />} />
-      <Route path="/mypage/bookmark" element={<BookmarkPage />} />
-      <Route path="/mypage/keyword" element={<KeywordPage />} />
-      <Route path="/mypage/password" element={<PasswordPage />} />
-      <Route path="/mypage/posts" element={<MyPostsPage />} />
+      {/* MyPage Routes (로그인 필요) */}
+      <Route
+        path="/mypage"
+        element={
+          <ProtectedRoute>
+            <MyPageHome />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/mypage/bookmark"
+        element={
+          <ProtectedRoute>
+            <BookmarkPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/mypage/keyword"
+        element={
+          <ProtectedRoute>
+            <KeywordPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/mypage/password"
+        element={
+          <ProtectedRoute>
+            <PasswordPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/mypage/posts"
+        element={
+          <ProtectedRoute>
+            <MyPostsPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Notice Routes */}
       <Route path="/notice" element={<NoticeListPage />} />
       <Route path="/notice/:id" element={<NoticeDetailPage />} />
 
-      {/* Notifications */}
-      <Route path="/notifications" element={<NotificationsPage />} />
+      {/* Notifications (로그인 필요) */}
+      <Route
+        path="/notifications"
+        element={
+          <ProtectedRoute>
+            <NotificationsPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Festival Routes */}
       <Route path="/festival" element={<FestivalListPage />} />
@@ -83,28 +129,60 @@ const AppRouter = () => {
 
       {/* Community Routes */}
       <Route path="/community" element={<CommunityListPage />} />
-      <Route path="/community/posts/new" element={<CommunityPostNewPage />} />
+      <Route
+        path="/community/posts/new"
+        element={
+          <ProtectedRoute>
+            <CommunityPostNewPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/community/posts/:postId"
         element={<CommunityPostDetailPage />}
       />
       <Route
         path="/community/posts/:postId/edit"
-        element={<CommunityPostEditPage />}
+        element={
+          <ProtectedRoute>
+            <CommunityPostEditPage />
+          </ProtectedRoute>
+        }
       />
-      <Route path="/community/topics" element={<CommunityTopicsPage />} />
+      <Route
+        path="/community/topics"
+        element={
+          <ProtectedRoute>
+            <CommunityTopicsPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/community/topics/:topicId"
         element={<CommunityTopicFeedPage />}
       >
         <Route index element={<TopicPostsList />} />
         <Route path="my-posts" element={<TopicPostsList />} />
-        <Route path="posts/new" element={<TopicPostNewRoute />} />
+        <Route
+          path="posts/new"
+          element={
+            <ProtectedRoute>
+              <TopicPostNewRoute />
+            </ProtectedRoute>
+          }
+        />
         <Route path="posts/:postId" element={<TopicPostDetailRoute />} />
       </Route>
 
-      {/* Admin Routes - 중첩 라우팅 */}
-      <Route path="/admin" element={<AdminLayout />}>
+      {/* Admin Routes - 중첩 라우팅 (관리자 전용) */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedAdminRoute>
+            <AdminLayout />
+          </ProtectedAdminRoute>
+        }
+      >
         <Route index element={<AdminPage />} />
         <Route path="crawling" element={<CrawlingPage />} />
         <Route path="crawling-schedule" element={<CrawlingSchedulePage />} />
