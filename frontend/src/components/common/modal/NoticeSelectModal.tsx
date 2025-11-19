@@ -197,7 +197,7 @@ const NoticeSelectModal = ({
               position="relative"
             >
               <Dialog.Title>
-                <Text fontSize="2xl" fontWeight="bold">
+                <Text fontSize="xl" fontWeight="bold">
                   공지사항ㆍ축제 공유
                 </Text>
               </Dialog.Title>
