@@ -388,10 +388,6 @@ async def save_crawling_results_to_db(
 
             db.add(announcement)
             await db.flush()  # ID 생성
-            
-            # 로그 기록 (job_logger가 있으면)
-            if job_logger:
-                await job_logger.log("INFO", f"공지사항 저장: {title[:50]}... (status=PENDING, id={announcement.id})")
 
             # Attachment 객체 생성
             if attachments and isinstance(attachments, list):
