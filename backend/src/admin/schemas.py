@@ -202,3 +202,26 @@ class CrawlLogListResponse(BaseModel):
     total: int = Field(..., description="전체 로그 수")
     page: int = Field(..., description="현재 페이지")
     size: int = Field(..., description="페이지 크기")
+
+
+# 관리자 대시보드 조회
+class NextScheduleInfo(BaseModel):
+    """다음 스케줄 정보"""
+    region_pattern: str = Field(..., description="지역 패턴")
+    hour: int = Field(..., description="시")
+    minute: int = Field(..., description="분")
+
+
+class LatestCrawlLogInfo(BaseModel):
+    """가장 최근 크롤링 로그 정보"""
+    created_at: datetime = Field(..., description="로그 생성 시각")
+    crawling_site_name: Optional[str] = Field(None, description="크롤링 대상 사이트 이름")
+    status: Optional[str] = Field(None, description="크롤링 작업 상태 (running, success, failed)")
+    level: Optional[str] = Field(None, description="로그 레벨")
+
+
+class DashboardStatsResponse(BaseModel):
+    """관리자 대시보드 통계 응답"""
+    total_sites: int = Field(..., description="총 크롤링 사이트 개수")
+    next_schedule: Optional[NextScheduleInfo] = Field(None, description="다음 스케줄 정보")
+    latest_crawl_log: Optional[LatestCrawlLogInfo] = Field(None, description="가장 최근 크롤링 로그")

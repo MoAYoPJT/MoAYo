@@ -341,3 +341,41 @@ async def get_crawl_logs(
         page=page,
         size=page_size,
     )
+
+
+@router.get(
+    "/dashboard",
+    response_model=schemas.DashboardStatsResponse,
+    status_code=status.HTTP_200_OK,
+    summary="관리자 대시보드 통계",
+)
+async def get_dashboard_stats(
+    db: AsyncSession = Depends(get_db),
+    admin_user: User = Depends(get_admin_user),
+):
+    """
+    **역할**: 관리자 대시보드용 통계 정보를 조회합니다.\n
+    **사용처**: 관리자 대시보드에서 크롤링 현황을 한눈에 확인할 때 사용됩니다.\n
+    **권한**: 관리자 전용\n
+
+    **Returns**:
+    - `DashboardStatsResponse`: 대시보드 통계 정보
+      - `total_sites` (int): 총 크롤링 사이트 개수
+      - `next_schedule` (Optional[NextScheduleInfo]): 다음 스케줄 정보 (현재 시각 기준 가장 가까운 미래 스케줄)
+        - `region_pattern` (str): 지역 패턴
+        - `hour` (int): 시
+        - `minute` (int): 분
+      - `latest_crawl_log` (Optional[LatestCrawlLogInfo]): 가장 최근 크롤링 로그
+        - `created_at` (datetime): 로그 생성 시각
+        - `crawling_site_name` (Optional[str]): 크롤링 대상 사이트 이름
+        - `status` (Optional[str]): 크롤링 작업 상태 (running, success, failed)
+        - `level` (Optional[str]): 로그 레벨
+
+    **Raises**:
+    - `HTTPException` (403): 관리자 권한이 없는 경우.
+    - `HTTPException` (500): 데이터베이스 오류 등 예상치 못한 서버 오류 발생 시.
+    """
+    logger.info(f"대시보드 통계 조회 API 호출: admin_user={admin_user.username}")
+    stats = await service.get_dashboard_stats(db)
+    logger.info(f"대시보드 통계 조회 API 완료: total_sites={stats.total_sites}")
+    return stats

@@ -348,7 +348,7 @@ async def delete_site(db: AsyncSession, site_id: int) -> bool:
         raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
 
 async def get_sites_count(
-    db: AsyncSession, 
+    db: AsyncSession,
     is_active: Optional[bool] = None,
     find: Optional[str] = None
 ) -> int:
@@ -364,7 +364,7 @@ async def get_sites_count(
         int: 사이트 총 개수
     """
     from sqlalchemy import func
-    
+
     query = select(func.count()).select_from(models.SourceSite)
 
     # 검색 필터 적용
@@ -509,3 +509,115 @@ async def get_crawl_logs(
 
     return logs, total, site_name_map
 
+
+async def get_dashboard_stats(db: AsyncSession) -> schemas.DashboardStatsResponse:
+    """
+    관리자 대시보드 통계 조회
+
+    Args:
+        db: 데이터베이스 세션
+
+    Returns:
+        DashboardStatsResponse: 대시보드 통계 정보
+    """
+    from datetime import datetime
+
+    # 1. 총 크롤링 사이트 개수 조회
+    total_sites = await get_sites_count(db)
+
+    # 2. 다음 스케줄 정보 조회 (JSON 파일에서 직접 계산)
+    next_schedule = None
+    try:
+        import json
+        from pytz import timezone as tz
+        from datetime import timedelta
+
+        kst = tz('Asia/Seoul')
+        now = datetime.now(kst)
+
+        # 스케줄 JSON 파일 읽기
+        schedule_file_path = constants.SCHEDULE_FILE_PATH
+        if schedule_file_path.exists():
+            with schedule_file_path.open("r", encoding="utf-8") as f:
+                schedule_data = json.load(f)
+
+            schedules = schedule_data.get("schedules", [])
+
+            if schedules:
+                closest_schedule = None
+                closest_time_diff = None
+
+                for schedule_item in schedules:
+                    region_pattern = schedule_item.get("region_pattern")
+                    hour = schedule_item.get("hour")
+                    minute = schedule_item.get("minute", 0)
+                    enabled = schedule_item.get("enabled", True)
+
+                    if not enabled or region_pattern is None or hour is None:
+                        continue
+
+                    # 오늘의 스케줄 시간 계산
+                    schedule_time_today = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+
+                    # 이미 지난 시간이면 내일의 시간으로 계산
+                    if schedule_time_today < now:
+                        schedule_time = schedule_time_today + timedelta(days=1)
+                    else:
+                        schedule_time = schedule_time_today
+
+                    # 현재 시간과의 차이 계산 (분 단위)
+                    time_diff = (schedule_time - now).total_seconds() / 60
+
+                    # 가장 가까운 미래 스케줄 찾기
+                    if closest_time_diff is None or time_diff < closest_time_diff:
+                        closest_time_diff = time_diff
+                        closest_schedule = {
+                            "region_pattern": region_pattern,
+                            "hour": hour,
+                            "minute": minute
+                        }
+
+                if closest_schedule:
+                    next_schedule = schemas.NextScheduleInfo(
+                        region_pattern=closest_schedule["region_pattern"],
+                        hour=closest_schedule["hour"],
+                        minute=closest_schedule["minute"]
+                    )
+        else:
+            logger.warning(f"스케줄 파일을 찾을 수 없습니다: {schedule_file_path}")
+    except Exception as e:
+        logger.error(f"다음 스케줄 조회 중 오류: {e}", exc_info=True)
+
+    # 3. 가장 최근 크롤링 로그 조회
+    latest_crawl_log = None
+    try:
+        latest_log_query = (
+            select(CrawlLog, models.CrawlingSite.crawlsite_name.label("site_name"))
+            .outerjoin(CrawlJob, CrawlLog.crawl_job_id == CrawlJob.id)
+            .outerjoin(models.CrawlingSite, CrawlJob.crawling_site_id == models.CrawlingSite.id)
+            .order_by(desc(CrawlLog.created_at))
+            .limit(1)
+        )
+
+        result = await db.execute(latest_log_query)
+        row = result.first()
+
+        if row:
+            log = row.CrawlLog
+            site_name = row.site_name
+            # CrawlJob의 status 가져오기
+            job_status = log.crawl_job.status if log.crawl_job else None
+            latest_crawl_log = schemas.LatestCrawlLogInfo(
+                created_at=log.created_at,
+                crawling_site_name=site_name,
+                status=job_status,
+                level=log.level
+            )
+    except Exception as e:
+        logger.error(f"최근 크롤링 로그 조회 중 오류: {e}", exc_info=True)
+
+    return schemas.DashboardStatsResponse(
+        total_sites=total_sites,
+        next_schedule=next_schedule,
+        latest_crawl_log=latest_crawl_log
+    )
