@@ -1,5 +1,5 @@
-﻿import { useParams, useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
+﻿import { useParams, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
 import {
   Container,
   HStack,
@@ -9,14 +9,15 @@ import {
   Box,
   Breadcrumb,
   Separator,
-} from "@chakra-ui/react";
-import DetailCard from "@/components/features/detail/DetailCard";
-import ImageCarousel from "@/components/features/detail/ImageCarousel";
-import AttachmentList from "@/components/features/detail/AttachmentList";
-import BaseButton from "@/components/common/basebutton/BaseButton";
-import { getAnnouncementDetailMock, type MainItem } from "@/mocks/api";
-import { getAnnouncementDetail } from "@/api/announcements";
-import { getSourceNameFromUrl } from "@/utils/sourceUtils";
+} from '@chakra-ui/react';
+import DetailCard from '@/components/features/detail/DetailCard';
+import ImageCarousel from '@/components/features/detail/ImageCarousel';
+import AttachmentList from '@/components/features/detail/AttachmentList';
+import BaseButton from '@/components/common/basebutton/BaseButton';
+import { getAnnouncementDetailMock, type MainItem } from '@/mocks/api';
+import { getAnnouncementDetail } from '@/api/announcements';
+import { getSourceNameFromUrl } from '@/utils/sourceUtils';
+import { formatFestivalPeriod, formatDate } from '@/utils/dateUtils';
 
 export interface NoticeDetailPageProps {
   // 기본 정보
@@ -24,6 +25,7 @@ export interface NoticeDetailPageProps {
   title: string;
   content: string;
   date: string;
+  dateLabel?: string;
   views?: number;
 
   // 출처 정보
@@ -57,7 +59,7 @@ const NoticeDetailPage = () => {
   const [noticeData, setNoticeData] = useState<MainItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === "true";
+  const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
   useEffect(() => {
     const fetchNoticeDetail = async () => {
@@ -67,7 +69,7 @@ const NoticeDetailPage = () => {
         setIsLoading(true);
 
         if (useMockAPI) {
-            const data = await getAnnouncementDetailMock(Number(id));
+          const data = await getAnnouncementDetailMock(Number(id));
           setNoticeData(data);
         } else {
           const data = await getAnnouncementDetail(Number(id));
@@ -75,16 +77,18 @@ const NoticeDetailPage = () => {
           if (data) {
             setNoticeData({
               id: Number(id),
-              title: data.title || "",
-              content_text: data.content_text || "",
-              location: data.location || "",
+              title: data.title || '',
+              content_text: data.content_text || '',
+              location: data.location || '',
               origin_url: data.origin_url,
-              posted_at: data.posted_at || "",
-              announcement_type: data.announcement_type as "NOTICE" | "FESTIVAL",
+              posted_at: data.posted_at || '',
+              announcement_type: data.announcement_type as
+                | 'NOTICE'
+                | 'FESTIVAL',
               view_count: data.view_count || 0,
               start_at: data.start_at,
               end_at: data.end_at,
-              thumbnail_url: data.thumbnail_url || "",
+              thumbnail_url: data.thumbnail_url || '',
               images: data.images,
               attachments: data.attachments,
               is_bookmarked: data.is_bookmarked,
@@ -92,7 +96,7 @@ const NoticeDetailPage = () => {
           }
         }
       } catch (error) {
-        console.error("공지사항 상세 로드 실패:", error);
+        console.error('공지사항 상세 로드 실패:', error);
         setNoticeData(null);
       } finally {
         setIsLoading(false);
@@ -112,10 +116,7 @@ const NoticeDetailPage = () => {
           <Text textStyle="body-md" color="gray.600" mb={4}>
             요청하신 공지사항이 존재하지 않습니다.
           </Text>
-          <BaseButton
-            w="auto"
-            onClick={() => navigate("/notice")}
-          >
+          <BaseButton w="auto" onClick={() => navigate('/notice')}>
             목록으로 돌아가기
           </BaseButton>
         </Box>
@@ -128,18 +129,30 @@ const NoticeDetailPage = () => {
   };
 
   const handleViewAllPosts = () => {
-    navigate("/notice");
+    navigate('/notice');
   };
 
   if (!noticeData) {
     return null;
   }
 
+  // 축제 공지사항이면 기간으로, 일반 공지사항이면 작성일로 표시
+  const isFestival = noticeData.announcement_type === 'FESTIVAL';
+  const dateLabel = isFestival ? '기간' : '작성일';
+  const dateValue = isFestival
+    ? formatFestivalPeriod(
+        noticeData.start_at || null,
+        noticeData.end_at || null,
+        noticeData.posted_at
+      )
+    : formatDate(noticeData.posted_at);
+
   const detailProps: NoticeDetailPageProps = {
     id: noticeData.id,
     title: noticeData.title,
     content: noticeData.content_text,
-    date: new Date(noticeData.posted_at).toLocaleDateString("ko-KR"),
+    date: dateValue,
+    dateLabel: dateLabel,
     views: noticeData.view_count,
     source: {
       name: getSourceNameFromUrl(noticeData.origin_url),
@@ -174,7 +187,9 @@ const NoticeDetailPage = () => {
                   홈
                 </Breadcrumb.Link>
               </Breadcrumb.Item>
-              <Breadcrumb.Separator color="gray.700">{'>'}</Breadcrumb.Separator>
+              <Breadcrumb.Separator color="gray.700">
+                {'>'}
+              </Breadcrumb.Separator>
               <Breadcrumb.Item>
                 <Breadcrumb.Link
                   href="/notice"
@@ -196,6 +211,7 @@ const NoticeDetailPage = () => {
           title={detailProps.title}
           content={detailProps.content}
           date={detailProps.date}
+          dateLabel={detailProps.dateLabel}
           views={detailProps.views}
           source={detailProps.source}
           image={detailProps.image}
@@ -206,7 +222,10 @@ const NoticeDetailPage = () => {
           isBookmarked={noticeData.is_bookmarked}
         >
           {detailProps.images && detailProps.images.length > 0 && (
-            <ImageCarousel images={detailProps.images} alt={detailProps.title} />
+            <ImageCarousel
+              images={detailProps.images}
+              alt={detailProps.title}
+            />
           )}
           {noticeData.attachments && noticeData.attachments.length > 0 && (
             <AttachmentList attachments={noticeData.attachments} />
@@ -233,7 +252,7 @@ const NoticeDetailPage = () => {
                   borderColor: 'brand.500',
                   bg: 'transparent',
                 }}
-                onClick={() => window.open(sourceUrl, "_blank")}
+                onClick={() => window.open(sourceUrl, '_blank')}
               >
                 원본 보러가기
               </BaseButton>
