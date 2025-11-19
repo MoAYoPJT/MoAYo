@@ -326,7 +326,7 @@ const CommunityPostDetailPage = ({
 
       // 먼저 서버에서 최신 댓글 목록 확인
       const commentsData = await getCommentsByPost(Number(postId));
-      
+
       // 해당 댓글 찾기 (댓글 또는 대댓글)
       const findComment = (
         comments: CommentResponse[]
@@ -391,7 +391,9 @@ const CommunityPostDetailPage = ({
         // Optimistic update: 즉시 UI 업데이트
         const newIsLiked = !currentIsLiked;
         const newLikesCount = currentIsLiked
-          ? (serverLikesCount > 0 ? serverLikesCount - 1 : 0)
+          ? serverLikesCount > 0
+            ? serverLikesCount - 1
+            : 0
           : serverLikesCount + 1;
 
         setComments((prevComments) =>
@@ -445,7 +447,8 @@ const CommunityPostDetailPage = ({
       }
 
       // 사용자에게 피드백 제공
-      const errorMessage = '댓글 좋아요 처리에 실패했습니다. 다시 시도해주세요.';
+      const errorMessage =
+        '댓글 좋아요 처리에 실패했습니다. 다시 시도해주세요.';
       console.warn(errorMessage);
     } finally {
       setCommentLikeLoading(null);
@@ -852,9 +855,7 @@ const CommunityPostDetailPage = ({
                         <Icon
                           as={FaHeart}
                           boxSize="3.5"
-                          color={
-                            comment.is_liked ? 'brand.solid' : 'gray.300'
-                          }
+                          color={comment.is_liked ? 'brand.solid' : 'gray.300'}
                         />
                         <Text textStyle="body-sm" color="gray.500">
                           {comment.likes_count}

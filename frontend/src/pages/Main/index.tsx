@@ -1,7 +1,7 @@
 ﻿/* eslint-disable @typescript-eslint/no-unused-vars */
 // 주석 처리된 원래 배너 코드에서 Tag, Image, Autoplay를 사용 (되돌릴 때 필요)
 
-import { Box, Text, IconButton, Flex, Stack } from '@chakra-ui/react';
+import { Box, Text, IconButton, Flex, Stack, Skeleton } from '@chakra-ui/react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay } from 'swiper/modules';
@@ -75,6 +75,7 @@ const MainPage = () => {
   const [festivalData, setFestivalData] = useState<
     (MainItem | AnnouncementItem)[]
   >([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
@@ -89,6 +90,7 @@ const MainPage = () => {
 
   useEffect(() => {
     const fetchData = async () => {
+      setIsLoading(true);
       try {
         if (useMockAPI) {
           const data = await getMainData();
@@ -104,6 +106,8 @@ const MainPage = () => {
         console.error('메인 데이터 로드 실패:', error);
         setNoticeData([]);
         setFestivalData([]);
+      } finally {
+        setIsLoading(false);
       }
     };
 
@@ -309,50 +313,100 @@ const MainPage = () => {
               <MoreButton mt={1} onClick={() => navigate('/notice')} />
             </Flex>
             <Box width="100%" position="relative">
-              <Swiper
-                modules={[Navigation, Pagination]}
-                spaceBetween={16}
-                slidesPerView={3.2}
-                slidesPerGroup={1}
-                pagination={{ clickable: true }}
-                onSwiper={handleSwiperInit}
-                onSlideChange={handleSlideChange}
-                breakpoints={{
-                  0: { slidesPerView: 1, slidesPerGroup: 1, spaceBetween: 10 },
-                  768: {
-                    slidesPerView: 2,
-                    slidesPerGroup: 1,
-                    spaceBetween: 12,
-                  },
-                  1024: {
-                    slidesPerView: 3,
-                    slidesPerGroup: 1,
-                    spaceBetween: 16,
-                  },
-                }}
+              <Box
                 style={{
                   padding: '16px',
                   backgroundColor: '#f7fafc',
                   borderRadius: '12px',
                 }}
               >
-                {noticeData.map((notice) => (
-                  <SwiperSlide key={notice.id}>
-                    <ListCard
-                      title={notice.title}
-                      content={
-                        hasContentText(notice)
-                          ? notice.content_text
-                          : notice.summary
-                      }
-                      label={formatDate(notice.posted_at)}
-                      onClick={() => navigate(`/notice/${notice.id}`)}
-                    />
-                  </SwiperSlide>
-                ))}
-              </Swiper>
+                <Swiper
+                  modules={[Navigation, Pagination]}
+                  spaceBetween={16}
+                  slidesPerView={3.2}
+                  slidesPerGroup={1}
+                  pagination={isLoading ? false : { clickable: true }}
+                  onSwiper={handleSwiperInit}
+                  onSlideChange={handleSlideChange}
+                  breakpoints={{
+                    0: {
+                      slidesPerView: 1,
+                      slidesPerGroup: 1,
+                      spaceBetween: 10,
+                    },
+                    768: {
+                      slidesPerView: 2,
+                      slidesPerGroup: 1,
+                      spaceBetween: 12,
+                    },
+                    1024: {
+                      slidesPerView: 3,
+                      slidesPerGroup: 1,
+                      spaceBetween: 16,
+                    },
+                  }}
+                  style={{
+                    padding: 0,
+                  }}
+                >
+                  {isLoading
+                    ? [1, 2, 3].map((i) => (
+                        <SwiperSlide key={i}>
+                          <ListCard
+                            title={
+                              <>
+                                <Skeleton height="24px" width="95%" mb={1} />
+                                <Skeleton height="24px" width="85%" />
+                              </>
+                            }
+                            content={
+                              <>
+                                <Skeleton height="20px" width="100%" mb={1} />
+                                <Skeleton height="20px" width="100%" mb={1} />
+                                <Skeleton height="20px" width="90%" />
+                              </>
+                            }
+                            label={<Skeleton height="14px" width="30%" />}
+                          />
+                        </SwiperSlide>
+                      ))
+                    : noticeData.map((notice) => (
+                        <SwiperSlide key={notice.id}>
+                          <ListCard
+                            title={notice.title}
+                            content={
+                              hasContentText(notice)
+                                ? notice.content_text
+                                : notice.summary
+                            }
+                            label={formatDate(notice.posted_at)}
+                            onClick={() => navigate(`/notice/${notice.id}`)}
+                          />
+                        </SwiperSlide>
+                      ))}
+                </Swiper>
+                {isLoading && (
+                  <Box
+                    display="flex"
+                    justifyContent="center"
+                    alignItems="center"
+                    gap="8px"
+                    mt="16px"
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                      <Box
+                        key={i}
+                        width="8px"
+                        height="8px"
+                        borderRadius="full"
+                        bg={i === 1 ? 'brand.500' : '#d3dce7'}
+                      />
+                    ))}
+                  </Box>
+                )}
+              </Box>
 
-              {!isBeginning && (
+              {!isLoading && !isBeginning && (
                 <IconButton
                   className="swiper-button-prev-custom"
                   aria-label="이전"
@@ -373,7 +427,7 @@ const MainPage = () => {
                   <FiChevronLeft />
                 </IconButton>
               )}
-              {!isEnd && (
+              {!isLoading && !isEnd && (
                 <IconButton
                   className="swiper-button-next-custom"
                   aria-label="다음"
@@ -415,59 +469,106 @@ const MainPage = () => {
             </Flex>
 
             <Box width="100%" position="relative">
-              <Swiper
-                modules={[Navigation, Pagination]}
-                spaceBetween={16}
-                slidesPerView={3.2}
-                slidesPerGroup={1}
-                pagination={{ clickable: true }}
-                onSwiper={handleFestivalSwiperInit}
-                onSlideChange={handleFestivalSlideChange}
-                breakpoints={{
-                  0: { slidesPerView: 1, slidesPerGroup: 1, spaceBetween: 10 },
-                  768: {
-                    slidesPerView: 3,
-                    slidesPerGroup: 1,
-                    spaceBetween: 12,
-                  },
-                  1024: {
-                    slidesPerView: 3,
-                    slidesPerGroup: 1,
-                    spaceBetween: 16,
-                  },
-                }}
+              <Box
                 style={{
                   padding: '16px',
                   backgroundColor: '#f7fafc',
                   borderRadius: '12px',
                 }}
               >
-                {festivalData.map((festival) => {
-                  const announcementItem = festival as AnnouncementItem;
-                  return (
-                    <SwiperSlide key={festival.id}>
-                      <ImageCard
-                        title={festival.title}
-                        content={
-                          hasContentText(festival)
-                            ? festival.content_text
-                            : festival.summary
-                        }
-                        label={formatFestivalPeriod(
-                          announcementItem.start_at,
-                          announcementItem.end_at,
-                          festival.posted_at
-                        )}
-                        imageUrl={festival.thumbnail_url || ''}
-                        imageAlt={festival.title}
-                        onClick={() => navigate(`/festival/${festival.id}`)}
+                <Swiper
+                  modules={[Navigation, Pagination]}
+                  spaceBetween={16}
+                  slidesPerView={3.2}
+                  slidesPerGroup={1}
+                  pagination={isLoading ? false : { clickable: true }}
+                  onSwiper={handleFestivalSwiperInit}
+                  onSlideChange={handleFestivalSlideChange}
+                  breakpoints={{
+                    0: {
+                      slidesPerView: 1,
+                      slidesPerGroup: 1,
+                      spaceBetween: 10,
+                    },
+                    768: {
+                      slidesPerView: 3,
+                      slidesPerGroup: 1,
+                      spaceBetween: 12,
+                    },
+                    1024: {
+                      slidesPerView: 3,
+                      slidesPerGroup: 1,
+                      spaceBetween: 16,
+                    },
+                  }}
+                  style={{
+                    padding: 0,
+                  }}
+                >
+                  {isLoading
+                    ? [1, 2, 3].map((i) => (
+                        <SwiperSlide key={i}>
+                          <ImageCard
+                            title={<Skeleton height="24px" width="90%" />}
+                            content={
+                              <>
+                                <Skeleton height="16px" width="100%" mb={1} />
+                                <Skeleton height="16px" width="85%" />
+                              </>
+                            }
+                            label={<Skeleton height="14px" width="30%" />}
+                            imageUrl=""
+                          />
+                        </SwiperSlide>
+                      ))
+                    : festivalData.map((festival) => {
+                        const announcementItem = festival as AnnouncementItem;
+                        return (
+                          <SwiperSlide key={festival.id}>
+                            <ImageCard
+                              title={festival.title}
+                              content={
+                                hasContentText(festival)
+                                  ? festival.content_text
+                                  : festival.summary
+                              }
+                              label={formatFestivalPeriod(
+                                announcementItem.start_at,
+                                announcementItem.end_at,
+                                festival.posted_at
+                              )}
+                              imageUrl={festival.thumbnail_url || ''}
+                              imageAlt={festival.title}
+                              onClick={() =>
+                                navigate(`/festival/${festival.id}`)
+                              }
+                            />
+                          </SwiperSlide>
+                        );
+                      })}
+                </Swiper>
+                {isLoading && (
+                  <Box
+                    display="flex"
+                    justifyContent="center"
+                    alignItems="center"
+                    gap="8px"
+                    mt="16px"
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                      <Box
+                        key={i}
+                        width="8px"
+                        height="8px"
+                        borderRadius="full"
+                        bg={i === 1 ? 'brand.500' : '#d3dce7'}
                       />
-                    </SwiperSlide>
-                  );
-                })}
-              </Swiper>
+                    ))}
+                  </Box>
+                )}
+              </Box>
 
-              {!isFestivalBeginning && (
+              {!isLoading && !isFestivalBeginning && (
                 <IconButton
                   className="swiper-button-prev-custom"
                   aria-label="이전"
@@ -488,7 +589,7 @@ const MainPage = () => {
                   <FiChevronLeft />
                 </IconButton>
               )}
-              {!isFestivalEnd && (
+              {!isLoading && !isFestivalEnd && (
                 <IconButton
                   className="swiper-button-next-custom"
                   aria-label="다음"
