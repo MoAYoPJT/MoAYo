@@ -22,7 +22,7 @@ const ProtectedAdminRoute = ({ children }: ProtectedAdminRouteProps) => {
     
     if (accessToken && userStr) {
       try {
-        const userData = JSON.parse(userStr);
+        JSON.parse(userStr);
         // localStorage에는 있는데 스토어에 없으면 잠깐 기다림
         if (!user) {
           // Zustand 스토어가 초기화될 때까지 짧은 딜레이
