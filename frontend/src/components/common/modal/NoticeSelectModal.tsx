@@ -69,11 +69,13 @@ const NoticeSelectModal = ({
 
   // 선택된 지역을 API에 전달할 형식으로 변환
   const regionForAPI = useMemo(() => {
+    // 축제 탭에서는 드롭다운에서 명시적으로 선택한 지역만 사용
+    // '전체'이거나 선택하지 않았으면 undefined 반환 (지역 필터 미적용)
     if (!selectedLocation || selectedLocation === '전체') {
-      return region || undefined; // 전역 지역 설정 사용
+      return undefined;
     }
     return selectedLocation;
-  }, [selectedLocation, region]);
+  }, [selectedLocation]);
 
   // 모달이 열릴 때 검색어 초기화
   useEffect(() => {
@@ -98,7 +100,7 @@ const NoticeSelectModal = ({
           page: currentPage,
           page_size: LIST_PAGE_SIZE,
           region:
-            selectedTab === 'FESTIVAL' ? regionForAPI : region || undefined,
+            selectedTab === 'FESTIVAL' ? regionForAPI : region || undefined, // 공지사항 탭에서는 전역 지역 설정 사용
           announcement_type: selectedTab as 'NOTICE' | 'FESTIVAL', // 타입 명시
           find: submittedKeyword || undefined,
           search_type: 'title_content',
