@@ -19,6 +19,7 @@ export interface DetailCardProps {
   title: string;
   content: string;
   date: string;
+  dateLabel?: string;
   views?: number;
 
   // 출처 정보
@@ -50,6 +51,7 @@ const DetailCard = ({
   title,
   content,
   date,
+  dateLabel = "기간",
   views,
   source,
   image,
@@ -93,12 +95,12 @@ const DetailCard = ({
             flexWrap="wrap"
             gap={0}
           >
-            {/* 왼쪽 그룹: 작성일 + 출처 */}
+            {/* 왼쪽 그룹: 작성일/기간 + 출처 */}
             <HStack gap={{ base: 4, md: 8 }} flexWrap="wrap">
-              {/* 작성일 */}
+              {/* 작성일/기간 */}
               <HStack gap="65px">
                 <Text color="gray.400" fontWeight="medium" minW="fit-content">
-                  기간
+                  {dateLabel}
                 </Text>
                 <Text color="gray.600">{date}</Text>
               </HStack>
