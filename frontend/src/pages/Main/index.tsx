@@ -1,7 +1,16 @@
-﻿/* eslint-disable @typescript-eslint/no-unused-vars */
+/* eslint-disable @typescript-eslint/no-unused-vars */
 // 주석 처리된 원래 배너 코드에서 Tag, Image, Autoplay를 사용 (되돌릴 때 필요)
 
-import { Box, Text, IconButton, Flex, Stack, Image } from '@chakra-ui/react';
+import {
+  Box,
+  Text,
+  IconButton,
+  Flex,
+  Stack,
+  Skeleton,
+  Image,
+} from '@chakra-ui/react';
+
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay } from 'swiper/modules';
@@ -79,6 +88,7 @@ const MainPage = () => {
   const [festivalData, setFestivalData] = useState<
     (MainItem | AnnouncementItem)[]
   >([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
@@ -93,6 +103,7 @@ const MainPage = () => {
 
   useEffect(() => {
     const fetchData = async () => {
+      setIsLoading(true);
       try {
         if (useMockAPI) {
           const data = await getMainData();
@@ -108,6 +119,8 @@ const MainPage = () => {
         console.error('메인 데이터 로드 실패:', error);
         setNoticeData([]);
         setFestivalData([]);
+      } finally {
+        setIsLoading(false);
       }
     };
 
@@ -143,6 +156,7 @@ const MainPage = () => {
 
   const handleReachEnd = (swiperInstance: SwiperType) => {
     setIsEnd(true);
+    setIsBeginning(false);
   };
 
   const handleReachBeginning = (swiperInstance: SwiperType) => {
@@ -177,6 +191,7 @@ const MainPage = () => {
 
   const handleFestivalReachEnd = (swiperInstance: SwiperType) => {
     setIsFestivalEnd(true);
+    setIsFestivalBeginning(false);
   };
 
   const handleFestivalReachBeginning = (swiperInstance: SwiperType) => {
@@ -358,52 +373,102 @@ const MainPage = () => {
               <MoreButton mt={1} onClick={() => navigate('/notice')} />
             </Flex>
             <Box width="100%" position="relative">
-              <Swiper
-                modules={[Navigation, Pagination]}
-                spaceBetween={16}
-                slidesPerView={3.2}
-                slidesPerGroup={1}
-                pagination={{ clickable: true }}
-                onSwiper={handleSwiperInit}
-                onSlideChange={handleSlideChange}
-                onReachEnd={handleReachEnd}
-                onReachBeginning={handleReachBeginning}
-                breakpoints={{
-                  0: { slidesPerView: 1, slidesPerGroup: 1, spaceBetween: 10 },
-                  768: {
-                    slidesPerView: 2,
-                    slidesPerGroup: 1,
-                    spaceBetween: 12,
-                  },
-                  1024: {
-                    slidesPerView: 3,
-                    slidesPerGroup: 1,
-                    spaceBetween: 16,
-                  },
-                }}
+              <Box
                 style={{
                   padding: '16px',
                   backgroundColor: '#f7fafc',
                   borderRadius: '12px',
                 }}
               >
-                {noticeData.map((notice) => (
-                  <SwiperSlide key={notice.id}>
-                    <ListCard
-                      title={notice.title}
-                      content={
-                        hasContentText(notice)
-                          ? notice.content_text
-                          : notice.summary
-                      }
-                      label={formatDate(notice.posted_at)}
-                      onClick={() => navigate(`/notice/${notice.id}`)}
-                    />
-                  </SwiperSlide>
-                ))}
-              </Swiper>
+                <Swiper
+                  modules={[Navigation, Pagination]}
+                  spaceBetween={16}
+                  slidesPerView={3.2}
+                  slidesPerGroup={1}
+                  pagination={isLoading ? false : { clickable: true }}
+                  onSwiper={handleSwiperInit}
+                  onSlideChange={handleSlideChange}
+                  onReachEnd={handleReachEnd}
+                  onReachBeginning={handleReachBeginning}
+                  breakpoints={{
+                    0: {
+                      slidesPerView: 1,
+                      slidesPerGroup: 1,
+                      spaceBetween: 10,
+                    },
+                    768: {
+                      slidesPerView: 2,
+                      slidesPerGroup: 1,
+                      spaceBetween: 12,
+                    },
+                    1024: {
+                      slidesPerView: 3,
+                      slidesPerGroup: 1,
+                      spaceBetween: 16,
+                    },
+                  }}
+                  style={{
+                    padding: 0,
+                  }}
+                >
+                  {isLoading
+                    ? [1, 2, 3].map((i) => (
+                        <SwiperSlide key={i}>
+                          <ListCard
+                            title={
+                              <>
+                                <Skeleton height="24px" width="95%" mb={1} />
+                                <Skeleton height="24px" width="85%" />
+                              </>
+                            }
+                            content={
+                              <>
+                                <Skeleton height="20px" width="100%" mb={1} />
+                                <Skeleton height="20px" width="100%" mb={1} />
+                                <Skeleton height="20px" width="90%" />
+                              </>
+                            }
+                            label={<Skeleton height="14px" width="30%" />}
+                          />
+                        </SwiperSlide>
+                      ))
+                    : noticeData.map((notice) => (
+                        <SwiperSlide key={notice.id}>
+                          <ListCard
+                            title={notice.title}
+                            content={
+                              hasContentText(notice)
+                                ? notice.content_text
+                                : notice.summary
+                            }
+                            label={formatDate(notice.posted_at)}
+                            onClick={() => navigate(`/notice/${notice.id}`)}
+                          />
+                        </SwiperSlide>
+                      ))}
+                </Swiper>
+                {isLoading && (
+                  <Box
+                    display="flex"
+                    justifyContent="center"
+                    alignItems="center"
+                    gap="8px"
+                    mt="16px"
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                      <Box
+                        key={i}
+                        width="8px"
+                        height="8px"
+                        borderRadius="full"
+                        bg={i === 1 ? 'brand.500' : '#d3dce7'}
+                      />
+                    ))}
+                  </Box>
+                )}
+              </Box>
 
-              {!isBeginning && (
+              {!isLoading && !isBeginning && (
                 <IconButton
                   className="swiper-button-prev-custom"
                   aria-label="이전"
@@ -424,7 +489,7 @@ const MainPage = () => {
                   <FiChevronLeft />
                 </IconButton>
               )}
-              {noticeData.length > 1 && !isEnd && (
+              {!isLoading && noticeData.length > 1 && !isEnd && (
                 <IconButton
                   className="swiper-button-next-custom"
                   aria-label="다음"

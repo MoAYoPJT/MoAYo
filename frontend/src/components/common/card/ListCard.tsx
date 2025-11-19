@@ -1,13 +1,13 @@
 import { forwardRef } from 'react';
-import { Card, Text, Link } from '@chakra-ui/react';
+import { Card, Text, Link, Skeleton } from '@chakra-ui/react';
 
 export interface ListCardProps {
   /** 상단 라벨 (예: 날짜, 카테고리 등) */
-  label?: string;
+  label?: string | React.ReactNode;
   /** 메인 제목 */
-  title: string;
+  title: string | React.ReactNode;
   /** 본문 내용 */
-  content?: string;
+  content?: string | React.ReactNode;
   /** 클릭 핸들러 */
   onClick?: () => void;
   /** Card 컴포넌트의 추가 props */
@@ -64,11 +64,12 @@ const ListCard = forwardRef<HTMLDivElement, ListCardProps>(
               color="gray.600"
               lineHeight="relaxed"
               css={{
-                display: '-webkit-box',
-                WebkitLineClamp: 3,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
+                display: typeof content === 'string' ? '-webkit-box' : 'block',
+                WebkitLineClamp: typeof content === 'string' ? 3 : 'none',
+                WebkitBoxOrient:
+                  typeof content === 'string' ? 'vertical' : 'initial',
+                overflow: typeof content === 'string' ? 'hidden' : 'visible',
+                textOverflow: typeof content === 'string' ? 'ellipsis' : 'clip',
               }}
             >
               {content}
@@ -78,15 +79,19 @@ const ListCard = forwardRef<HTMLDivElement, ListCardProps>(
 
         {/* 더보기 */}
         <Card.Footer justifyContent="flex-start" pt={0}>
-          <Link
-            fontSize="sm"
-            color="gray.500"
-            fontWeight="medium"
-            textDecoration="none"
-            _hover={{ color: 'gray.700', textDecoration: 'none' }}
-          >
-            더보기
-          </Link>
+          {typeof title === 'string' && typeof content === 'string' ? (
+            <Link
+              fontSize="sm"
+              color="gray.500"
+              fontWeight="medium"
+              textDecoration="none"
+              _hover={{ color: 'gray.700', textDecoration: 'none' }}
+            >
+              더보기
+            </Link>
+          ) : (
+            <Skeleton height="14px" width="25%" />
+          )}
         </Card.Footer>
       </Card.Root>
     );
