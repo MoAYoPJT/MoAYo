@@ -17,6 +17,7 @@ import {
   Checkbox,
   Heading,
   Icon,
+  Textarea,
 } from '@chakra-ui/react';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import Modal from '@/components/common/modal/Modal';
@@ -31,12 +32,17 @@ import {
   LuChevronsRight,
   LuPower,
   LuSearch,
+  LuChevronDown,
+  LuChevronUp,
 } from 'react-icons/lu';
 
 interface SubUrl {
+  id?: number;
   name: string;
   url: string;
   isActive?: boolean;
+  crawl_rule_json?: Record<string, unknown> | null;
+  crawl_rule_json_string?: string; // 편집 중인 JSON 문자열
 }
 
 interface CrawlSite {
@@ -71,6 +77,12 @@ const CrawlingPage = () => {
   );
   const [selectedAllSubUrls, setSelectedAllSubUrls] = useState(false);
   const [editingSiteUrl, setEditingSiteUrl] = useState('');
+  const [expandedRuleIndices, setExpandedRuleIndices] = useState<Set<number>>(
+    new Set()
+  );
+  const [expandedDetailRuleIndices, setExpandedDetailRuleIndices] = useState<
+    Set<number>
+  >(new Set());
   const [keyword, setKeyword] = useState(''); // 입력 필드용
   const [submittedKeyword, setSubmittedKeyword] = useState(''); // 실제 검색에 사용
   const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
@@ -111,9 +123,11 @@ const CrawlingPage = () => {
         site_description: null, // API에 없는 필드
         sub_urls:
           site.crawling_sites?.map((cs) => ({
+            id: cs.id,
             name: cs.crawlsite_name,
             url: cs.crawlsite_url,
             isActive: cs.is_active,
+            crawl_rule_json: cs.crawl_rule_json || null,
           })) || null,
         crawl_policy: site.crawl_rule_json,
         is_active: true, // TODO: API에서 제공하는지 확인 필요
@@ -244,6 +258,7 @@ const CrawlingPage = () => {
                 crawlsite_name: subUrl.name.trim(),
                 crawlsite_url: subUrl.url.trim(),
                 is_active: true, // 기본값 true
+                crawl_rule_json: subUrl.crawl_rule_json || null,
               }))
             : null,
       };
@@ -327,11 +342,14 @@ const CrawlingPage = () => {
           ? {
               ...site,
               site_url: editingSiteUrl.trim(),
-              sub_urls: updatedSubUrls.map(({ name, url, isActive }) => ({
-                name,
-                url,
-                isActive,
-              })),
+              sub_urls: updatedSubUrls.map(
+                ({ name, url, isActive, crawl_rule_json }) => ({
+                  name,
+                  url,
+                  isActive,
+                  crawl_rule_json,
+                })
+              ),
               updated_at: new Date().toISOString(),
             }
           : site
@@ -375,6 +393,56 @@ const CrawlingPage = () => {
     setDetailSubUrls(updated);
   };
 
+  const handleToggleRuleExpanded = (
+    index: number,
+    isDetail: boolean = false
+  ) => {
+    if (isDetail) {
+      setExpandedDetailRuleIndices((prev) => {
+        const newSet = new Set(prev);
+        if (newSet.has(index)) {
+          newSet.delete(index);
+        } else {
+          newSet.add(index);
+        }
+        return newSet;
+      });
+    } else {
+      setExpandedRuleIndices((prev) => {
+        const newSet = new Set(prev);
+        if (newSet.has(index)) {
+          newSet.delete(index);
+        } else {
+          newSet.add(index);
+        }
+        return newSet;
+      });
+    }
+  };
+
+  const handleRuleJsonChange = (
+    index: number,
+    value: string,
+    isDetail: boolean = false
+  ) => {
+    const urls = isDetail ? detailSubUrls : subUrls;
+    const setUrls = isDetail ? setDetailSubUrls : setSubUrls;
+    
+    const updated = [...urls];
+    // 입력 중에는 항상 문자열로 저장
+    updated[index].crawl_rule_json_string = value;
+
+    // 유효한 JSON이면 파싱해서 함께 저장
+    try {
+      const parsed = value.trim() === '' ? null : JSON.parse(value);
+      updated[index].crawl_rule_json = parsed;
+    } catch {
+      // JSON 파싱 에러는 무시 (입력 중일 수 있음)
+    }
+
+    setUrls(updated);
+  };
+
   const handleAddNewSubUrl = () => {
     setDetailSubUrls([
       ...detailSubUrls,
@@ -382,12 +450,13 @@ const CrawlingPage = () => {
         name: '',
         url: '',
         isActive: true,
+        crawl_rule_json: null,
       },
     ]);
   };
 
   const handleAddSubUrl = () => {
-    setSubUrls([...subUrls, { name: '', url: '' }]);
+    setSubUrls([...subUrls, { name: '', url: '', crawl_rule_json: null }]);
   };
 
   const handleRemoveSubUrl = (index: number) => {
@@ -846,6 +915,14 @@ const CrawlingPage = () => {
                             URL
                           </Table.ColumnHeader>
                           <Table.ColumnHeader
+                            w="120px"
+                            textAlign="center"
+                            px="3"
+                            py="2"
+                          >
+                            크롤링 규칙
+                          </Table.ColumnHeader>
+                          <Table.ColumnHeader
                             w="80px"
                             textAlign="center"
                             px="3"
@@ -857,117 +934,187 @@ const CrawlingPage = () => {
                       </Table.Header>
                       <Table.Body>
                         {detailSubUrls.map((subUrl, index) => (
-                          <Table.Row key={index}>
-                            <Table.Cell
-                              textAlign="center"
-                              py="2"
-                              px="3"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <Checkbox.Root
-                                checked={selectedSubUrlIndices.includes(index)}
-                                onCheckedChange={(details) => {
-                                  if (details.checked) {
-                                    setSelectedSubUrlIndices([
-                                      ...selectedSubUrlIndices,
-                                      index,
-                                    ]);
-                                  } else {
-                                    setSelectedSubUrlIndices(
-                                      selectedSubUrlIndices.filter(
-                                        (i) => i !== index
-                                      )
-                                    );
-                                  }
-                                  setSelectedAllSubUrls(false);
-                                }}
-                                variant="outline"
-                                size="sm"
+                          <React.Fragment key={index}>
+                            <Table.Row>
+                              <Table.Cell
+                                textAlign="center"
+                                py="2"
+                                px="3"
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                <Checkbox.HiddenInput />
-                                <Checkbox.Control />
-                              </Checkbox.Root>
-                            </Table.Cell>
-                            <Table.Cell py="2" px="3">
-                              <Input
-                                value={subUrl.name}
-                                onChange={(e) =>
-                                  handleSubUrlNameChange(index, e.target.value)
-                                }
-                                fontSize="sm"
-                                size="sm"
-                                variant="outline"
-                                border="1px solid"
-                                borderColor="transparent"
-                                w="full"
-                                px="2"
-                                _focus={{
-                                  bg: 'blue.50',
-                                  borderColor: 'blue.300',
-                                  borderRadius: 'md',
-                                }}
-                                _hover={{
-                                  bg: 'gray.50',
-                                  borderColor: 'gray.300',
-                                }}
-                              />
-                            </Table.Cell>
-                            <Table.Cell py="2" px="3">
-                              <Input
-                                value={subUrl.url}
-                                onChange={(e) =>
-                                  handleSubUrlUrlChange(index, e.target.value)
-                                }
-                                fontSize="sm"
-                                size="sm"
-                                variant="outline"
-                                border="1px solid"
-                                borderColor="transparent"
-                                w="full"
-                                px="2"
-                                _focus={{
-                                  bg: 'blue.50',
-                                  borderColor: 'blue.300',
-                                  borderRadius: 'md',
-                                }}
-                                _hover={{
-                                  bg: 'gray.50',
-                                  borderColor: 'gray.300',
-                                }}
-                              />
-                            </Table.Cell>
-                            <Table.Cell
-                              textAlign="center"
-                              py="2"
-                              px="3"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <IconButton
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleSubUrlActive(index);
-                                }}
-                                aria-label={
-                                  subUrl.isActive ? '비활성화' : '활성화'
-                                }
-                                colorPalette={
-                                  subUrl.isActive ? 'green' : 'gray'
-                                }
-                                color={subUrl.isActive ? undefined : 'gray.300'}
-                                _hover={{
-                                  color: subUrl.isActive
-                                    ? undefined
-                                    : 'gray.400',
-                                }}
+                                <Checkbox.Root
+                                  checked={selectedSubUrlIndices.includes(
+                                    index
+                                  )}
+                                  onCheckedChange={(details) => {
+                                    if (details.checked) {
+                                      setSelectedSubUrlIndices([
+                                        ...selectedSubUrlIndices,
+                                        index,
+                                      ]);
+                                    } else {
+                                      setSelectedSubUrlIndices(
+                                        selectedSubUrlIndices.filter(
+                                          (i) => i !== index
+                                        )
+                                      );
+                                    }
+                                    setSelectedAllSubUrls(false);
+                                  }}
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <Checkbox.HiddenInput />
+                                  <Checkbox.Control />
+                                </Checkbox.Root>
+                              </Table.Cell>
+                              <Table.Cell py="2" px="3">
+                                <Input
+                                  value={subUrl.name}
+                                  onChange={(e) =>
+                                    handleSubUrlNameChange(
+                                      index,
+                                      e.target.value
+                                    )
+                                  }
+                                  fontSize="sm"
+                                  size="sm"
+                                  variant="outline"
+                                  border="1px solid"
+                                  borderColor="transparent"
+                                  w="full"
+                                  px="2"
+                                  _focus={{
+                                    bg: 'blue.50',
+                                    borderColor: 'blue.300',
+                                    borderRadius: 'md',
+                                  }}
+                                  _hover={{
+                                    bg: 'gray.50',
+                                    borderColor: 'gray.300',
+                                  }}
+                                />
+                              </Table.Cell>
+                              <Table.Cell py="2" px="3">
+                                <Input
+                                  value={subUrl.url}
+                                  onChange={(e) =>
+                                    handleSubUrlUrlChange(index, e.target.value)
+                                  }
+                                  fontSize="sm"
+                                  size="sm"
+                                  variant="outline"
+                                  border="1px solid"
+                                  borderColor="transparent"
+                                  w="full"
+                                  px="2"
+                                  _focus={{
+                                    bg: 'blue.50',
+                                    borderColor: 'blue.300',
+                                    borderRadius: 'md',
+                                  }}
+                                  _hover={{
+                                    bg: 'gray.50',
+                                    borderColor: 'gray.300',
+                                  }}
+                                />
+                              </Table.Cell>
+                              <Table.Cell
+                                textAlign="center"
+                                py="2"
+                                px="3"
+                                onClick={(e) => e.stopPropagation()}
                               >
-                                <Icon as={LuPower} />
-                              </IconButton>
-                            </Table.Cell>
-                          </Table.Row>
+                                <IconButton
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleRuleExpanded(index, true);
+                                  }}
+                                  aria-label="크롤링 규칙 토글"
+                                  colorPalette="gray"
+                                >
+                                  <Icon
+                                    as={
+                                      expandedDetailRuleIndices.has(index)
+                                        ? LuChevronUp
+                                        : LuChevronDown
+                                    }
+                                  />
+                                </IconButton>
+                              </Table.Cell>
+                              <Table.Cell
+                                textAlign="center"
+                                py="2"
+                                px="3"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <IconButton
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleSubUrlActive(index);
+                                  }}
+                                  aria-label={
+                                    subUrl.isActive ? '비활성화' : '활성화'
+                                  }
+                                  colorPalette={
+                                    subUrl.isActive ? 'green' : 'gray'
+                                  }
+                                  color={
+                                    subUrl.isActive ? undefined : 'gray.300'
+                                  }
+                                  _hover={{
+                                    color: subUrl.isActive
+                                      ? undefined
+                                      : 'gray.400',
+                                  }}
+                                >
+                                  <Icon as={LuPower} />
+                                </IconButton>
+                              </Table.Cell>
+                            </Table.Row>
+                            {expandedDetailRuleIndices.has(index) && (
+                              <Table.Row>
+                                <Table.Cell colSpan={5} py="4" px="3">
+                                  <VStack align="stretch" gap="2">
+                                    <Text fontSize="sm" fontWeight="medium">
+                                      크롤링 규칙 JSON
+                                    </Text>
+                                    <Textarea
+                                      value={
+                                        subUrl.crawl_rule_json_string ??
+                                        (subUrl.crawl_rule_json
+                                          ? JSON.stringify(
+                                              subUrl.crawl_rule_json,
+                                              null,
+                                              2
+                                            )
+                                          : '')
+                                      }
+                                      onChange={(e) =>
+                                        handleRuleJsonChange(
+                                          index,
+                                          e.target.value,
+                                          true
+                                        )
+                                      }
+                                      placeholder='{"key": "value"}'
+                                      fontSize="sm"
+                                      fontFamily="mono"
+                                      minH="200px"
+                                      resize="vertical"
+                                    />
+                                  </VStack>
+                                </Table.Cell>
+                              </Table.Row>
+                            )}
+                          </React.Fragment>
                         ))}
                       </Table.Body>
                     </Table.Root>
@@ -1171,6 +1318,14 @@ const CrawlingPage = () => {
                               URL
                             </Table.ColumnHeader>
                             <Table.ColumnHeader
+                              w="120px"
+                              textAlign="center"
+                              px="3"
+                              py="2"
+                            >
+                              크롤링 규칙
+                            </Table.ColumnHeader>
+                            <Table.ColumnHeader
                               w="80px"
                               textAlign="center"
                               px="3"
@@ -1182,90 +1337,153 @@ const CrawlingPage = () => {
                         </Table.Header>
                         <Table.Body>
                           {subUrls.map((subUrl, index) => (
-                            <Table.Row key={index}>
-                              <Table.Cell py="2" px="3">
-                                <Input
-                                  value={subUrl.name}
-                                  onChange={(e) =>
-                                    handleSubUrlChange(
-                                      index,
-                                      'name',
-                                      e.target.value
-                                    )
-                                  }
-                                  fontSize="sm"
-                                  size="sm"
-                                  variant="outline"
-                                  border="1px solid"
-                                  borderColor="transparent"
-                                  w="full"
-                                  px="2"
-                                  placeholder="페이지 이름 또는 설명"
-                                  _focus={{
-                                    bg: 'blue.50',
-                                    borderColor: 'blue.300',
-                                    borderRadius: 'md',
-                                  }}
-                                  _hover={{
-                                    bg: 'gray.50',
-                                    borderColor: 'gray.300',
-                                  }}
-                                />
-                              </Table.Cell>
-                              <Table.Cell py="2" px="3">
-                                <Input
-                                  type="url"
-                                  value={subUrl.url}
-                                  onChange={(e) =>
-                                    handleSubUrlChange(
-                                      index,
-                                      'url',
-                                      e.target.value
-                                    )
-                                  }
-                                  fontSize="sm"
-                                  size="sm"
-                                  variant="outline"
-                                  border="1px solid"
-                                  borderColor="transparent"
-                                  w="full"
-                                  px="2"
-                                  placeholder="https://example.com/page"
-                                  _focus={{
-                                    bg: 'blue.50',
-                                    borderColor: 'blue.300',
-                                    borderRadius: 'md',
-                                  }}
-                                  _hover={{
-                                    bg: 'gray.50',
-                                    borderColor: 'gray.300',
-                                  }}
-                                />
-                              </Table.Cell>
-                              <Table.Cell textAlign="center">
-                                <IconButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleRemoveSubUrl(index)}
-                                  aria-label="삭제"
-                                  colorPalette="red"
-                                  _hover={{ borderColor: 'brand.500' }}
-                                  _focus={{
-                                    outline: 'none',
-                                    boxShadow: 'none',
-                                    borderColor: 'brand.500',
-                                  }}
-                                  _focusVisible={{
-                                    outline: 'none',
-                                    boxShadow: 'none',
-                                    borderColor: 'brand.500',
-                                  }}
+                            <React.Fragment key={index}>
+                              <Table.Row>
+                                <Table.Cell py="2" px="3">
+                                  <Input
+                                    value={subUrl.name}
+                                    onChange={(e) =>
+                                      handleSubUrlChange(
+                                        index,
+                                        'name',
+                                        e.target.value
+                                      )
+                                    }
+                                    fontSize="sm"
+                                    size="sm"
+                                    variant="outline"
+                                    border="1px solid"
+                                    borderColor="transparent"
+                                    w="full"
+                                    px="2"
+                                    placeholder="페이지 이름 또는 설명"
+                                    _focus={{
+                                      bg: 'blue.50',
+                                      borderColor: 'blue.300',
+                                      borderRadius: 'md',
+                                    }}
+                                    _hover={{
+                                      bg: 'gray.50',
+                                      borderColor: 'gray.300',
+                                    }}
+                                  />
+                                </Table.Cell>
+                                <Table.Cell py="2" px="3">
+                                  <Input
+                                    type="url"
+                                    value={subUrl.url}
+                                    onChange={(e) =>
+                                      handleSubUrlChange(
+                                        index,
+                                        'url',
+                                        e.target.value
+                                      )
+                                    }
+                                    fontSize="sm"
+                                    size="sm"
+                                    variant="outline"
+                                    border="1px solid"
+                                    borderColor="transparent"
+                                    w="full"
+                                    px="2"
+                                    placeholder="https://example.com/page"
+                                    _focus={{
+                                      bg: 'blue.50',
+                                      borderColor: 'blue.300',
+                                      borderRadius: 'md',
+                                    }}
+                                    _hover={{
+                                      bg: 'gray.50',
+                                      borderColor: 'gray.300',
+                                    }}
+                                  />
+                                </Table.Cell>
+                                <Table.Cell
+                                  textAlign="center"
+                                  py="2"
+                                  px="3"
+                                  onClick={(e) => e.stopPropagation()}
                                 >
-                                  <LuX />
-                                </IconButton>
-                              </Table.Cell>
-                            </Table.Row>
+                                  <IconButton
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleRuleExpanded(index, false);
+                                    }}
+                                    aria-label="크롤링 규칙 토글"
+                                    colorPalette="gray"
+                                  >
+                                    <Icon
+                                      as={
+                                        expandedRuleIndices.has(index)
+                                          ? LuChevronUp
+                                          : LuChevronDown
+                                      }
+                                    />
+                                  </IconButton>
+                                </Table.Cell>
+                                <Table.Cell textAlign="center">
+                                  <IconButton
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleRemoveSubUrl(index)}
+                                    aria-label="삭제"
+                                    colorPalette="red"
+                                    _hover={{ borderColor: 'brand.500' }}
+                                    _focus={{
+                                      outline: 'none',
+                                      boxShadow: 'none',
+                                      borderColor: 'brand.500',
+                                    }}
+                                    _focusVisible={{
+                                      outline: 'none',
+                                      boxShadow: 'none',
+                                      borderColor: 'brand.500',
+                                    }}
+                                  >
+                                    <LuX />
+                                  </IconButton>
+                                </Table.Cell>
+                              </Table.Row>
+                              {expandedRuleIndices.has(index) && (
+                                <Table.Row>
+                                  <Table.Cell colSpan={4} py="4" px="3">
+                                    <VStack align="stretch" gap="2">
+                                      <Text fontSize="sm" fontWeight="medium">
+                                        크롤링 규칙 JSON
+                                      </Text>
+                                      <Textarea
+                                        value={
+                                          subUrl.crawl_rule_json_string ??
+                                          (subUrl.crawl_rule_json
+                                            ? JSON.stringify(
+                                                subUrl.crawl_rule_json,
+                                                null,
+                                                2
+                                              )
+                                            : '')
+                                        }
+                                        onChange={(e) =>
+                                          handleRuleJsonChange(
+                                            index,
+                                            e.target.value,
+                                            false
+                                          )
+                                        }
+                                        placeholder='{"key": "value"}'
+                                        fontSize="sm"
+                                        fontFamily="mono"
+                                        minH="200px"
+                                        resize="vertical"
+                                      />
+                                    </VStack>
+                                  </Table.Cell>
+                                </Table.Row>
+                              )}
+                            </React.Fragment>
                           ))}
                         </Table.Body>
                       </Table.Root>
