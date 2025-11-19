@@ -481,11 +481,13 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
     announcement_content = None
     announcement_summary = None
     announcement_thumbnail_url = None
+    announcement_type = None
     if post.announcement:
         announcement_title = post.announcement.title
         announcement_content = post.announcement.content_text
         announcement_summary = post.announcement.summary
         announcement_thumbnail_url = post.announcement.thumbnail_url
+        announcement_type = post.announcement.announcement_type
 
     # 첨부파일 정보 구성 (Presigned URL 생성)
     attachments = []
@@ -511,10 +513,10 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
                 )
             )
 
-    # 좋아요 여부 확인
+    # 좋아요 여부 확인 (is_liked=True인 것만 확인)
     is_liked = False
     if current_user_id and hasattr(post, 'likes'):
-        is_liked = any(like.user_id == current_user_id for like in post.likes)
+        is_liked = any(like.user_id == current_user_id and like.is_liked for like in post.likes)
 
     # 프로필 이미지 Presigned URL 생성
     profile_image_url = None
@@ -545,6 +547,7 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
         reliability_score=post.user.reliability_score,
         topic_name=post.topic.name,
         announcement_id=post.announcement_id,
+        announcement_type=announcement_type,
         announcement_title=announcement_title,
         announcement_content=announcement_content,
         announcement_summary=announcement_summary,

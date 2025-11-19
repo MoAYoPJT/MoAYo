@@ -77,6 +77,7 @@ const CommunityTopicFeedPage = () => {
   const [reliabilityScore, setReliabilityScore] = useState<number | null>(null);
   const [isReliabilityModalOpen, setIsReliabilityModalOpen] = useState(false);
   const [myPostsTotal, setMyPostsTotal] = useState<number | null>(null);
+  const [profileUrl, setProfileUrl] = useState<string | null>(null);
   const handlePostsMetaUpdate = useCallback((meta: CommunityPostsMeta) => {
     setPostsMetaSummary(meta);
   }, []);
@@ -127,6 +128,7 @@ const CommunityTopicFeedPage = () => {
   useEffect(() => {
     if (!authUser) {
       setReliabilityScore(null);
+      setProfileUrl(null);
       return;
     }
 
@@ -138,8 +140,11 @@ const CommunityTopicFeedPage = () => {
             ? profile.reliability_score
             : null
         );
+        setProfileUrl(profile.profile_url ?? null);
       } catch (error) {
         console.error('사용자 프로필 조회 실패:', error);
+        setReliabilityScore(null);
+        setProfileUrl(null);
       }
     };
 
@@ -393,7 +398,7 @@ const CommunityTopicFeedPage = () => {
                     <HStack align="center" gap={4}>
                       <Avatar.Root size="lg" bg="gray.100">
                         <Avatar.Image
-                          src={authUser?.profile_url ?? undefined}
+                          src={profileUrl ?? authUser?.profile_url ?? undefined}
                           alt={authUser?.username ?? '사용자'}
                         />
                         <Avatar.Fallback

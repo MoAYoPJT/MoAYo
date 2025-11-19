@@ -7,6 +7,7 @@ export interface AnnouncementEmbedProps {
   announcementId: number;
   announcementTitle: string;
   announcementSummary?: string | null;
+  announcementType?: 'NOTICE' | 'FESTIVAL';
   onClick?: (announcementId: number) => void;
   disableLink?: boolean; // 목록에서 사용 시 링크 비활성화
 }
@@ -15,6 +16,7 @@ const AnnouncementEmbed = ({
   announcementId,
   announcementTitle,
   announcementSummary,
+  announcementType = 'NOTICE',
   onClick,
   disableLink = false,
 }: AnnouncementEmbedProps) => {
@@ -48,9 +50,14 @@ const AnnouncementEmbed = ({
     );
   }
 
+  const routePath =
+    announcementType === 'FESTIVAL'
+      ? `/festival/${announcementId}`
+      : `/notice/${announcementId}`;
+
   return (
     <AnnouncementLink
-      to={`/notice/${announcementId}`}
+      to={routePath}
       bg="white"
       borderRadius="lg"
       borderWidth="1px"

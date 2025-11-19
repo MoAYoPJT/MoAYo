@@ -31,6 +31,7 @@ const NavBar = () => {
 
   const user = useAuthStore((s) => s.user);
   const doLogout = useAuthStore((s) => s.logout);
+  const isAdmin = useAuthStore((s) => s.isAdmin());
   const username = user?.username || null;
 
   // 지역 전역 상태
@@ -286,11 +287,7 @@ const NavBar = () => {
                           boxShadow="none"
                           _hover={{ bg: 'gray.50' }}
                           justifyContent="flex-start"
-                          color={
-                            location.pathname.startsWith('/notice')
-                              ? 'gray.800'
-                              : 'gray.700'
-                          }
+                          color="gray.900"
                           fontWeight={
                             location.pathname.startsWith('/notice')
                               ? 'bold'
@@ -310,11 +307,7 @@ const NavBar = () => {
                           boxShadow="none"
                           _hover={{ bg: 'gray.50' }}
                           justifyContent="flex-start"
-                          color={
-                            location.pathname.startsWith('/festival')
-                              ? 'gray.800'
-                              : 'gray.700'
-                          }
+                          color="gray.900"
                           fontWeight={
                             location.pathname.startsWith('/festival')
                               ? 'bold'
@@ -322,6 +315,26 @@ const NavBar = () => {
                           }
                         >
                           축제
+                        </BaseButton>
+                        <BaseButton
+                          onClick={() => {
+                            navigate('/community');
+                            setIsDrawerOpen(false);
+                          }}
+                          w="full"
+                          bg="transparent"
+                          border="none"
+                          boxShadow="none"
+                          _hover={{ bg: 'gray.50' }}
+                          justifyContent="flex-start"
+                          color="gray.900"
+                          fontWeight={
+                            location.pathname.startsWith('/community')
+                              ? 'bold'
+                              : 'medium'
+                          }
+                        >
+                          커뮤니티
                         </BaseButton>
 
                         {/* 구분선 */}
@@ -344,6 +357,8 @@ const NavBar = () => {
                               boxShadow="none"
                               _hover={{ bg: 'gray.50' }}
                               justifyContent="flex-start"
+                              color="gray.900"
+                              fontWeight="medium"
                             >
                               알림
                             </BaseButton>
@@ -358,9 +373,29 @@ const NavBar = () => {
                               boxShadow="none"
                               _hover={{ bg: 'gray.50' }}
                               justifyContent="flex-start"
+                              color="gray.900"
+                              fontWeight="medium"
                             >
                               마이페이지
                             </BaseButton>
+                            {isAdmin && (
+                              <BaseButton
+                                onClick={() => {
+                                  navigate('/admin');
+                                  setIsDrawerOpen(false);
+                                }}
+                                w="full"
+                                bg="transparent"
+                                border="none"
+                                boxShadow="none"
+                                _hover={{ bg: 'gray.50' }}
+                                justifyContent="flex-start"
+                                color="gray.900"
+                                fontWeight="medium"
+                              >
+                                관리자
+                              </BaseButton>
+                            )}
                             <BaseButton
                               onClick={() => {
                                 handleLogout();
@@ -409,6 +444,7 @@ const NavBar = () => {
               onClickMyPage={() => navigate('/mypage')}
               onClickBookmark={() => navigate('/mypage/bookmark')}
               onClickKeyword={() => navigate('/mypage/keyword')}
+              onClickAdmin={isAdmin ? () => navigate('/admin') : undefined}
               onLogout={handleLogout}
             />
           ) : (

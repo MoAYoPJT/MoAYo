@@ -55,6 +55,7 @@ const CommunityPostNewPage = ({
     id: number;
     title: string;
     summary?: string;
+    announcementType: 'NOTICE' | 'FESTIVAL';
   } | null>(null);
 
   const handleImageClick = () => {
@@ -236,6 +237,7 @@ const CommunityPostNewPage = ({
                     announcementId={selectedAnnouncement.id}
                     announcementTitle={selectedAnnouncement.title}
                     announcementSummary={selectedAnnouncement.summary}
+                    announcementType={selectedAnnouncement.announcementType}
                   />
                   <IconButton
                     aria-label="공지사항 제거"
@@ -282,7 +284,7 @@ const CommunityPostNewPage = ({
             >
               <LuPaperclip size={20} />
               <Text textStyle="body-md" color="gray.600">
-                공지사항 첨부
+                공지사항ㆍ축제 공유
               </Text>
               {selectedAnnouncement && (
                 <Text textStyle="body-sm" color="blue.500" fontWeight="600">
@@ -349,6 +351,7 @@ const CommunityPostNewPage = ({
         isOpen={isNoticeModalOpen}
         onClose={() => setIsNoticeModalOpen(false)}
         onSelect={(notice) => setSelectedAnnouncement(notice)}
+        selectedAnnouncementId={selectedAnnouncement?.id}
       />
     </ContentWrapper>
   );

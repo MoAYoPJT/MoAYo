@@ -1,4 +1,5 @@
 import { Box, Flex, Text, Image } from '@chakra-ui/react';
+import { FiArrowRight } from 'react-icons/fi';
 import type React from 'react';
 
 interface BannerFullBackgroundProps {
@@ -26,6 +27,8 @@ interface BannerFullBackgroundProps {
       };
   textColor?: string;
   labelColor?: 'black' | 'white';
+  linkTo?: string;
+  onLinkClick?: () => void;
 }
 
 export default function BannerFullBackground({
@@ -39,6 +42,8 @@ export default function BannerFullBackground({
   minHeight = { base: '320px', md: '400px' },
   textColor = 'white',
   labelColor,
+  linkTo,
+  onLinkClick,
 }: BannerFullBackgroundProps) {
   return (
     <Box
@@ -165,6 +170,30 @@ export default function BannerFullBackground({
           >
             {description}
           </Text>
+          {(linkTo || onLinkClick) && (
+            <Flex
+              align="center"
+              gap={2}
+              mt={labelColor ? 6 : 5}
+              cursor="pointer"
+              onClick={onLinkClick}
+              _hover={{ opacity: 0.8 }}
+              transition="opacity 0.2s"
+            >
+              <Text
+                fontSize={{ base: 'sm', md: 'md' }}
+                fontWeight="600"
+                color={textColor}
+              >
+                바로가기
+              </Text>
+              <Box
+                as={FiArrowRight}
+                fontSize={{ base: '16px', md: '18px' }}
+                color={textColor}
+              />
+            </Flex>
+          )}
         </Box>
       </Flex>
     </Box>
