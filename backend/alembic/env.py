@@ -29,7 +29,7 @@ config.set_section_option(section, "DB_NAME", os.getenv('POSTGRES_NAME'))
 
 # add your model's MetaData object here
 # for 'autogenerate' support
-from src.database import Base
+from src.db.base import Base
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,

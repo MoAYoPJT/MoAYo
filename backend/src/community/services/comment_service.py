@@ -209,9 +209,10 @@ async def _build_comment_response(comment: Comment, user_id: Optional[int] = Non
         replies.append(await _build_comment_response(reply, user_id))
 
     # 좋아요 여부 확인
+    # 좋아요 여부 확인 (is_liked=True인 것만 확인)
     is_liked = False
     if user_id and hasattr(comment, 'likes'):
-        is_liked = any(like.user_id == user_id for like in comment.likes)
+        is_liked = any(like.user_id == user_id and like.is_liked for like in comment.likes)
 
     # 프로필 이미지 Presigned URL 생성
     profile_image_url = None

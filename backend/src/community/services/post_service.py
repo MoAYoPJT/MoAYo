@@ -513,10 +513,10 @@ async def _build_post_response(post: Post, current_user_id: Optional[int] = None
                 )
             )
 
-    # 좋아요 여부 확인
+    # 좋아요 여부 확인 (is_liked=True인 것만 확인)
     is_liked = False
     if current_user_id and hasattr(post, 'likes'):
-        is_liked = any(like.user_id == current_user_id for like in post.likes)
+        is_liked = any(like.user_id == current_user_id and like.is_liked for like in post.likes)
 
     # 프로필 이미지 Presigned URL 생성
     profile_image_url = None
