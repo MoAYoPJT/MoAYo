@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 # 신뢰도 점수 증가 기준 (좋아요 수)
-RELIABILITY_MILESTONES = [1, 2, 100, 500, 1000]
+RELIABILITY_MILESTONES = [5, 10, 100, 500, 1000]
 
 
 async def update_reliability_score_for_likes(
