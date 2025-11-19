@@ -217,7 +217,8 @@ async def get_crawling_site_id(
 
 async def save_crawling_results_to_db(
     db: AsyncSession,
-    json_file_path: Optional[str] = None
+    json_file_path: Optional[str] = None,
+    job_logger = None
 ) -> Dict:
     """
     크롤링 결과 JSON 파일을 읽어서 DB에 저장합니다.
@@ -388,6 +389,10 @@ async def save_crawling_results_to_db(
 
             db.add(announcement)
             await db.flush()  # ID 생성
+            
+            # 로그 기록 (job_logger가 있으면)
+            if job_logger:
+                await job_logger.log("INFO", f"공지사항 저장: {title[:50]}... (status=PENDING, id={announcement.id})")
 
             # Attachment 객체 생성
             if attachments and isinstance(attachments, list):
