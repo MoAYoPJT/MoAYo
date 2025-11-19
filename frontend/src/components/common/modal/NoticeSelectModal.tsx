@@ -100,7 +100,7 @@ const NoticeSelectModal = ({
           announcement_type: selectedTab as 'NOTICE' | 'FESTIVAL', // 타입 명시
           find: submittedKeyword || undefined,
           search_type: 'title_content',
-          sort_by: selectedTab === 'FESTIVAL' ? sortBy : 'recent',
+          sort_by: sortBy,
         });
 
         setTotalCount(response.meta.total);
@@ -268,21 +268,19 @@ const NoticeSelectModal = ({
                   locationWidth={{ base: '50%', md: '240px' }}
                 />
 
-                {/* 정렬 옵션 (축제 탭일 때만) */}
-                {selectedTab === 'FESTIVAL' && (
-                  <ListHeader
-                    totalCount={totalCount}
-                    sortOptions={SORT_OPTIONS}
-                    sortBy={sortBy}
-                    onSortChange={(newSort) => {
-                      const newSortValue =
-                        (newSort as 'popular' | 'recent') ?? 'recent';
-                      setSortBy(newSortValue);
-                      setCurrentPage(1);
-                    }}
-                    py={2}
-                  />
-                )}
+                {/* 정렬 옵션 */}
+                <ListHeader
+                  totalCount={totalCount}
+                  sortOptions={SORT_OPTIONS}
+                  sortBy={sortBy}
+                  onSortChange={(newSort) => {
+                    const newSortValue =
+                      (newSort as 'popular' | 'recent') ?? 'recent';
+                    setSortBy(newSortValue);
+                    setCurrentPage(1);
+                  }}
+                  py={2}
+                />
 
                 {/* 로딩 상태 */}
                 {isLoading && (
