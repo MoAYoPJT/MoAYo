@@ -219,6 +219,12 @@ const CommunityListPage = () => {
         const data = await getMyCommunityTopics();
         setMyTopics(data);
       } catch (error) {
+        // 로그인 상태가 아니면 에러 메시지 설정하지 않음
+        if (!authUser) {
+          setMyTopics([]);
+          setMyTopicsError(null);
+          return;
+        }
         console.error('나의 토픽 조회 실패:', error);
         setMyTopics([]);
         setMyTopicsError('관심 토픽 정보를 불러오지 못했습니다.');
