@@ -43,7 +43,7 @@ export interface CrawlingSiteUpsertItem {
 export interface SiteCreateRequest {
   name: string;
   base_url: string;
-  region_code?: string | null;
+  region_name?: string | null;
   crawl_rule_json?: Record<string, any> | null;
   crawling_sites?: CrawlingSiteCreateItem[] | null;
 }
@@ -55,7 +55,7 @@ export interface SiteCreateRequest {
 export interface SiteUpdateRequest {
   name?: string | null;
   base_url?: string | null;
-  region_code?: string | null;
+  region_name?: string | null;
   crawl_rule_json?: Record<string, any> | null;
   crawling_sites?: CrawlingSiteUpsertItem[] | null;
 }

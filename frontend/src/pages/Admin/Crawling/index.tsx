@@ -22,11 +22,15 @@ import {
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import Modal from '@/components/common/modal/Modal';
 import CommonPagination from '@/components/common/pagination/Pagination';
+import Dropdown, {
+  type DropdownOption,
+} from '@/components/common/dropdown/Dropdown';
 import { toaster } from '@/components/ui/toaster';
 import {
   getSites,
   createSite,
   updateSite,
+  deleteSite,
   triggerManualCrawling,
   type SiteCreateRequest,
   type SiteUpdateRequest,
@@ -43,6 +47,27 @@ import {
   LuChevronUp,
   LuPlay,
 } from 'react-icons/lu';
+
+// 지역 목록 상수
+const REGION_OPTIONS: DropdownOption[] = [
+  { label: '서울특별시', value: '서울특별시' },
+  { label: '부산광역시', value: '부산광역시' },
+  { label: '대구광역시', value: '대구광역시' },
+  { label: '인천광역시', value: '인천광역시' },
+  { label: '광주광역시', value: '광주광역시' },
+  { label: '대전광역시', value: '대전광역시' },
+  { label: '울산광역시', value: '울산광역시' },
+  { label: '세종특별자치시', value: '세종특별자치시' },
+  { label: '경기도', value: '경기도' },
+  { label: '강원특별자치도', value: '강원특별자치도' },
+  { label: '충청북도', value: '충청북도' },
+  { label: '충청남도', value: '충청남도' },
+  { label: '전북특별자치도', value: '전북특별자치도' },
+  { label: '전라남도', value: '전라남도' },
+  { label: '경상북도', value: '경상북도' },
+  { label: '경상남도', value: '경상남도' },
+  { label: '제주특별자치도', value: '제주특별자치도' },
+];
 
 interface SubUrl {
   id?: number;
@@ -77,6 +102,7 @@ const CrawlingPage = () => {
     site_name: '',
     site_url: '',
     site_description: '',
+    region_name: '서울특별시',
   });
   const [subUrls, setSubUrls] = useState<SubUrl[]>([]);
   const [detailSubUrls, setDetailSubUrls] = useState<SubUrl[]>([]);
@@ -250,7 +276,7 @@ const CrawlingPage = () => {
         const updateData: SiteUpdateRequest = {
           name: formData.site_name.trim(),
           base_url: formData.site_url.trim(),
-          region_code: null,
+          region_name: formData.region_name,
           crawl_rule_json: null,
           crawling_sites:
             subUrls.length > 0
@@ -284,7 +310,7 @@ const CrawlingPage = () => {
       const requestData: SiteCreateRequest = {
         name: formData.site_name.trim(),
         base_url: formData.site_url.trim(),
-        region_code: 'SEOUL', // 임의로 설정
+        region_name: formData.region_name,
         crawl_rule_json: null,
         crawling_sites:
           subUrls.length > 0
@@ -336,7 +362,12 @@ const CrawlingPage = () => {
   const handleCloseModal = () => {
     setShowAddModal(false);
     setEditingSite(null);
-    setFormData({ site_name: '', site_url: '', site_description: '' });
+    setFormData({
+      site_name: '',
+      site_url: '',
+      site_description: '',
+      region_name: '서울특별시',
+    });
     setSubUrls([]);
   };
 
@@ -371,7 +402,7 @@ const CrawlingPage = () => {
       const updateData: SiteUpdateRequest = {
         name: selectedSite.site_name,
         base_url: editingSiteUrl.trim(),
-        region_code: null,
+        region_name: '서울특별시', // 상세보기 모달에서는 변경 불가
         crawl_rule_json: null,
         crawling_sites:
           detailSubUrls.length > 0
@@ -546,6 +577,45 @@ const CrawlingPage = () => {
     }
   };
 
+  const handleDeleteSites = async () => {
+    if (selectedSiteIds.length === 0) return;
+
+    if (
+      !confirm(
+        `선택한 ${selectedSiteIds.length}개의 사이트를 삭제하시겠습니까?`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      // 선택된 사이트들 삭제 (병렬 처리)
+      await Promise.all(selectedSiteIds.map((id) => deleteSite(Number(id))));
+
+      toaster.create({
+        title: '삭제 완료',
+        description: `${selectedSiteIds.length}개의 사이트가 삭제되었습니다.`,
+        type: 'success',
+        meta: { closable: true },
+      });
+
+      // 선택 초기화
+      setSelectedSiteIds([]);
+      setSelectedAll(false);
+
+      // 목록 새로고침
+      await loadSites();
+    } catch (error) {
+      console.error('사이트 삭제 오류:', error);
+      toaster.create({
+        title: '삭제 실패',
+        description: '사이트 삭제 중 오류가 발생했습니다.',
+        type: 'error',
+        meta: { closable: true },
+      });
+    }
+  };
+
   const handleRemoveSubUrl = (index: number) => {
     setSubUrls(subUrls.filter((_, i) => i !== index));
   };
@@ -648,7 +718,12 @@ const CrawlingPage = () => {
             <BaseButton
               onClick={() => {
                 // 폼 초기화
-                setFormData({ site_name: '', site_url: '', site_description: '' });
+                setFormData({
+                  site_name: '',
+                  site_url: '',
+                  site_description: '',
+                  region_name: '서울특별시',
+                });
                 setSubUrls([]);
                 setEditingSite(null);
                 setShowAddModal(true);
@@ -696,11 +771,7 @@ const CrawlingPage = () => {
                   ? 'pointer'
                   : 'not-allowed'
               }
-              onClick={() => {
-                if (selectedSiteIds.length > 0 || selectedAll) {
-                  // 삭제 로직
-                }
-              }}
+              onClick={handleDeleteSites}
             >
               삭제
             </Text>
@@ -1324,6 +1395,28 @@ const CrawlingPage = () => {
                     flex="1"
                   />
                 </HStack>
+              </Box>
+
+              {/* 지역 선택 */}
+              <Box w="full">
+                <Text fontSize="sm" fontWeight="medium" mb="1.5">
+                  지역{' '}
+                  <Text as="span" color="red.500">
+                    *
+                  </Text>
+                </Text>
+                <Dropdown
+                  options={REGION_OPTIONS}
+                  value={[formData.region_name]}
+                  onValueChange={(details) =>
+                    setFormData({
+                      ...formData,
+                      region_name: details.value[0] || '서울특별시',
+                    })
+                  }
+                  fullWidth
+                  size="sm"
+                />
               </Box>
 
               {/* 사이트 URL */}
