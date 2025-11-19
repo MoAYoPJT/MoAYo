@@ -340,3 +340,29 @@ export interface DashboardStatsResponse {
 export const getDashboardStats = async (): Promise<DashboardStatsResponse> => {
   return getRequest<DashboardStatsResponse>('/admin/dashboard');
 };
+
+// ===== 수동 크롤링 API =====
+
+/**
+ * 수동 크롤링 결과 타입
+ */
+export interface ManualCrawlingResponse {
+  success: boolean;
+  message: string;
+  list_items?: number;
+  detail_items?: number;
+  sites?: string[];
+  error?: string;
+}
+
+/**
+ * 특정 사이트의 수동 크롤링 실행
+ *
+ * @param siteId - 크롤링할 사이트 ID
+ * @returns Promise<ManualCrawlingResponse> - 크롤링 결과
+ */
+export const triggerManualCrawling = async (
+  siteId: number
+): Promise<ManualCrawlingResponse> => {
+  return postRequest<ManualCrawlingResponse, {}>(`/admin/site/${siteId}/crawl`, {});
+};

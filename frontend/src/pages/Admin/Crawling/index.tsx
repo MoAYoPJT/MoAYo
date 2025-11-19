@@ -23,7 +23,7 @@ import BaseButton from '@/components/common/basebutton/BaseButton';
 import Modal from '@/components/common/modal/Modal';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { toaster } from '@/components/ui/toaster';
-import { getSites, createSite, type SiteCreateRequest } from '@/api/crawling';
+import { getSites, createSite, triggerManualCrawling, type SiteCreateRequest } from '@/api/crawling';
 import { useAuthStore } from '@/stores/authStore';
 import {
   LuPlus,
@@ -34,6 +34,7 @@ import {
   LuSearch,
   LuChevronDown,
   LuChevronUp,
+  LuPlay,
 } from 'react-icons/lu';
 
 interface SubUrl {
@@ -89,6 +90,7 @@ const CrawlingPage = () => {
   const [selectedAll, setSelectedAll] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
+  const [crawlingSiteIds, setCrawlingSiteIds] = useState<Set<string>>(new Set());
 
   const loadSites = useCallback(async () => {
     setLoading(true);
@@ -427,7 +429,7 @@ const CrawlingPage = () => {
   ) => {
     const urls = isDetail ? detailSubUrls : subUrls;
     const setUrls = isDetail ? setDetailSubUrls : setSubUrls;
-    
+
     const updated = [...urls];
     // 입력 중에는 항상 문자열로 저장
     updated[index].crawl_rule_json_string = value;
@@ -457,6 +459,46 @@ const CrawlingPage = () => {
 
   const handleAddSubUrl = () => {
     setSubUrls([...subUrls, { name: '', url: '', crawl_rule_json: null }]);
+  };
+
+  const handleManualCrawl = async (siteId: string) => {
+    setCrawlingSiteIds((prev) => new Set(prev).add(siteId));
+    
+    try {
+      const result = await triggerManualCrawling(Number(siteId));
+      
+      if (result.success) {
+        toaster.create({
+          title: '크롤링 완료',
+          description: result.message || `${result.list_items || 0}개의 항목을 수집했습니다.`,
+          type: 'success',
+          meta: { closable: true },
+        });
+        // 목록 새로고침
+        await loadSites();
+      } else {
+        toaster.create({
+          title: '크롤링 실패',
+          description: result.message || result.error || '크롤링 중 오류가 발생했습니다.',
+          type: 'error',
+          meta: { closable: true },
+        });
+      }
+    } catch (error) {
+      console.error('수동 크롤링 오류:', error);
+      toaster.create({
+        title: '크롤링 실패',
+        description: '크롤링 중 오류가 발생했습니다.',
+        type: 'error',
+        meta: { closable: true },
+      });
+    } finally {
+      setCrawlingSiteIds((prev) => {
+        const next = new Set(prev);
+        next.delete(siteId);
+        return next;
+      });
+    }
   };
 
   const handleRemoveSubUrl = (index: number) => {
@@ -639,14 +681,17 @@ const CrawlingPage = () => {
                       w={{ base: '8%', md: '5%' }}
                       textAlign="center"
                     ></Table.ColumnHeader>
-                    <Table.ColumnHeader w={{ base: '25%', md: '20%' }}>
+                    <Table.ColumnHeader w={{ base: '20%', md: '17%' }}>
                       사이트 이름
                     </Table.ColumnHeader>
-                    <Table.ColumnHeader w={{ base: '35%', md: '30%' }}>
+                    <Table.ColumnHeader w={{ base: '30%', md: '25%' }}>
                       사이트 주소
                     </Table.ColumnHeader>
-                    <Table.ColumnHeader w={{ base: '32%', md: '45%' }}>
+                    <Table.ColumnHeader w={{ base: '27%', md: '38%' }}>
                       크롤링 대상 URL
+                    </Table.ColumnHeader>
+                    <Table.ColumnHeader w={{ base: '15%', md: '15%' }} textAlign="center">
+                      수동 크롤링
                     </Table.ColumnHeader>
                   </Table.Row>
                 </Table.Header>
@@ -739,6 +784,22 @@ const CrawlingPage = () => {
                             -
                           </Text>
                         )}
+                      </Table.Cell>
+                      <Table.Cell textAlign="center" onClick={(e) => e.stopPropagation()}>
+                        <IconButton
+                          aria-label="수동 크롤링 실행"
+                          size="sm"
+                          variant="ghost"
+                          colorPalette="green"
+                          onClick={() => handleManualCrawl(site.id)}
+                          disabled={crawlingSiteIds.has(site.id)}
+                        >
+                          {crawlingSiteIds.has(site.id) ? (
+                            <Spinner size="sm" />
+                          ) : (
+                            <Icon as={LuPlay} />
+                          )}
+                        </IconButton>
                       </Table.Cell>
                     </Table.Row>
                   ))}
