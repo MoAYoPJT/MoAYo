@@ -112,3 +112,45 @@ button:focus-visible {
 .swiper-slide-thumb-active {
   border-color: #ff6600 !important;
 }
+
+/* 키워드 섹션 무한 스크롤 애니메이션 */
+@keyframes scrollLeft {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-33.333%);
+  }
+}
+
+@keyframes scrollRight {
+  0% {
+    transform: translateX(-33.333%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.keyword-scroll-left {
+  animation: scrollLeft 40s linear infinite;
+}
+
+.keyword-scroll-right {
+  animation: scrollRight 40s linear infinite;
+}
+
+/* 키워드 섹션 이미지 떠다니는 애니메이션 */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-20px);
+  }
+}
+
+.keyword-image-float {
+  animation: float 3s ease-in-out infinite;
+}

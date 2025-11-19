@@ -7,9 +7,10 @@ interface MyTopicListProps {
   topics: CommunityTopicResponse[];
   textColor?: string;
   subTextColor?: string;
+  justify?: 'flex-start' | 'center' | 'flex-end';
 }
 
-const MyTopicList = ({ topics, textColor = 'gray.700', subTextColor = 'gray.500' }: MyTopicListProps) => {
+const MyTopicList = ({ topics, textColor = 'gray.700', subTextColor = 'gray.500', justify = 'flex-start' }: MyTopicListProps) => {
   if (topics.length === 0) {
     return null;
   }
@@ -19,7 +20,7 @@ const MyTopicList = ({ topics, textColor = 'gray.700', subTextColor = 'gray.500'
       <Wrap
         columnGap={{ base: '40px', md: '60px' }}
         rowGap={{ base: '36px', md: '48px' }}
-        justify="center"
+        justify={justify}
       >
         {topics.map((topic) => (
           <WrapItem key={topic.id}>

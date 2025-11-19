@@ -27,6 +27,7 @@ import { getMainData, type MainItem } from '@/mocks/api';
 import { useRegionStore } from '@/stores/regionStore';
 import { formatDate, formatFestivalPeriod } from '@/utils/dateUtils';
 import CommunitySection from '@/components/features/main/CommunitySection';
+import KeywordSection from '@/components/features/main/KeywordSection';
 
 const heroSlides = [
   {
@@ -607,6 +608,9 @@ const MainPage = () => {
 
       {/* 커뮤니티 섹션 */}
       <CommunitySection />
+
+      {/* 키워드 섹션 */}
+      <KeywordSection />
     </Box>
   );
 };
