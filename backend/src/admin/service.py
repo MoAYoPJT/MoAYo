@@ -516,12 +516,13 @@ async def trigger_manual_crawling(db: AsyncSession, site_id: int) -> dict:
     
     Args:
         db: 데이터베이스 세션
-        site_id: 크롤링할 사이트 ID
+        site_id: 크롤링할 사이트 ID (source_site의 ID)
         
     Returns:
         크롤링 결과 딕셔너리
     """
-    from ..crawling.service import run_crawling_test
+    from sqlalchemy import select
+    from ..admin.models import CrawlingSite
     
     # 사이트 정보 조회
     site = await get_site_by_id(db, site_id)
@@ -533,13 +534,50 @@ async def trigger_manual_crawling(db: AsyncSession, site_id: int) -> dict:
     
     logger.info(f"수동 크롤링 실행: site_id={site_id}, name={site.name}")
     
-    # 크롤링 실행 (최대 5개 항목)
-    result = await run_crawling_test(
-        db=db,
-        max_items_per_office=5,
-        office_names=[site.name],
-        auto_save_to_db=True
+    # 해당 source_site에 속한 crawling_sites 조회 (카테고리 확인용)
+    stmt = select(CrawlingSite).where(
+        CrawlingSite.site_id == site_id,
+        CrawlingSite.is_active == True
     )
+    result = await db.execute(stmt)
+    crawling_sites = result.scalars().all()
+    
+    if not crawling_sites:
+        return {
+            "success": False,
+            "message": f"활성화된 크롤링 사이트가 없습니다."
+        }
+    
+    # 첫 번째 크롤링 사이트의 카테고리 확인
+    category = crawling_sites[0].category
+    
+    # 카테고리에 따라 다른 크롤링 함수 호출
+    if category == 'FESTIVAL':
+        # 축제 크롤링 - 특정 지역만
+        from ..crawling.scheduler_service import crawl_single_region_festival
+        
+        # 첫 번째 crawling_site의 ID를 사용 (FESTIVAL은 보통 지역별로 1개씩)
+        crawling_site_id = crawling_sites[0].id
+        region_name = site.region_name
+        
+        logger.info(f"축제 크롤링 실행: {site.name} (지역: {region_name})")
+        result = await crawl_single_region_festival(
+            db=db,
+            region_name=region_name,
+            crawling_site_id=crawling_site_id,
+            max_pages=1  # 빠른 실행을 위해 1페이지만
+        )
+        
+    else:  # NOTICE
+        # 공지사항 크롤링
+        from ..crawling.service import run_crawling_test
+        
+        result = await run_crawling_test(
+            db=db,
+            max_items_per_office=5,
+            office_names=[site.name],
+            auto_save_to_db=True
+        )
     
     logger.info(f"수동 크롤링 완료: site_id={site_id}, success={result.get('success')}")
     return result

@@ -324,6 +324,164 @@ async def _save_festival_to_db(
     return "saved"
 
 
+async def crawl_single_region_festival(
+    db: AsyncSession,
+    region_name: str,
+    crawling_site_id: int,
+    max_pages: int = 1
+) -> Dict:
+    """
+    특정 지역의 축제만 크롤링
+    
+    Args:
+        db: 데이터베이스 세션
+        region_name: 지역명 (예: '서울특별시')
+        crawling_site_id: 해당 지역의 crawling_site ID
+        max_pages: 크롤링할 페이지 수 (기본: 1)
+        
+    Returns:
+        크롤링 결과 딕셔너리
+    """
+    from .festival_crawler import FestivalCrawler
+    from .job_logger import CrawlJobLogger
+    
+    try:
+        start_time = time.time()
+        
+        # 크롤러 초기화
+        crawler = FestivalCrawler()
+        
+        # 작업 시작
+        region_job_logger = CrawlJobLogger(db, crawling_site_id=crawling_site_id)
+        await region_job_logger.start_job()
+        await region_job_logger.log("INFO", f"[축제] {region_name} 지역 크롤링 시작")
+        
+        # 지역 코드 변환
+        region_code = _get_region_code(region_name)
+        
+        if not region_code:
+            logger.warning(f"[축제] 지역 코드 변환 실패: {region_name}, 전체 검색으로 진행")
+            region_code = ''  # 전체 검색
+        
+        # API로 해당 지역 축제 목록 가져오기
+        festivals = crawler.crawl_festivals(
+            search_type='A',  # 축제일순 (시간순)
+            search_date='',   # 전체 (개최중, 개최예정, 종료 모두 포함)
+            search_area=region_code,  # 지역 필터
+            max_pages=max_pages
+        )
+        
+        if not festivals:
+            await region_job_logger.log("INFO", f"[축제] {region_name} 지역: 축제 없음")
+            await region_job_logger.finish_job(status="success", announcements_added=0)
+            await db.commit()
+            return {
+                "success": True,
+                "message": f"{region_name} 지역에 축제가 없습니다.",
+                "region": region_name,
+                "list_items": 0,
+                "saved": 0,
+                "skipped": 0,
+                "errors": 0
+            }
+        
+        await region_job_logger.log("INFO", f"[축제] {region_name} 지역: {len(festivals)}개 축제 목록 수집")
+        
+        # 각 축제의 상세 정보 크롤링 및 DB 저장
+        region_saved = 0
+        region_skipped = 0
+        region_error = 0
+        
+        for i, festival in enumerate(festivals, 1):
+            try:
+                fstvl_cntnts_id = festival.get('fstvlCntntsId')
+                if not fstvl_cntnts_id:
+                    continue
+                
+                # 상세 정보 크롤링
+                detail = crawler.crawl_festival_detail(fstvl_cntnts_id)
+                if not detail:
+                    continue
+                
+                # 목록 정보와 상세 정보 병합
+                merged = {**festival, **detail}
+                
+                # 바로 DB 저장 (crawling_site_id는 이미 매칭됨)
+                result = await _save_festival_to_db(db, merged, crawling_site_id)
+                
+                if result == "saved":
+                    region_saved += 1
+                elif result == "skipped":
+                    region_skipped += 1
+                else:
+                    region_error += 1
+                    
+            except Exception as e:
+                error_msg = str(e)
+                festival_name = festival.get('cntntsNm', 'Unknown')
+                
+                # UNIQUE 제약조건 위반은 중복으로 처리
+                if "duplicate key value violates unique constraint" in error_msg or "UniqueViolationError" in error_msg:
+                    logger.debug(f"[축제] 중복 저장 시도 (UNIQUE 제약): {festival_name}")
+                    region_skipped += 1
+                    # 세션 rollback 후 계속 진행
+                    try:
+                        await db.rollback()
+                    except:
+                        pass
+                else:
+                    error_msg_full = f"[축제] 상세 크롤링/저장 실패: {festival_name}, {e}"
+                    logger.error(error_msg_full)
+                    await region_job_logger.log("ERROR", error_msg_full)
+                    region_error += 1
+                    # 에러 발생 시 세션 rollback 후 계속 진행
+                    try:
+                        await db.rollback()
+                    except:
+                        pass
+                continue
+        
+        # 지역별 작업 완료
+        await region_job_logger.log("INFO", f"[축제] {region_name} 지역 크롤링 완료: {len(festivals)}개 수집")
+        await region_job_logger.log("INFO", f"[축제] DB 저장 완료: {region_saved}개 저장, {region_skipped}개 중복, {region_error}개 오류")
+        await region_job_logger.finish_job(
+            status="success",
+            announcements_added=region_saved
+        )
+        await db.commit()
+        
+        elapsed = time.time() - start_time
+        
+        return {
+            "success": True,
+            "message": f"{region_name} 축제 크롤링 완료",
+            "region": region_name,
+            "list_items": len(festivals),
+            "saved": region_saved,
+            "skipped": region_skipped,
+            "errors": region_error,
+            "elapsed_time": f"{elapsed:.2f}초"
+        }
+        
+    except Exception as e:
+        error_msg = f"[축제] {region_name} 지역 크롤링/저장 중 오류: {e}"
+        logger.error(error_msg, exc_info=True)
+        if 'region_job_logger' in locals():
+            try:
+                await region_job_logger.log("ERROR", error_msg)
+                await region_job_logger.finish_job(status="failed", error_message=str(e))
+                await db.commit()
+            except:
+                pass
+        
+        return {
+            "success": False,
+            "message": error_msg,
+            "region": region_name,
+            "error": str(e)
+        }
+
+
 async def crawl_all_festivals_integrated(
     db: AsyncSession
 ) -> Dict:
