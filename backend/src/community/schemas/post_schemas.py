@@ -93,6 +93,7 @@ class PostResponse(BaseModel):
 
     # 공지사항 정보
     announcement_id: Optional[int] = Field(None, description="연결된 공지사항 ID")
+    announcement_type: Optional[str] = Field(None, description="공지사항 유형 (NOTICE: 공지사항, FESTIVAL: 축제)")
     announcement_title: Optional[str] = Field(None, description="공지사항 제목")
     announcement_content: Optional[str] = Field(None, description="공지사항 내용")
     announcement_summary: Optional[str] = Field(None, description="공지사항 요약")
