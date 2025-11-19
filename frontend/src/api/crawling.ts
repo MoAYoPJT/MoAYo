@@ -10,6 +10,7 @@ export interface CrawlingSiteResponse {
   crawlsite_name: string;
   crawlsite_url: string;
   is_active: boolean;
+  crawl_rule_json?: Record<string, any> | null;
   created_at: string;
   updated_at: string;
 }
@@ -21,6 +22,7 @@ export interface CrawlingSiteCreateItem {
   crawlsite_name: string;
   crawlsite_url: string;
   is_active?: boolean;
+  crawl_rule_json?: Record<string, any> | null;
 }
 
 /**
@@ -31,6 +33,7 @@ export interface CrawlingSiteUpsertItem {
   crawlsite_name: string;
   crawlsite_url: string;
   is_active?: boolean;
+  crawl_rule_json?: Record<string, any> | null;
 }
 
 /**
@@ -40,7 +43,7 @@ export interface CrawlingSiteUpsertItem {
 export interface SiteCreateRequest {
   name: string;
   base_url: string;
-  region_code?: string | null;
+  region_name?: string | null;
   crawl_rule_json?: Record<string, any> | null;
   crawling_sites?: CrawlingSiteCreateItem[] | null;
 }
@@ -52,7 +55,7 @@ export interface SiteCreateRequest {
 export interface SiteUpdateRequest {
   name?: string | null;
   base_url?: string | null;
-  region_code?: string | null;
+  region_name?: string | null;
   crawl_rule_json?: Record<string, any> | null;
   crawling_sites?: CrawlingSiteUpsertItem[] | null;
 }
@@ -336,4 +339,30 @@ export interface DashboardStatsResponse {
  */
 export const getDashboardStats = async (): Promise<DashboardStatsResponse> => {
   return getRequest<DashboardStatsResponse>('/admin/dashboard');
+};
+
+// ===== 수동 크롤링 API =====
+
+/**
+ * 수동 크롤링 결과 타입
+ */
+export interface ManualCrawlingResponse {
+  success: boolean;
+  message: string;
+  list_items?: number;
+  detail_items?: number;
+  sites?: string[];
+  error?: string;
+}
+
+/**
+ * 특정 사이트의 수동 크롤링 실행
+ *
+ * @param siteId - 크롤링할 사이트 ID
+ * @returns Promise<ManualCrawlingResponse> - 크롤링 결과
+ */
+export const triggerManualCrawling = async (
+  siteId: number
+): Promise<ManualCrawlingResponse> => {
+  return postRequest<ManualCrawlingResponse, {}>(`/admin/site/${siteId}/crawl`, {});
 };

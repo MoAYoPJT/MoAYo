@@ -510,6 +510,41 @@ async def get_crawl_logs(
     return logs, total, site_name_map
 
 
+async def trigger_manual_crawling(db: AsyncSession, site_id: int) -> dict:
+    """
+    특정 사이트의 수동 크롤링을 실행합니다.
+    
+    Args:
+        db: 데이터베이스 세션
+        site_id: 크롤링할 사이트 ID
+        
+    Returns:
+        크롤링 결과 딕셔너리
+    """
+    from ..crawling.service import run_crawling_test
+    
+    # 사이트 정보 조회
+    site = await get_site_by_id(db, site_id)
+    if not site:
+        return {
+            "success": False,
+            "message": f"ID {site_id}인 사이트를 찾을 수 없습니다."
+        }
+    
+    logger.info(f"수동 크롤링 실행: site_id={site_id}, name={site.name}")
+    
+    # 크롤링 실행 (최대 5개 항목)
+    result = await run_crawling_test(
+        db=db,
+        max_items_per_office=5,
+        office_names=[site.name],
+        auto_save_to_db=True
+    )
+    
+    logger.info(f"수동 크롤링 완료: site_id={site_id}, success={result.get('success')}")
+    return result
+
+
 async def get_dashboard_stats(db: AsyncSession) -> schemas.DashboardStatsResponse:
     """
     관리자 대시보드 통계 조회

@@ -279,6 +279,42 @@ async def update_crawling_schedules(
     return schemas.CrawlingScheduleListResponse(schedules=updated)
 
 
+@router.post(
+    "/site/{site_id}/crawl",
+    status_code=status.HTTP_200_OK,
+    summary="수동 크롤링 실행",
+)
+async def trigger_manual_crawling(
+    site_id: int,
+    db: AsyncSession = Depends(get_db),
+    admin_user: User = Depends(get_admin_user),
+):
+    """
+    **역할**: 특정 사이트의 수동 크롤링을 즉시 실행합니다.\n
+    **사용처**: 관리자가 특정 사이트의 데이터를 즉시 수집하고 싶을 때 사용됩니다.\n
+    **권한**: 관리자 전용\n
+
+    **Args**:
+    - `site_id` (int): 크롤링할 사이트 ID
+
+    **Returns**:
+    - 크롤링 결과 딕셔너리
+      - `success` (bool): 성공 여부
+      - `message` (str): 결과 메시지
+      - `list_items` (Optional[int]): 수집한 항목 수
+      - `sites` (Optional[List[str]]): 크롤링한 사이트 목록
+
+    **Raises**:
+    - `HTTPException` (403): 관리자 권한이 없는 경우
+    - `HTTPException` (404): 사이트를 찾을 수 없는 경우
+    - `HTTPException` (500): 크롤링 실행 중 오류 발생 시
+    """
+    logger.info(f"수동 크롤링 API 호출: admin_user={admin_user.username}, site_id={site_id}")
+    result = await service.trigger_manual_crawling(db, site_id)
+    logger.info(f"수동 크롤링 API 완료: site_id={site_id}, success={result.get('success')}")
+    return result
+
+
 @router.get(
     "/crawl-logs",
     response_model=schemas.CrawlLogListResponse,
