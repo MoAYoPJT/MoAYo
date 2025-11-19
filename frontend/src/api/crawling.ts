@@ -287,9 +287,12 @@ export interface CrawlingScheduleUpdateRequest {
  *
  * @returns Promise<CrawlingScheduleListResponse> - 크롤링 스케줄 목록
  */
-export const getCrawlingSchedules = async (): Promise<CrawlingScheduleListResponse> => {
-  return getRequest<CrawlingScheduleListResponse>('/admin/crawling/schedules');
-};
+export const getCrawlingSchedules =
+  async (): Promise<CrawlingScheduleListResponse> => {
+    return getRequest<CrawlingScheduleListResponse>(
+      '/admin/crawling/schedules'
+    );
+  };
 
 /**
  * 크롤링 스케줄 업데이트
@@ -300,8 +303,37 @@ export const getCrawlingSchedules = async (): Promise<CrawlingScheduleListRespon
 export const updateCrawlingSchedules = async (
   data: CrawlingScheduleUpdateRequest
 ): Promise<CrawlingScheduleListResponse> => {
-  return putRequest<CrawlingScheduleListResponse, CrawlingScheduleUpdateRequest>(
-    '/admin/crawling/schedules',
-    data
-  );
+  return putRequest<
+    CrawlingScheduleListResponse,
+    CrawlingScheduleUpdateRequest
+  >('/admin/crawling/schedules', data);
+};
+
+// ===== 관리자 대시보드 통계 API =====
+
+/**
+ * 대시보드 통계 응답 타입
+ */
+export interface DashboardStatsResponse {
+  total_sites: number;
+  next_schedule: {
+    region_pattern: string;
+    hour: number;
+    minute: number;
+  } | null;
+  latest_crawl_log: {
+    created_at: string;
+    crawling_site_name: string | null;
+    status: string | null;
+    level: string | null;
+  } | null;
+}
+
+/**
+ * 관리자 대시보드 통계 조회
+ *
+ * @returns Promise<DashboardStatsResponse> - 대시보드 통계 정보
+ */
+export const getDashboardStats = async (): Promise<DashboardStatsResponse> => {
+  return getRequest<DashboardStatsResponse>('/admin/dashboard');
 };
