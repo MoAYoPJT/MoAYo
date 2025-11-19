@@ -1,8 +1,15 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 // 주석 처리된 원래 배너 코드에서 Tag, Image, Autoplay를 사용 (되돌릴 때 필요)
 
-
-import { Box, Text, IconButton, Flex, Stack, Skeleton, Image } from '@chakra-ui/react';
+import {
+  Box,
+  Text,
+  IconButton,
+  Flex,
+  Stack,
+  Skeleton,
+  Image,
+} from '@chakra-ui/react';
 
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -149,6 +156,7 @@ const MainPage = () => {
 
   const handleReachEnd = (swiperInstance: SwiperType) => {
     setIsEnd(true);
+    setIsBeginning(false);
   };
 
   const handleReachBeginning = (swiperInstance: SwiperType) => {
@@ -183,6 +191,7 @@ const MainPage = () => {
 
   const handleFestivalReachEnd = (swiperInstance: SwiperType) => {
     setIsFestivalEnd(true);
+    setIsFestivalBeginning(false);
   };
 
   const handleFestivalReachBeginning = (swiperInstance: SwiperType) => {
@@ -371,29 +380,6 @@ const MainPage = () => {
                   borderRadius: '12px',
                 }}
               >
-              <Swiper
-                modules={[Navigation, Pagination]}
-                spaceBetween={16}
-                slidesPerView={3.2}
-                slidesPerGroup={1}
-                pagination={{ clickable: true }}
-                onSwiper={handleSwiperInit}
-                onSlideChange={handleSlideChange}
-                onReachEnd={handleReachEnd}
-                onReachBeginning={handleReachBeginning}
-                breakpoints={{
-                  0: { slidesPerView: 1, slidesPerGroup: 1, spaceBetween: 10 },
-                  768: {
-                    slidesPerView: 2,
-                    slidesPerGroup: 1,
-                    spaceBetween: 12,
-                  },
-                  1024: {
-                    slidesPerView: 3,
-                    slidesPerGroup: 1,
-                    spaceBetween: 16,
-                  },
-                }}
                 <Swiper
                   modules={[Navigation, Pagination]}
                   spaceBetween={16}
@@ -402,6 +388,8 @@ const MainPage = () => {
                   pagination={isLoading ? false : { clickable: true }}
                   onSwiper={handleSwiperInit}
                   onSlideChange={handleSlideChange}
+                  onReachEnd={handleReachEnd}
+                  onReachBeginning={handleReachBeginning}
                   breakpoints={{
                     0: {
                       slidesPerView: 1,
@@ -501,7 +489,7 @@ const MainPage = () => {
                   <FiChevronLeft />
                 </IconButton>
               )}
-              {noticeData.length > 1 &&!isLoading && !isEnd && (
+              {!isLoading && noticeData.length > 1 && !isEnd && (
                 <IconButton
                   className="swiper-button-next-custom"
                   aria-label="다음"
@@ -517,167 +505,6 @@ const MainPage = () => {
                   _hover={{ bg: 'gray.50' }}
                   zIndex={10}
                   onClick={handleNext}
-                  cursor="pointer"
-                >
-                  <FiChevronRight />
-                </IconButton>
-              )}
-            </Box>
-          </Box>
-          <Box>
-            <Flex
-              justify="space-between"
-              align="flex-start"
-              pt={2}
-              pb={4}
-              minHeight="124px"
-            >
-              <Box>
-                <SectionHeader
-                  title="축제 소식"
-                  sub="다양한 축제 정보를 사진과 함께 만나보세요."
-                />
-              </Box>
-              <MoreButton mt={1} onClick={() => navigate('/festival')} />
-            </Flex>
-
-            <Box width="100%" position="relative">
-              <Box
-                style={{
-                  padding: '16px',
-                  backgroundColor: '#f7fafc',
-                  borderRadius: '12px',
-                }}
-              >
-                <Swiper
-                  modules={[Navigation, Pagination]}
-                  spaceBetween={16}
-                  slidesPerView={3.2}
-                  slidesPerGroup={1}
-                  pagination={isLoading ? false : { clickable: true }}
-                  onSwiper={handleFestivalSwiperInit}
-                  onSlideChange={handleFestivalSlideChange}
-                  breakpoints={{
-                    0: {
-                      slidesPerView: 1,
-                      slidesPerGroup: 1,
-                      spaceBetween: 10,
-                    },
-                    768: {
-                      slidesPerView: 3,
-                      slidesPerGroup: 1,
-                      spaceBetween: 12,
-                    },
-                    1024: {
-                      slidesPerView: 3,
-                      slidesPerGroup: 1,
-                      spaceBetween: 16,
-                    },
-                  }}
-                  style={{
-                    padding: 0,
-                  }}
-                >
-                  {isLoading
-                    ? [1, 2, 3].map((i) => (
-                        <SwiperSlide key={i}>
-                          <ImageCard
-                            title={<Skeleton height="24px" width="90%" />}
-                            content={
-                              <>
-                                <Skeleton height="16px" width="100%" mb={1} />
-                                <Skeleton height="16px" width="85%" />
-                              </>
-                            }
-                            label={<Skeleton height="14px" width="30%" />}
-                            imageUrl=""
-                          />
-                        </SwiperSlide>
-                      ))
-                    : festivalData.map((festival) => {
-                        const announcementItem = festival as AnnouncementItem;
-                        return (
-                          <SwiperSlide key={festival.id}>
-                            <ImageCard
-                              title={festival.title}
-                              content={
-                                hasContentText(festival)
-                                  ? festival.content_text
-                                  : festival.summary
-                              }
-                              label={formatFestivalPeriod(
-                                announcementItem.start_at,
-                                announcementItem.end_at,
-                                festival.posted_at
-                              )}
-                              imageUrl={festival.thumbnail_url || ''}
-                              imageAlt={festival.title}
-                              onClick={() =>
-                                navigate(`/festival/${festival.id}`)
-                              }
-                            />
-                          </SwiperSlide>
-                        );
-                      })}
-                </Swiper>
-                {isLoading && (
-                  <Box
-                    display="flex"
-                    justifyContent="center"
-                    alignItems="center"
-                    gap="8px"
-                    mt="16px"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                      <Box
-                        key={i}
-                        width="8px"
-                        height="8px"
-                        borderRadius="full"
-                        bg={i === 1 ? 'brand.500' : '#d3dce7'}
-                      />
-                    ))}
-                  </Box>
-                )}
-              </Box>
-
-              {!isLoading && !isFestivalBeginning && (
-                <IconButton
-                  className="swiper-button-prev-custom"
-                  aria-label="이전"
-                  position="absolute"
-                  left="-12px"
-                  top="50%"
-                  transform="translateY(-50%)"
-                  bg="white"
-                  boxShadow="md"
-                  borderRadius="full"
-                  size="sm"
-                  color="brand.500"
-                  _hover={{ bg: 'gray.50' }}
-                  zIndex={10}
-                  onClick={handleFestivalPrev}
-                  cursor="pointer"
-                >
-                  <FiChevronLeft />
-                </IconButton>
-              )}
-              {!isLoading && !isFestivalEnd && (
-                <IconButton
-                  className="swiper-button-next-custom"
-                  aria-label="다음"
-                  position="absolute"
-                  right="-12px"
-                  top="50%"
-                  transform="translateY(-50%)"
-                  bg="white"
-                  boxShadow="md"
-                  borderRadius="full"
-                  size="sm"
-                  color="brand.500"
-                  _hover={{ bg: 'gray.50' }}
-                  zIndex={10}
-                  onClick={handleFestivalNext}
                   cursor="pointer"
                 >
                   <FiChevronRight />
