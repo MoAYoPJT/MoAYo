@@ -646,7 +646,13 @@ const CrawlingPage = () => {
           </HStack>
           <HStack gap="4" w={{ base: 'full', md: 'auto' }}>
             <BaseButton
-              onClick={() => setShowAddModal(true)}
+              onClick={() => {
+                // 폼 초기화
+                setFormData({ site_name: '', site_url: '', site_description: '' });
+                setSubUrls([]);
+                setEditingSite(null);
+                setShowAddModal(true);
+              }}
               colorPalette="brand"
               w={{ base: 'full', md: 'auto' }}
               size={{ base: 'sm', md: 'md' }}
