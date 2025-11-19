@@ -33,6 +33,7 @@ export type PostDetailResponse = {
   reliability_score: number;
   topic_name: string;
   announcement_id: number | null;
+  announcement_type: string | null;
   announcement_title: string | null;
   announcement_summary: string | null;
 };

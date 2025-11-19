@@ -623,6 +623,9 @@ const CommunityPostDetailPage = ({
               announcementId={postData.announcement_id}
               announcementTitle={postData.announcement_title}
               announcementSummary={postData.announcement_summary}
+              announcementType={
+                (postData.announcement_type as 'NOTICE' | 'FESTIVAL') || 'NOTICE'
+              }
             />
           </Box>
         )}
