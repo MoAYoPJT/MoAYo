@@ -80,7 +80,7 @@ const MainPage = () => {
   const [festivalSwiper, setFestivalSwiper] = useState<SwiperType | null>(null);
   const [isFestivalBeginning, setIsFestivalBeginning] = useState<boolean>(true);
   const [isFestivalEnd, setIsFestivalEnd] = useState<boolean>(false);
-  const [festivalActiveIndex, setFestivalActiveIndex] = useState<number>(0);
+  const [_festivalActiveIndex, setFestivalActiveIndex] = useState<number>(0);
 
   const [noticeData, setNoticeData] = useState<(MainItem | AnnouncementItem)[]>(
     []
@@ -154,12 +154,12 @@ const MainPage = () => {
     setIsEnd(swiperInstance.isEnd);
   };
 
-  const handleReachEnd = (swiperInstance: SwiperType) => {
+  const handleReachEnd = (_swiperInstance: SwiperType) => {
     setIsEnd(true);
     setIsBeginning(false);
   };
 
-  const handleReachBeginning = (swiperInstance: SwiperType) => {
+  const handleReachBeginning = (_swiperInstance: SwiperType) => {
     setIsBeginning(true);
     setIsEnd(false);
   };
@@ -189,12 +189,12 @@ const MainPage = () => {
     setFestivalActiveIndex(swiperInstance.activeIndex);
   };
 
-  const handleFestivalReachEnd = (swiperInstance: SwiperType) => {
+  const handleFestivalReachEnd = (_swiperInstance: SwiperType) => {
     setIsFestivalEnd(true);
     setIsFestivalBeginning(false);
   };
 
-  const handleFestivalReachBeginning = (swiperInstance: SwiperType) => {
+  const handleFestivalReachBeginning = (_swiperInstance: SwiperType) => {
     setIsFestivalBeginning(true);
     setIsFestivalEnd(false);
   };
