@@ -161,8 +161,8 @@ class ThreadPoolCrawler:
                 json_file_path = crawl_result.get('json_file_path')
 
                 if json_file_path:
-                    # 기존 db_service를 동기 방식으로 호출
-                    saved_count = self._save_to_db_full(json_file_path, site_info['crawling_site_id'])
+                    # 기존 db_service를 동기 방식으로 호출 (job_id 전달)
+                    saved_count = self._save_to_db_full(json_file_path, site_info['crawling_site_id'], job_id=job_id)
                     crawl_result['saved_count'] = saved_count
 
                     # 작업 완료 기록
@@ -244,7 +244,7 @@ class ThreadPoolCrawler:
 
             logger.debug(f"작업 완료 기록: job_id={job_id}, status={status}")
 
-    def _save_to_db_full(self, json_file_path: str, crawling_site_id: int) -> int:
+    def _save_to_db_full(self, json_file_path: str, crawling_site_id: int, job_id: int = None) -> int:
         """
         JSON 파일을 DB에 저장 (모든 필드 포함)
         기존 db_service.py의 save_crawling_results_to_db 로직을 동기 방식으로 구현
@@ -311,6 +311,9 @@ class ThreadPoolCrawler:
             cursor.execute("SELECT origin_url FROM announcements")
             all_existing_urls = [row['origin_url'] for row in cursor.fetchall()]
             normalized_existing_urls = {normalize_url(url) for url in all_existing_urls if url}
+
+        # 로그를 배치로 저장하기 위한 리스트
+        log_messages = []
 
         with self.db_manager.get_cursor() as cursor:
             for item in items:
@@ -380,6 +383,11 @@ class ThreadPoolCrawler:
 
                 announcement_id = cursor.fetchone()['id']
 
+                # 로그 메시지 수집 (job_id가 있으면)
+                if job_id:
+                    title = item.get('title') or ''
+                    log_messages.append(f"공지사항 저장: {title[:50]}... (status=PENDING, id={announcement_id})")
+
                 # Attachment 저장
                 attachments = item.get('attachments', [])
                 if attachments and isinstance(attachments, list):
@@ -432,6 +440,21 @@ class ThreadPoolCrawler:
                 saved_count += 1
                 # 중복 방지를 위해 set에 추가
                 normalized_existing_urls.add(normalized_url)
+
+            # 로그를 배치로 저장 (job_id가 있고 로그가 있으면)
+            # job_logger.py의 finish_job 패턴과 동일하게 구현
+            if job_id and log_messages:
+                # 모든 로그 메시지를 하나로 합치기 (job_logger.py와 동일한 형식)
+                combined_messages = []
+                for message in log_messages:
+                    combined_messages.append(f"[INFO] {message}")
+
+                combined_message = "\n".join(combined_messages)
+
+                cursor.execute("""
+                    INSERT INTO crawl_logs (crawl_job_id, level, message, created_at)
+                    VALUES (%s, 'INFO', %s, NOW())
+                """, (job_id, combined_message))
 
         logger.info(f"DB 저장 완료: {saved_count}개 저장, {skipped_count}개 건너뛰기")
         return saved_count
