@@ -284,7 +284,7 @@ const CommunityPostNewPage = ({
             >
               <LuPaperclip size={20} />
               <Text textStyle="body-md" color="gray.600">
-                공지사항/축제 첨부
+                공지사항ㆍ축제 공유
               </Text>
               {selectedAnnouncement && (
                 <Text textStyle="body-sm" color="blue.500" fontWeight="600">

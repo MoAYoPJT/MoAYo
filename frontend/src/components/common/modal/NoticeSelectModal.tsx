@@ -194,7 +194,7 @@ const NoticeSelectModal = ({
             >
               <Dialog.Title>
                 <Text fontSize="2xl" fontWeight="bold">
-                  공지사항/축제 선택
+                  공지사항ㆍ축제 공유
                 </Text>
               </Dialog.Title>
               <Dialog.CloseTrigger asChild>
