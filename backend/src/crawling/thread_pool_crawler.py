@@ -448,9 +448,9 @@ class ThreadPoolCrawler:
                 combined_messages = []
                 for message in log_messages:
                     combined_messages.append(f"[INFO] {message}")
-                
+
                 combined_message = "\n".join(combined_messages)
-                
+
                 cursor.execute("""
                     INSERT INTO crawl_logs (crawl_job_id, level, message, created_at)
                     VALUES (%s, 'INFO', %s, NOW())
