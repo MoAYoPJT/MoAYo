@@ -536,7 +536,7 @@ async def trigger_manual_crawling(db: AsyncSession, site_id: int) -> dict:
     
     # 해당 source_site에 속한 crawling_sites 조회 (카테고리 확인용)
     stmt = select(CrawlingSite).where(
-        CrawlingSite.source_site_id == site_id,
+        CrawlingSite.site_id == site_id,
         CrawlingSite.is_active == True
     )
     result = await db.execute(stmt)
@@ -553,11 +553,20 @@ async def trigger_manual_crawling(db: AsyncSession, site_id: int) -> dict:
     
     # 카테고리에 따라 다른 크롤링 함수 호출
     if category == 'FESTIVAL':
-        # 축제 크롤링
-        from ..crawling.scheduler_service import crawl_all_festivals_integrated
+        # 축제 크롤링 - 특정 지역만
+        from ..crawling.scheduler_service import crawl_single_region_festival
         
-        logger.info(f"축제 크롤링 실행: {site.name}")
-        result = await crawl_all_festivals_integrated(db)
+        # 첫 번째 crawling_site의 ID를 사용 (FESTIVAL은 보통 지역별로 1개씩)
+        crawling_site_id = crawling_sites[0].id
+        region_name = site.region_name
+        
+        logger.info(f"축제 크롤링 실행: {site.name} (지역: {region_name})")
+        result = await crawl_single_region_festival(
+            db=db,
+            region_name=region_name,
+            crawling_site_id=crawling_site_id,
+            max_pages=1  # 빠른 실행을 위해 1페이지만
+        )
         
     else:  # NOTICE
         # 공지사항 크롤링

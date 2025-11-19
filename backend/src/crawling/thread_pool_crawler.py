@@ -163,8 +163,8 @@ class ThreadPoolCrawler:
                 if json_file_path:
                     # 기존 db_service를 동기 방식으로 호출 (job_id 전달)
                     saved_count = self._save_to_db_full(
-                        json_file_path, 
-                        site_info['crawling_site_id'], 
+                        json_file_path,
+                        site_info['crawling_site_id'],
                         job_id=job_id,
                         site_name=site_name
                     )
@@ -253,7 +253,7 @@ class ThreadPoolCrawler:
         """
         JSON 파일을 DB에 저장 (모든 필드 포함)
         기존 db_service.py의 save_crawling_results_to_db 로직을 동기 방식으로 구현
-        
+
         Args:
             json_file_path: JSON 파일 경로
             crawling_site_id: 크롤링 사이트 ID
@@ -326,7 +326,7 @@ class ThreadPoolCrawler:
 
         # 로그를 배치로 저장하기 위한 리스트
         log_messages = []
-        
+
         # 크롤링 시작 로그 (job_id가 있으면)
         if job_id and site_name:
             log_messages.append(f"[공지] {site_name} 크롤링 시작")
@@ -456,7 +456,7 @@ class ThreadPoolCrawler:
             # DB 저장 완료 로그 추가
             if job_id and site_name:
                 log_messages.append(f"[공지] DB 저장 완료: {saved_count}개 저장, {skipped_count}개 중복, {error_count}개 오류")
-            
+
             # 로그를 배치로 저장 (job_id가 있고 로그가 있으면)
             # job_logger.py의 finish_job 패턴과 동일하게 구현
             if job_id and log_messages:
