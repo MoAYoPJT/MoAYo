@@ -189,7 +189,7 @@ const NoticeSelectModal = ({
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content maxH="90vh" w="90vw" maxW="800px">
+          <Dialog.Content h="80vh" w="90vw" maxW="800px">
             <Dialog.Header
               borderBottom="1px"
               borderColor="gray.200"
