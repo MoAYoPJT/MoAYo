@@ -23,7 +23,14 @@ import BaseButton from '@/components/common/basebutton/BaseButton';
 import Modal from '@/components/common/modal/Modal';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { toaster } from '@/components/ui/toaster';
-import { getSites, createSite, triggerManualCrawling, type SiteCreateRequest } from '@/api/crawling';
+import {
+  getSites,
+  createSite,
+  updateSite,
+  triggerManualCrawling,
+  type SiteCreateRequest,
+  type SiteUpdateRequest,
+} from '@/api/crawling';
 import { useAuthStore } from '@/stores/authStore';
 import {
   LuPlus,
@@ -90,7 +97,9 @@ const CrawlingPage = () => {
   const [selectedAll, setSelectedAll] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
-  const [crawlingSiteIds, setCrawlingSiteIds] = useState<Set<string>>(new Set());
+  const [crawlingSiteIds, setCrawlingSiteIds] = useState<Set<string>>(
+    new Set()
+  );
 
   const loadSites = useCallback(async () => {
     setLoading(true);
@@ -237,13 +246,36 @@ const CrawlingPage = () => {
 
     try {
       if (editingSite) {
-        // 수정 로직은 별도로 처리
-        // TODO: 수정 API 호출 구현 필요
+        // 수정 API 호출
+        const updateData: SiteUpdateRequest = {
+          name: formData.site_name.trim(),
+          base_url: formData.site_url.trim(),
+          region_code: null,
+          crawl_rule_json: null,
+          crawling_sites:
+            subUrls.length > 0
+              ? subUrls.map((subUrl) => ({
+                  id: subUrl.id,
+                  crawlsite_name: subUrl.name.trim(),
+                  crawlsite_url: subUrl.url.trim(),
+                  is_active: subUrl.isActive !== false,
+                  crawl_rule_json: subUrl.crawl_rule_json || null,
+                }))
+              : null,
+        };
+
+        await updateSite(Number(editingSite.id), updateData);
+
         toaster.create({
-          title: '수정성공!',
+          title: '수정 완료',
+          description: '사이트 정보가 수정되었습니다.',
           type: 'success',
           meta: { closable: true },
         });
+
+        // 목록 새로고침
+        await loadSites();
+
         handleCloseModal();
         return;
       }
@@ -331,40 +363,50 @@ const CrawlingPage = () => {
     setEditingSiteUrl('');
   };
 
-  const handleDetailModalConfirm = () => {
+  const handleDetailModalConfirm = async () => {
     if (!selectedSite) return;
 
-    // 선택된 서브 URL 업데이트
-    const updatedSubUrls = [...detailSubUrls];
+    try {
+      // 수정 API 호출
+      const updateData: SiteUpdateRequest = {
+        name: selectedSite.site_name,
+        base_url: editingSiteUrl.trim(),
+        region_code: null,
+        crawl_rule_json: null,
+        crawling_sites:
+          detailSubUrls.length > 0
+            ? detailSubUrls.map((subUrl) => ({
+                id: subUrl.id,
+                crawlsite_name: subUrl.name.trim(),
+                crawlsite_url: subUrl.url.trim(),
+                is_active: subUrl.isActive !== false,
+                crawl_rule_json: subUrl.crawl_rule_json || null,
+              }))
+            : null,
+      };
 
-    // 사이트 업데이트
-    setSites(
-      sites.map((site) =>
-        site.id === selectedSite.id
-          ? {
-              ...site,
-              site_url: editingSiteUrl.trim(),
-              sub_urls: updatedSubUrls.map(
-                ({ name, url, isActive, crawl_rule_json }) => ({
-                  name,
-                  url,
-                  isActive,
-                  crawl_rule_json,
-                })
-              ),
-              updated_at: new Date().toISOString(),
-            }
-          : site
-      )
-    );
+      await updateSite(Number(selectedSite.id), updateData);
 
-    toaster.create({
-      title: '저장 성공!',
-      type: 'success',
-      meta: { closable: true },
-    });
+      toaster.create({
+        title: '저장 성공!',
+        description: '사이트 정보가 업데이트되었습니다.',
+        type: 'success',
+        meta: { closable: true },
+      });
 
-    handleCloseDetailModal();
+      // 목록 새로고침
+      await loadSites();
+
+      handleCloseDetailModal();
+    } catch (error) {
+      console.error('사이트 수정 실패:', error);
+      toaster.create({
+        title: '저장 실패',
+        description: '사이트 수정 중 오류가 발생했습니다.',
+        type: 'error',
+        meta: { closable: true },
+      });
+    }
   };
 
   const handleSubUrlNameChange = (index: number, value: string) => {
@@ -463,14 +505,16 @@ const CrawlingPage = () => {
 
   const handleManualCrawl = async (siteId: string) => {
     setCrawlingSiteIds((prev) => new Set(prev).add(siteId));
-    
+
     try {
       const result = await triggerManualCrawling(Number(siteId));
-      
+
       if (result.success) {
         toaster.create({
           title: '크롤링 완료',
-          description: result.message || `${result.list_items || 0}개의 항목을 수집했습니다.`,
+          description:
+            result.message ||
+            `${result.list_items || 0}개의 항목을 수집했습니다.`,
           type: 'success',
           meta: { closable: true },
         });
@@ -479,7 +523,8 @@ const CrawlingPage = () => {
       } else {
         toaster.create({
           title: '크롤링 실패',
-          description: result.message || result.error || '크롤링 중 오류가 발생했습니다.',
+          description:
+            result.message || result.error || '크롤링 중 오류가 발생했습니다.',
           type: 'error',
           meta: { closable: true },
         });
@@ -690,7 +735,10 @@ const CrawlingPage = () => {
                     <Table.ColumnHeader w={{ base: '27%', md: '38%' }}>
                       크롤링 대상 URL
                     </Table.ColumnHeader>
-                    <Table.ColumnHeader w={{ base: '15%', md: '15%' }} textAlign="center">
+                    <Table.ColumnHeader
+                      w={{ base: '15%', md: '15%' }}
+                      textAlign="center"
+                    >
                       수동 크롤링
                     </Table.ColumnHeader>
                   </Table.Row>
@@ -785,7 +833,10 @@ const CrawlingPage = () => {
                           </Text>
                         )}
                       </Table.Cell>
-                      <Table.Cell textAlign="center" onClick={(e) => e.stopPropagation()}>
+                      <Table.Cell
+                        textAlign="center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <IconButton
                           aria-label="수동 크롤링 실행"
                           size="sm"
