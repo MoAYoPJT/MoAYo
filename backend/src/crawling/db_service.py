@@ -217,8 +217,7 @@ async def get_crawling_site_id(
 
 async def save_crawling_results_to_db(
     db: AsyncSession,
-    json_file_path: Optional[str] = None,
-    job_logger = None
+    json_file_path: Optional[str] = None
 ) -> Dict:
     """
     크롤링 결과 JSON 파일을 읽어서 DB에 저장합니다.
