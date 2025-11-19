@@ -9,7 +9,7 @@ import {
   Separator,
   Tabs,
 } from '@chakra-ui/react';
-import { LuX } from 'react-icons/lu';
+import { LuX, LuCheck } from 'react-icons/lu';
 import { Dialog, Portal } from '@chakra-ui/react';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
@@ -34,6 +34,7 @@ export interface NoticeSelectModalProps {
     summary?: string;
     announcementType: 'NOTICE' | 'FESTIVAL';
   }) => void;
+  selectedAnnouncementId?: number | null;
 }
 
 type TabType = 'NOTICE' | 'FESTIVAL';
@@ -42,6 +43,7 @@ const NoticeSelectModal = ({
   isOpen,
   onClose,
   onSelect,
+  selectedAnnouncementId,
 }: NoticeSelectModalProps) => {
   const [notices, setNotices] = useState<NoticeSearchItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -301,6 +303,7 @@ const NoticeSelectModal = ({
                               <Box
                                 cursor="pointer"
                                 onClick={() => handleNoticeClick(notice)}
+                                position="relative"
                               >
                                 <AnnouncementCard
                                   title={notice.title || ''}
@@ -310,6 +313,21 @@ const NoticeSelectModal = ({
                                   thumbnailUrl={notice.thumbnail_url || ''}
                                   showSeparator={false}
                                 />
+                                {selectedAnnouncementId === notice.id && (
+                                  <Box
+                                    position="absolute"
+                                    top="4"
+                                    right="4"
+                                    bg="brand.500"
+                                    color="white"
+                                    borderRadius="full"
+                                    p="1.5"
+                                    boxShadow="md"
+                                    zIndex={1}
+                                  >
+                                    <LuCheck size={16} />
+                                  </Box>
+                                )}
                               </Box>
                               {index <
                                 notices.filter((n) => n.id !== null).length -

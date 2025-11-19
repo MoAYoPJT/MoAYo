@@ -351,6 +351,7 @@ const CommunityPostNewPage = ({
         isOpen={isNoticeModalOpen}
         onClose={() => setIsNoticeModalOpen(false)}
         onSelect={(notice) => setSelectedAnnouncement(notice)}
+        selectedAnnouncementId={selectedAnnouncement?.id}
       />
     </ContentWrapper>
   );

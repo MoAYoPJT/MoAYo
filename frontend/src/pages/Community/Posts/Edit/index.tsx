@@ -472,6 +472,7 @@ const CommunityPostEditPage = () => {
         isOpen={isNoticeModalOpen}
         onClose={() => setIsNoticeModalOpen(false)}
         onSelect={setSelectedAnnouncement}
+        selectedAnnouncementId={selectedAnnouncement?.id}
       />
     </Container>
   );
