@@ -19,6 +19,7 @@ export interface DetailCardProps {
   title: string;
   content: string;
   date: string;
+  dateLabel?: string;
   views?: number;
 
   // 출처 정보
@@ -50,6 +51,7 @@ const DetailCard = ({
   title,
   content,
   date,
+  dateLabel = "기간",
   views,
   source,
   image,
@@ -93,28 +95,31 @@ const DetailCard = ({
             flexWrap="wrap"
             gap={0}
           >
-            {/* 왼쪽 그룹: 작성일 + 출처 */}
+            {/* 왼쪽 그룹: 작성일/기간 + 출처 */}
             <HStack gap={{ base: 4, md: 8 }} flexWrap="wrap">
-              {/* 작성일 */}
+              {/* 작성일/기간 */}
               <HStack gap="65px">
-                <Text color="gray.600" fontWeight="medium" minW="fit-content">
-                  작성일
+                <Text color="gray.400" fontWeight="medium" minW="fit-content">
+                  {dateLabel}
                 </Text>
-                <Text color="gray.700">{date}</Text>
+                <Text color="gray.600">{date}</Text>
               </HStack>
 
               {/* 출처 */}
               {source && (
                 <HStack gap="65px">
-                  <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                  <Text color="gray.400" fontWeight="medium" minW="fit-content">
                     출처
                   </Text>
                   <Link
                     href={source.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    color="blue.500"
-                    _hover={{ textDecoration: 'underline' }}
+                    color="gray.600"
+                    _hover={{
+                      textDecoration: 'underline',
+                      color: 'brand.500',
+                    }}
                   >
                     <HStack gap={1}>
                       <Text>{source.name}</Text>
@@ -128,10 +133,10 @@ const DetailCard = ({
             {/* 오른쪽: 조회수 */}
             {views && (
               <HStack gap="65px">
-                <Text color="gray.600" fontWeight="medium" minW="fit-content">
+                <Text color="gray.400" fontWeight="medium" minW="fit-content">
                   조회수
                 </Text>
-                <Text color="gray.700">{views.toLocaleString()}회</Text>
+                <Text color="gray.600">{views.toLocaleString()}회</Text>
               </HStack>
             )}
           </HStack>

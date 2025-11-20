@@ -10,7 +10,7 @@ export interface RegisterData {
   confirmPassword: string;
   email_opt_in: boolean;
   bio: string;
-  region: string;
+  location: string;
 }
 
 /**
@@ -21,7 +21,7 @@ export interface RegisterResponse {
   email: string;
   username: string;
   bio?: string;
-  region: string;
+  location: string;
   emailAlarm: boolean;
   createdAt: string;
 }
@@ -31,6 +31,27 @@ export interface RegisterResponse {
  */
 export interface UsernameCheckResponse {
   available: boolean;
+}
+
+/**
+ * 이메일 중복 확인 응답 타입
+ */
+export interface EmailCheckResponse {
+  available: boolean;
+}
+
+/**
+ * 이메일 인증 코드 전송 응답 타입
+ */
+export interface SendEmailCodeResponse {
+  message: string;
+}
+
+/**
+ * 이메일 인증 코드 전송 요청 타입
+ */
+export interface SendEmailCodeRequest {
+  email: string;
 }
 
 /**
@@ -58,7 +79,7 @@ export const registerUser = async (
     confirmPassword: data.confirmPassword,
     email_opt_in: data.email_opt_in,
     bio: data.bio,
-    region: data.region,
+    location: data.location,
   });
 };
 
@@ -77,6 +98,55 @@ export const checkUsername = async (
         username,
       },
     }
+  );
+  return response;
+};
+
+/**
+ * 이메일 중복 확인 API 호출
+ * @param email 확인할 이메일
+ * @returns 사용 가능 여부 (true = 사용 가능, false = 사용 불가)
+ */
+export const checkEmail = async (
+  email: string
+): Promise<EmailCheckResponse> => {
+  const response = await getRequest<EmailCheckResponse>(
+    '/auth/email/check',
+    {
+      params: {
+        email,
+      },
+    }
+  );
+  return response;
+};
+
+/**
+ * 이메일 인증 코드 전송 API 호출
+ * @param email 인증 링크를 받을 이메일 주소
+ * @returns 전송 응답 메시지
+ */
+export const sendEmailVerificationCode = async (
+  email: string
+): Promise<SendEmailCodeResponse> => {
+  const response = await postRequest<SendEmailCodeResponse, SendEmailCodeRequest>(
+    '/auth/email/send-code',
+    { email }
+  );
+  return response;
+};
+
+/**
+ * 비밀번호 재설정 링크 전송 API 호출
+ * @param email 비밀번호 재설정 링크를 받을 이메일 주소
+ * @returns 전송 응답 메시지
+ */
+export const sendPasswordResetEmail = async (
+  email: string
+): Promise<SendEmailCodeResponse> => {
+  const response = await postRequest<SendEmailCodeResponse, SendEmailCodeRequest>(
+    '/auth/password/forgot',
+    { email }
   );
   return response;
 };

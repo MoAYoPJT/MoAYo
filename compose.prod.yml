@@ -38,7 +38,9 @@ services:
         env_file:
             - .env.production
         volumes:
-            - postgres_data:/var/lib/postgresql/data
+            - ./postgres/data:/var/lib/postgresql/data
+            - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
+            - ./postgres:/docker-entrypoint-initdb.d
               #- ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
               #- ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
         healthcheck:
@@ -63,6 +65,22 @@ services:
             - n8n_data:/home/node/.n8n
         networks:
             - shared_net
+    redis:
+        image: redis:7-alpine
+        ports:
+        - "6379:6379"
+        restart: always
+        env_file:
+            - .env.production
+        volumes:
+            - redis_data:/data
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+        networks:
+            - shared_net
     # jenkins:
     #     image: jenkins/jenkins:lts-jdk21
     #     privileged: true
@@ -83,4 +101,4 @@ networks:
 
 volumes:
     n8n_data:
-    postgres_data:
+    redis_data:

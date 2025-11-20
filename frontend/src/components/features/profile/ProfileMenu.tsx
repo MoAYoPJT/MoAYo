@@ -8,6 +8,7 @@ export interface ProfileMenuProps {
   onClickMyPage?: () => void;
   onClickBookmark?: () => void;
   onClickKeyword?: () => void;
+  onClickAdmin?: () => void;
   onLogout?: () => void;
 }
 
@@ -16,6 +17,7 @@ const ProfileMenu = ({
   onClickMyPage,
   onClickBookmark,
   onClickKeyword,
+  onClickAdmin,
   onLogout,
 }: ProfileMenuProps) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -93,6 +95,18 @@ const ProfileMenu = ({
             >
               키워드
             </Menu.Item>
+            {onClickAdmin && (
+              <Menu.Item
+                value="admin"
+                onClick={onClickAdmin}
+                border="none"
+                borderColor="transparent"
+                _hover={{ borderColor: "transparent" }}
+                _active={{ borderColor: "transparent" }}
+              >
+                관리자
+              </Menu.Item>
+            )}
             <Menu.Item
               value="logout"
               onClick={onLogout}
