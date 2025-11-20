@@ -16,6 +16,8 @@ export type AnnouncementItem = {
   posted_at: string;
   announcement_type: string;
   thumbnail_url: string | null;
+  start_at?: string | null; // 축제 시작일 (FESTIVAL일 때만 존재)
+  end_at?: string | null; // 축제 종료일 (FESTIVAL일 때만 존재)
 };
 
 export type MainAnnouncementsResponse = {
@@ -33,6 +35,8 @@ export type NoticeSearchItem = {
   announcement_type: string;
   thumbnail_url: string | null;
   view_count: number | null;
+  start_at?: string | null;
+  end_at?: string | null;
 };
 
 export type PaginationMeta = {
@@ -45,6 +49,13 @@ export type NoticeSearchResponse = {
   items: NoticeSearchItem[];
   meta: PaginationMeta;
 };
+
+export type AnnouncementSearchType =
+  | 'title'
+  | 'content'
+  | 'title_content'
+  | 'origin_url';
+export type AnnouncementSortBy = 'recent' | 'popular';
 
 // 상세 조회용 타입
 export type AnnouncementDetailResponse = {
@@ -97,13 +108,13 @@ export const getAllNoticesAPI = async (
     page: page.toString(),
     page_size: pageSize.toString(),
   });
-  
+
   if (region) {
     params.append('region', region);
   }
-  
+
   return getRequest<NoticeSearchResponse>(
-    `/announcements/search/notice?${params.toString()}`
+    `/announcements/notice?${params.toString()}`
   );
 };
 
@@ -125,13 +136,52 @@ export const getAllFestivalsAPI = async (
     page: page.toString(),
     page_size: pageSize.toString(),
   });
-  
+
   if (region) {
     params.append('region', region);
   }
-  
+
   return getRequest<NoticeSearchResponse>(
-    `/announcements/search/festival?${params.toString()}`
+    `/announcements/festival?${params.toString()}`
+  );
+};
+
+/**
+ * 검색/정렬 공지/행사 목록 조회
+ * Swagger: GET /announcements/search
+ */
+export const searchAnnouncementsAPI = async ({
+  find,
+  search_type = 'title_content',
+  sort_by = 'recent',
+  page = 1,
+  page_size = 10,
+  region,
+  announcement_type,
+  keyword_ids,
+}: {
+  find?: string;
+  search_type?: AnnouncementSearchType;
+  sort_by?: AnnouncementSortBy;
+  page?: number;
+  page_size?: number;
+  region?: string | null;
+  announcement_type?: 'NOTICE' | 'FESTIVAL';
+  keyword_ids?: number[];
+}): Promise<NoticeSearchResponse> => {
+  const params = new URLSearchParams();
+  if (find) params.append('find', find);
+  if (search_type) params.append('search_type', search_type);
+  if (sort_by) params.append('sort_by', sort_by);
+  params.append('page', String(page));
+  params.append('page_size', String(page_size));
+  if (region) params.append('region', region);
+  if (announcement_type) params.append('announcement_type', announcement_type);
+  if (keyword_ids && keyword_ids.length > 0) {
+    keyword_ids.forEach((id) => params.append('keyword_ids', String(id)));
+  }
+  return getRequest<NoticeSearchResponse>(
+    `/announcements/search?${params.toString()}`
   );
 };
 

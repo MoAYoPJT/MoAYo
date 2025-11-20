@@ -9,10 +9,14 @@ export interface MoreButtonProps extends Omit<BaseButtonProps, "children"> {
   label?: string;
   /** 클릭 핸들러 */
   onClick?: () => void;
+  /** 아이콘 원 배경색 */
+  iconBg?: string;
+  /** 아이콘 색상 */
+  iconColor?: string;
 }
 
 const MoreButton = forwardRef<HTMLButtonElement, MoreButtonProps>(
-  ({ label = "더 보기", onClick, ...rest }, ref) => {
+  ({ label = "더 보기", onClick, iconBg = "black", iconColor = "white", ...rest }, ref) => {
     return (
       <BaseButton
         ref={ref}
@@ -38,11 +42,11 @@ const MoreButton = forwardRef<HTMLButtonElement, MoreButtonProps>(
           display="flex"
           alignItems="center"
           justifyContent="center"
-          bg="black"
+          bg={iconBg}
           borderRadius="full"
           w="32px"
           h="32px"
-          color="white"
+          color={iconColor}
         >
           <FiArrowRight size={16} />
         </Box>

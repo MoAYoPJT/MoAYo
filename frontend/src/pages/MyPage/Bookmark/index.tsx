@@ -12,10 +12,16 @@ import {
 } from '@chakra-ui/react';
 import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
-import { getBookmarks, type BookmarkItem } from '@/api/bookmark';
+import {
+  getBookmarks,
+  type BookmarkItem,
+  deleteBookmark,
+} from '@/api/bookmark';
 import { useNavigate } from 'react-router-dom';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { getAnnouncementDetail } from '@/api/announcements';
+import { toaster } from '@/components/ui/toaster';
+import { FiBookmark } from 'react-icons/fi';
 
 const PAGE_SIZE = 12;
 
@@ -42,6 +48,7 @@ const BookmarkPage = () => {
   const [total, setTotal] = useState(0);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const navigate = useNavigate();
   const detailCacheRef = useRef(
@@ -112,6 +119,14 @@ const BookmarkPage = () => {
 
   const totalPages = useMemo(() => Math.ceil(total / PAGE_SIZE), [total]);
 
+  const computeNextPage = (currentPage: number, remainingTotal: number) => {
+    if (remainingTotal <= 0) {
+      return 1;
+    }
+    const maxPage = Math.ceil(remainingTotal / PAGE_SIZE);
+    return Math.min(currentPage, maxPage);
+  };
+
   const formatPostedAt = (dateString: string | null) => {
     if (!dateString) return '등록일 미상';
     const date = new Date(dateString);
@@ -122,6 +137,32 @@ const BookmarkPage = () => {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}.${month}.${day}`;
+  };
+
+  const handleDelete = async (announcementId: number) => {
+    setDeletingId(announcementId);
+    try {
+      await deleteBookmark(announcementId);
+      const newTotal = Math.max(total - 1, 0);
+      const nextPage = computeNextPage(page, newTotal);
+      await fetchBookmarks(nextPage);
+      toaster.create({
+        title: '북마크 해제 완료',
+        description: '선택한 공지사항을 북마크에서 삭제했습니다.',
+        type: 'success',
+        meta: { closable: true },
+      });
+    } catch (err) {
+      console.error('북마크 해제 실패:', err);
+      toaster.create({
+        title: '북마크 해제 실패',
+        description: '북마크를 해제하지 못했습니다. 잠시 후 다시 시도해주세요.',
+        type: 'error',
+        meta: { closable: true },
+      });
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -176,26 +217,66 @@ const BookmarkPage = () => {
           ) : (
             <VStack align="stretch" gap={6}>
               <Stack gap={4}>
-                {bookmarks.map((bookmark, index) => (
-                  <Box key={bookmark.announcement_id}>
-                    <AnnouncementCard
-                      title={bookmark.title ?? '제목 없음'}
-                      content={bookmark.summaryText ?? undefined}
-                      date={formatPostedAt(bookmark.posted_at ?? null)}
-                      source={bookmark.locationText ?? undefined}
-                      thumbnailUrl={bookmark.thumbnail_url ?? undefined}
-                      onClick={() =>
-                        navigate(
-                          `/${bookmark.announcement_type?.toLowerCase()}/${
-                            bookmark.announcement_id
-                          }`
-                        )
-                      }
-                    />
-                    {index !== bookmarks.length - 1 && (
-                      <Separator my={4} borderColor="gray.200" />
-                    )}
-                  </Box>
+                {bookmarks.map((bookmark) => (
+                  <Flex
+                    key={bookmark.announcement_id}
+                    gap={4}
+                    align="flex-start"
+                    flexWrap="wrap"
+                  >
+                    <VStack align="center" gap={3} minW="40px" pt={4}>
+                      <Box
+                        as="button"
+                        aria-label="북마크 해제"
+                        bg="transparent"
+                        border="none"
+                        outline="none"
+                        color="brand.500"
+                        cursor={
+                          deletingId === bookmark.announcement_id
+                            ? 'not-allowed'
+                            : 'pointer'
+                        }
+                        px={0}
+                        py={0}
+                        _hover={{ color: 'brand.600' }}
+                        _active={{ color: 'brand.700' }}
+                        _focus={{ outline: 'none' }}
+                        _focusVisible={{ outline: 'none' }}
+                        onClick={() =>
+                          deletingId === bookmark.announcement_id
+                            ? undefined
+                            : handleDelete(bookmark.announcement_id)
+                        }
+                      >
+                        {deletingId === bookmark.announcement_id ? (
+                          <Spinner size="sm" color="brand.500" />
+                        ) : (
+                          <FiBookmark
+                            size={22}
+                            fill="currentColor"
+                            color="currentColor"
+                          />
+                        )}
+                      </Box>
+                    </VStack>
+                    <Box flex="1" minW="0">
+                      <AnnouncementCard
+                        title={bookmark.title ?? '제목 없음'}
+                        content={bookmark.summaryText ?? undefined}
+                        date={formatPostedAt(bookmark.posted_at ?? null)}
+                        source={bookmark.locationText ?? undefined}
+                        thumbnailUrl={bookmark.thumbnail_url ?? undefined}
+                        onClick={() =>
+                          navigate(
+                            `/${bookmark.announcement_type?.toLowerCase()}/${
+                              bookmark.announcement_id
+                            }`
+                          )
+                        }
+                      />
+                    </Box>
+                  </Flex>
                 ))}
               </Stack>
             </VStack>

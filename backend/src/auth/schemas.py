@@ -1,9 +1,10 @@
 """
 Pydantic 스키마
 """
-from pydantic import BaseModel, ConfigDict, EmailStr
 from datetime import datetime
 from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from fastapi import UploadFile
 
 class UserBase(BaseModel):
@@ -19,9 +20,9 @@ class UserCreate(UserBase):
     """
     password: str
     confirmPassword: str
-    email_opt_in: bool # This should probably be email_opt_in to match the model
+    email_opt_in: bool # 모델 필드와 일치하도록 email_opt_in 사용
     bio: Optional[str] = None
-    region: str
+    location: str
     profile_image: Optional[UploadFile] = None
 
 class User(UserBase):
@@ -30,13 +31,14 @@ class User(UserBase):
     """
     id: int
     is_email_verified: bool
-    profile_url: Optional[str] = None
+    profile_image_id: Optional[int] = None
     email_opt_in: bool
     role: str
     created_at: datetime
     updated_at: datetime | None = None
     bio: Optional[str] = None
     location: Optional[str] = None
+    reliability_score: int = Field(..., ge=0, le=100, description="Reliability score must be between 0 and 100")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -48,12 +50,35 @@ class Token(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
 
-
 class RefreshTokenRequest(BaseModel):
     """
     리프레시 토큰 요청 스키마
     """
     refresh_token: str
+
+
+class SendEmailCodeRequest(BaseModel):
+    """이메일로 인증 링크를 전송할 때 사용할 요청 스키마"""
+    email: EmailStr
+
+
+class SendEmailCodeResponse(BaseModel):
+    """인증 링크 전송 성공 응답"""
+    message: str
+
+
+class ConfirmEmailTokenResponse(BaseModel):
+    """이메일 인증 링크 확인 결과"""
+    confirmed: bool
+    email: str
+    message: str
+
+
+class EmailVerificationStatusResponse(BaseModel):
+    """이메일 인증 상태 응답"""
+    email: EmailStr
+    verified: bool
+    message: str
 
 class TokenData(BaseModel):
     """
@@ -68,7 +93,6 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
 
-
 class PasswordChangeRequest(BaseModel):
     """
     비밀번호 변경 요청 스키마
@@ -77,6 +101,36 @@ class PasswordChangeRequest(BaseModel):
     new_password: str
     confirm_password: str
 
-
 class SimpleMessage(BaseModel):
+    message: str
+
+
+class PasswordResetRequest(BaseModel):
+    """
+    비밀번호 재설정 요청 스키마
+    """
+    email: EmailStr
+
+
+class PasswordResetResponse(BaseModel):
+    """
+    비밀번호 재설정 응답
+    """
+    message: str
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    """
+    비밀번호 재설정 확인 요청
+    """
+    new_password: str
+    confirm_password: str
+
+
+class PasswordResetStatusResponse(BaseModel):
+    """
+    비밀번호 재설정 상태 응답
+    """
+    email: EmailStr
+    ready: bool
     message: str

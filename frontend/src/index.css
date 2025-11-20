@@ -17,22 +17,13 @@
 html,
 body,
 #root {
-  font-family: "Pretendard Variable", Pretendard, -apple-system,
-    BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI",
-    "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Apple Color Emoji",
-    "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system,
+    BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI',
+    'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'Apple Color Emoji',
+    'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
 }
 
 body {
@@ -59,7 +50,7 @@ button {
   transition: border-color 0.25s;
 }
 button:hover {
-  border-color: #646cff;
+  border-color: transparent;
 }
 button:focus,
 button:focus-visible {
@@ -72,7 +63,7 @@ button:focus-visible {
     background-color: #ffffff;
   }
   a:hover {
-    color: #747bff;
+    color: inherit;
   }
   button {
     background-color: #f9f9f9;
@@ -85,8 +76,22 @@ button:focus-visible {
   margin-top: 16px;
 }
 
+/* 메인 배너 Swiper pagination을 이미지 위에 배치 */
+.main-banner-swiper {
+  position: relative;
+}
+
+.main-banner-swiper .swiper-pagination {
+  position: absolute !important;
+  bottom: 16px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  margin-top: 0 !important;
+  z-index: 10 !important;
+}
+
 .swiper-pagination .swiper-pagination-bullet {
-  background: #e2e8f0 !important;
+  background: #d3dce7 !important;
   opacity: 1 !important;
   width: 8px !important;
   height: 8px !important;
@@ -94,7 +99,7 @@ button:focus-visible {
 }
 
 .swiper-pagination .swiper-pagination-bullet-active {
-  background: #268eff !important;
+  background: #ff6600 !important;
 }
 
 /* Swiper 네비게이션 버튼 숨기기 (커스텀 버튼 사용) */
@@ -105,5 +110,47 @@ button:focus-visible {
 
 /* Swiper Thumbs 커스텀 스타일 */
 .swiper-slide-thumb-active {
-  border-color: #268eff !important;
+  border-color: #ff6600 !important;
+}
+
+/* 키워드 섹션 무한 스크롤 애니메이션 */
+@keyframes scrollLeft {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-33.333%);
+  }
+}
+
+@keyframes scrollRight {
+  0% {
+    transform: translateX(-33.333%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.keyword-scroll-left {
+  animation: scrollLeft 40s linear infinite;
+}
+
+.keyword-scroll-right {
+  animation: scrollRight 40s linear infinite;
+}
+
+/* 키워드 섹션 이미지 떠다니는 애니메이션 */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-20px);
+  }
+}
+
+.keyword-image-float {
+  animation: float 3s ease-in-out infinite;
 }

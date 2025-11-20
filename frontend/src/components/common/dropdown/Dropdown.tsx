@@ -71,6 +71,10 @@ export interface DropdownProps {
    * Portal container (모달 내부에서 사용할 때 필요)
    */
   portalContainer?: RefObject<HTMLElement | null>;
+  /**
+   * 내부 Control에 적용할 스타일/속성 (bg, borderColor, h 등)
+   */
+  controlProps?: Record<string, unknown>;
 }
 
 const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
@@ -89,6 +93,7 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
       onValueChange,
       name,
       portalContainer,
+      controlProps,
     },
     ref
   ) => {
@@ -113,12 +118,17 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
       >
         <ChakraSelect.HiddenSelect />
         {label && <ChakraSelect.Label>{label}</ChakraSelect.Label>}
-        <ChakraSelect.Control>
-          <ChakraSelect.Trigger>
+        <ChakraSelect.Control {...controlProps}>
+          <ChakraSelect.Trigger {...controlProps}>
             <ChakraSelect.ValueText placeholder={placeholder} />
           </ChakraSelect.Trigger>
-          <ChakraSelect.IndicatorGroup>
-            <ChakraSelect.Indicator />
+          <ChakraSelect.IndicatorGroup gap={controlProps?.indicatorGap || undefined}>
+            <ChakraSelect.Indicator
+              css={{
+                '[data-state=open] &': { transform: 'rotate(180deg)' },
+              }}
+              color={(controlProps?.indicatorColor as string) || 'gray.600'}
+            />
           </ChakraSelect.IndicatorGroup>
         </ChakraSelect.Control>
         <Portal container={portalContainer}>

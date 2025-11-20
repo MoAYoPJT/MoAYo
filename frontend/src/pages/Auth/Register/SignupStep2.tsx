@@ -28,18 +28,36 @@ interface SignupStep2Props {
     bio: string;
     emailAlarm: boolean;
     profileImageFile: File | null;
+    profileImagePreview: string | null;
   }) => void;
   onPrevious: () => void;
   onSkip: () => void;
+  initialData?: {
+    bio: string;
+    emailAlarm: boolean;
+    profileImageFile: File | null;
+    profileImagePreview: string | null;
+  };
 }
 
-const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
+const SignupStep2 = ({
+  onNext,
+  onPrevious,
+  onSkip,
+  initialData,
+}: SignupStep2Props) => {
   // 프로필 이미지 미리보기용 (Base64 문자열)
-  const [profileImage, setProfileImage] = useState<string | null>(null);
+  const [profileImage, setProfileImage] = useState<string | null>(
+    initialData?.profileImagePreview ?? null
+  );
   // 서버 전송용 파일 객체
-  const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
-  const [introduction, setIntroduction] = useState('');
-  const [emailNotification, setEmailNotification] = useState(true);
+  const [profileImageFile, setProfileImageFile] = useState<File | null>(
+    initialData?.profileImageFile ?? null
+  );
+  const [introduction, setIntroduction] = useState(initialData?.bio ?? '');
+  const [emailNotification, setEmailNotification] = useState(
+    initialData?.emailAlarm ?? true
+  );
   const [isUploading, setIsUploading] = useState(false);
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -107,6 +125,7 @@ const SignupStep2 = ({ onNext, onPrevious, onSkip }: SignupStep2Props) => {
       bio: introduction,
       emailAlarm: emailNotification,
       profileImageFile: profileImageFile,
+      profileImagePreview: profileImage,
     });
   };
 
