@@ -367,4 +367,3 @@ async def batch_classify_and_update_announcements(
         "results": results,
         "email": email_result,
     }
-

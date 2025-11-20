@@ -6,11 +6,8 @@ from __future__ import annotations
 import logging
 from typing import List
 
-import smtplib
-import ssl
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
 
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
@@ -29,8 +26,8 @@ from .schemas import (
 from .utils import (
     build_keyword_list_response,
     fetch_all_keywords,
-    render_keyword_digest_email,
 )
+from .email_service import render_keyword_digest_email, _send_html_email
 from .exceptions import (
     KeywordNotFoundException,
     KeywordSubscriptionSaveException,
@@ -41,34 +38,9 @@ from .exceptions import (
 )
 from src.announcements.models import Announcement
 from src.auth.models import User
-from src.auth.config import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, FROM_EMAIL
 from src.announcements.service import resolve_region_names_for_filter
 
 logger = logging.getLogger(__name__)
-
-
-def _send_html_email(to_email: str, subject: str, html_body: str) -> bool:
-    if not (SMTP_HOST and SMTP_USER and SMTP_PASSWORD):
-        logger.warning("SMTP 설정이 없어 이메일 전송을 건너뜁니다. to=%s", to_email)
-        return False
-
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = FROM_EMAIL or SMTP_USER
-    msg["To"] = to_email
-    msg.set_content("HTML 이메일을 확인해 주세요.")
-    msg.add_alternative(html_body, subtype="html")
-
-    try:
-        context = ssl.create_default_context()
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
-            server.starttls(context=context)
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            server.send_message(msg)
-        return True
-    except Exception as exc:
-        logger.exception("이메일 전송 실패: to=%s, error=%s", to_email, exc)
-        return False
 
 
 async def get_keyword_list_response(db: AsyncSession) -> KeywordListResponse:
@@ -514,5 +486,3 @@ async def send_pending_keyword_notifications(
         "emails_sent": emails_sent,
         "notifications_included": total_notifications,
     }
-
-
