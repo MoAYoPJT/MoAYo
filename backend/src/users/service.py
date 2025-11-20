@@ -3,19 +3,20 @@
 """
 import logging
 from typing import Optional
+
+from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_
-from ..auth.schemas import User, UserLogin, Token
+from sqlalchemy import select
+
+from ..auth.schemas import User, UserLogin
 from ..auth.models import User as DBUser
-from ..auth.service import create_access_token, create_refresh_token, save_refresh_token, validate_refresh_token, revoke_refresh_token, add_token_to_blacklist
+from ..auth.service import create_access_token, create_refresh_token, save_refresh_token, revoke_refresh_token, add_token_to_blacklist
 from ..auth.utils import verify_password
-from .exceptions import InvalidCredentialsException, EmailNotVerifiedException
+from .exceptions import InvalidCredentialsException
 from .schemas import LoginResponse, UserProfileResponse
-from ..auth.schemas import RefreshTokenRequest
 from .schemas import UserUpdateRequest, ProfileImageUploadResponse
 from .models import Image
 from ..aws import upload_profile_image, delete_file, generate_presigned_url, extract_s3_key_from_url
-from fastapi import UploadFile
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -52,11 +53,58 @@ async def authenticate_user(user: UserLogin, db: AsyncSession) -> LoginResponse:
 
         logger.info("로그인 성공: %s", db_user.username)
 
-        return LoginResponse(access_token=access_token, refresh_token=refresh_token, username=db_user.username, region=db_user.location)
+        return LoginResponse(access_token=access_token, refresh_token=refresh_token, id=db_user.id, username=db_user.username, region=db_user.location)
     except Exception as e:
         logger.exception("사용자 %s 인증 중 예상치 못한 오류 발생: %s", user.email, str(e))
         raise
 
+# TODO: 서비스 동작 확인 후 해당 코드 삭제
+# async def get_current_user_info(current_user: User, db: AsyncSession) -> UserProfileResponse:
+#     """
+#     현재 로그인된 사용자의 정보를 반환합니다.
+#     profile_image_id로부터 S3 Presigned URL을 생성하여 반환합니다.
+
+#     Returns:
+#         UserProfileResponse: 사용자 정보
+#         - email: 이메일 주소
+#         - username: 사용자 이름
+#         - profile_url: 프로필 이미지 Presigned URL (없으면 None)
+#         - bio: 상태 메시지 (없으면 None)
+#         - email_opt_in: 이메일 수신 동의 여부
+#         - location: 지역 정보 (없으면 None)
+#         - role: 사용자 역할 ('user' | 'admin')
+#     """
+#     try:
+#         # profile_image_id로부터 이미지 조회
+#         profile_image_id = getattr(current_user, "profile_image_id", None)
+#         profile_url = None
+
+#         if profile_image_id:
+#             # Image 테이블에서 S3 키 조회
+#             result = await db.execute(
+#                 select(Image).where(Image.id == profile_image_id)
+#             )
+#             image = result.scalars().first()
+#             if image and image.image_url:
+#                 # S3 키로부터 Presigned URL 생성
+#                 profile_url = await generate_presigned_url(image.image_url, expiration=3600)
+
+#         return UserProfileResponse(
+#             email=current_user.email,
+#             username=current_user.username,
+#             profile_url=profile_url,  # Presigned URL 반환
+#             bio=current_user.bio,
+#             email_opt_in=current_user.email_opt_in,
+#             location=current_user.location,
+#             role=current_user.role,
+#             experience_level=current_user.experience_level,
+#             reliability_score=current_user.reliability_score,
+#         )
+#     except Exception as e:
+#         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
+#         raise
+
+# refresh_access_token was moved to auth.service and should be called from auth.router
 
 async def logout_user(db: AsyncSession, user_id: int, token: str):
     """
@@ -151,6 +199,8 @@ async def get_current_user_info(current_user: User, db: AsyncSession) -> UserPro
             email_opt_in=current_user.email_opt_in,
             location=current_user.location,
             role=current_user.role,
+            experience_level=current_user.experience_level,
+            reliability_score=current_user.reliability_score,
         )
     except Exception as e:
         logger.exception("사용자 %s 정보 조회 중 예상치 못한 오류 발생: %s", current_user.username, str(e))
@@ -182,14 +232,14 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
         await db.commit()
         await db.refresh(db_user)
 
-        # profile_url 필드로부터 S3 키 확인하고 Presigned URL 생성
-        proxy_url = getattr(db_user, "profile_url", None)
+        # profile_image_id로부터 이미지 조회
+        profile_image_id = getattr(db_user, "profile_image_id", None)
         profile_url = None
 
-        if proxy_url:
+        if profile_image_id:
             # Image 테이블에서 S3 키 조회
             result = await db.execute(
-                select(Image).where(Image.user_id == db_user.id)
+                select(Image).where(Image.id == profile_image_id)
             )
             image = result.scalars().first()
             if image and image.image_url:
@@ -204,6 +254,8 @@ async def update_user_profile(db: AsyncSession, user_id: int, payload: UserUpdat
             email_opt_in=db_user.email_opt_in,
             location=db_user.location,
             role=db_user.role,
+            experience_level=db_user.experience_level,
+            reliability_score=db_user.reliability_score,
         )
     except Exception:
         logger.exception("사용자 프로필 업데이트 중 오류 발생: user_id=%s", user_id)
@@ -222,7 +274,7 @@ async def upload_profile_image_service(
     동작 흐름:
     1. S3에 파일 업로드 → S3 키 받기
     2. Image 테이블에 S3 키 저장
-    3. User.profile_url에 백엔드 프록시 URL 저장
+    3. User.profile_image_id에 새 이미지 ID 저장
     4. Presigned URL 생성하여 반환
 
     Args:
@@ -242,18 +294,17 @@ async def upload_profile_image_service(
             raise ValueError("user not found")
 
         # 기존 프로필 사진이 있으면 삭제
-        if db_user.profile_url:
+        if db_user.profile_image_id:
             # Image 테이블에서 기존 S3 키 조회
             image_result = await db.execute(
-                select(Image).where(Image.user_id == user_id)
+                select(Image).where(Image.id == db_user.profile_image_id)
             )
             old_image = image_result.scalars().first()
-            if old_image:
-                old_s3_key = old_image.image_url
+            if old_image and old_image.image_url:
                 try:
                     # S3에서 기존 이미지 삭제
-                    await delete_file(old_s3_key)
-                    logger.info(f"기존 프로필 사진 S3 삭제: {old_s3_key}")
+                    await delete_file(old_image.image_url)
+                    logger.info(f"기존 프로필 사진 S3 삭제: {old_image.image_url}")
 
                     # Image 테이블에서도 삭제
                     await db.delete(old_image)
@@ -275,8 +326,8 @@ async def upload_profile_image_service(
         db.add(new_image)
         await db.flush()  # image_id를 얻기 위해 flush
 
-        # 3. User.profile_url에 백엔드 프록시 URL 저장
-        db_user.profile_url = "/api/users/me/profile-image"
+        # 3. User.profile_image_id에 새 이미지 ID 저장
+        db_user.profile_image_id = new_image.id
         await db.commit()
         await db.refresh(new_image)
         await db.refresh(db_user)
@@ -318,29 +369,32 @@ async def delete_profile_image_service(
         if not db_user:
             raise ValueError("user not found")
 
+        if not db_user.profile_image_id:
+            logger.warning(f"프로필 사진이 설정되지 않음: user_id={user_id}")
+            return False
+
         # Image 테이블에서 S3 키 조회
         image_result = await db.execute(
-            select(Image).where(Image.user_id == user_id)
+            select(Image).where(Image.id == db_user.profile_image_id)
         )
         image = image_result.scalars().first()
         if not image:
             logger.warning(f"프로필 사진이 없음: user_id={user_id}")
             return False
 
-        s3_key = image.image_url
-
-        # S3에서 삭제
-        try:
-            await delete_file(s3_key)
-            logger.info(f"프로필 사진 S3 삭제 성공: {s3_key}")
-        except Exception as e:
-            logger.warning(f"S3 삭제 실패 (DB는 업데이트): {str(e)}")
+        if image.image_url:
+            # S3에서 삭제
+            try:
+                await delete_file(image.image_url)
+                logger.info(f"프로필 사진 S3 삭제 성공: {image.image_url}")
+            except Exception as e:
+                logger.warning(f"S3 삭제 실패 (DB는 업데이트): {str(e)}")
 
         # Image 테이블에서 삭제
         await db.delete(image)
 
-        # User.profile_url 초기화
-        db_user.profile_url = None
+        # User.profile_image_id 초기화
+        db_user.profile_image_id = None
         await db.commit()
 
         logger.info(f"프로필 사진 삭제 성공: user_id={user_id}")
@@ -402,7 +456,7 @@ async def _apply_user_fields_inplace(db_user: DBUser, payload: UserUpdateRequest
 async def _delete_profile_image_no_commit(db: AsyncSession, db_user: DBUser) -> None:
     img = await _get_user_image(db, db_user.id)
     if not img:
-        db_user.profile_url = None
+        db_user.profile_image_id = None
         return
 
     s3_key = img.image_url
@@ -413,7 +467,7 @@ async def _delete_profile_image_no_commit(db: AsyncSession, db_user: DBUser) -> 
         logger.warning("S3 이미지 삭제 실패(무시): %s", str(e))
 
     await db.delete(img)
-    db_user.profile_url = None
+    db_user.profile_image_id = None
 
 
 async def _upsert_profile_image_no_commit(
@@ -422,7 +476,7 @@ async def _upsert_profile_image_no_commit(
     file: UploadFile,
 ) -> str:
     """
-    파일 우선 규칙: 새 업로드 성공 → 기존 이미지 삭제 → image row 생성 → profile_url 갱신
+    파일 우선 규칙: 새 업로드 성공 → 기존 이미지 삭제 → image row 생성 → profile_image_id 갱신
     (단, 여기서는 커밋하지 않음)
     """
     # 1) 새 이미지 업로드
@@ -446,17 +500,21 @@ async def _upsert_profile_image_no_commit(
         image_url=s3_key,  # S3 key만 저장
     )
     db.add(new_image)
+    await db.flush()  # 새 이미지의 ID를 얻기 위해 flush 필요
 
-    # 4) 유저 프록시 경로 갱신(고정)
-    db_user.profile_url = "/api/users/me/profile-image"
+    # 4) 유저 profile_image_id 갱신
+    db_user.profile_image_id = new_image.id
 
     return s3_key
 
 
 async def _build_profile_response(db: AsyncSession, db_user: DBUser) -> UserProfileResponse:
     presigned_url = None
-    if db_user.profile_url:
-        img = await _get_user_image(db, db_user.id)
+    if db_user.profile_image_id:
+        result = await db.execute(
+            select(Image).where(Image.id == db_user.profile_image_id)
+        )
+        img = result.scalars().first()
         if img and img.image_url:
             try:
                 presigned_url = await generate_presigned_url(img.image_url, expiration=3600)
@@ -471,6 +529,8 @@ async def _build_profile_response(db: AsyncSession, db_user: DBUser) -> UserProf
         email_opt_in=db_user.email_opt_in,
         location=db_user.location,
         role=db_user.role,
+        experience_level=db_user.experience_level,
+        reliability_score=db_user.reliability_score,
     )
 
 

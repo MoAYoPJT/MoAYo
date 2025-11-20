@@ -1,11 +1,15 @@
 """
 데이터베이스 설정
 """
+import os
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from dotenv import load_dotenv
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
-import os
-from dotenv import load_dotenv
-import asyncio
+from sqlalchemy.exc import OperationalError
 
 # .env 파일에서 환경 변수 로드
 load_dotenv()
@@ -18,12 +22,34 @@ engine = create_async_engine(DATABASE_URL, echo=True)
 # 비동기 세션 생성
 async_session = sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
 
+# 로거 설정
+logger = logging.getLogger(__name__)
+
+@asynccontextmanager
+async def retry_on_failure(retries=5, delay=2):
+    """
+    데이터베이스 연결 실패 시 재시도하는 컨텍스트 매니저
+    """
+    attempt = 0
+    while attempt < retries:
+        try:
+            yield
+            break
+        except OperationalError as e:
+            attempt += 1
+            logger.warning(f"데이터베이스 연결 실패 (시도 {attempt}/{retries}): {e}")
+            await asyncio.sleep(delay)
+    else:
+        logger.error("데이터베이스 연결에 실패했습니다. 모든 재시도 시도가 실패했습니다.")
+        raise
+
 async def get_db():
     """
     데이터베이스 세션을 반환하는 의존성
     """
-    async with async_session() as session:
-        try:
-            yield session
-        finally:
-            await session.close()
+    async with retry_on_failure():
+        async with async_session() as session:
+            try:
+                yield session
+            finally:
+                await session.close()

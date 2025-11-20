@@ -29,3 +29,22 @@ class SiteValidationException(HTTPException):
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=message
         )
+
+
+# 스케줄 관련 예외
+class ScheduleFileReadError(HTTPException):
+    """스케줄 파일 읽기 실패"""
+    def __init__(self, message: str = "크롤링 스케줄 파일을 읽을 수 없습니다."):
+        super().__init__(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=message)
+
+
+class ScheduleFileWriteError(HTTPException):
+    """스케줄 파일 저장 실패"""
+    def __init__(self, message: str = "크롤링 스케줄 파일을 저장할 수 없습니다."):
+        super().__init__(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=message)
+
+
+class ScheduleUpdateDbError(HTTPException):
+    """스케줄 DB 업데이트 실패"""
+    def __init__(self, message: str = "크롤링 스케줄 DB 업데이트 중 오류가 발생했습니다."):
+        super().__init__(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=message)

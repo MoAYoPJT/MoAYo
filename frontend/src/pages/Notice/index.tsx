@@ -1,31 +1,54 @@
-import { Box, Text, Stack, VStack, Separator, Flex } from '@chakra-ui/react';
+import { Box, Text, Stack, VStack, Flex } from '@chakra-ui/react';
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';
+import ListHeader from '@/components/common/listheader/ListHeader';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import AnnouncementCard from '@/components/common/card/AnnouncementCard';
 import {
   getAllNotices as getAllNoticesMock,
   type NoticeListItem,
 } from '@/mocks/api';
 import {
+  searchAnnouncementsAPI,
   getAllNoticesAPI,
   type NoticeSearchResponse,
 } from '@/api/announcements';
-import BannerSection from '@/components/common/section/BannerSection';
+import BannerFullBackground from '@/components/common/section/BannerFullBackground';
+import noticeBannerImage from '@/assets/imgs/banner/notice-banner2.png';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { useRegionStore } from '@/stores/regionStore';
+import { LIST_PAGE_SIZE } from '@/constants/pagination';
+import {
+  CATEGORY_KEYWORD_MAP,
+  CATEGORY_OPTIONS,
+  SORT_OPTIONS,
+} from '@/constants/announcements';
 
 const NoticeListPage = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [notices, setNotices] = useState<NoticeListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 10;
 
   const useMockAPI = import.meta.env.VITE_USE_MOCK_API === 'true';
 
-  // 지역 전역 상태 구독
+  // URL 쿼리 파라미터에서 값 읽기
+  const currentPage = Number(searchParams.get('page')) || 1;
+  const category = searchParams.get('category') || '전체';
+  const sortBy =
+    (searchParams.get('sortBy') as 'popular' | 'recent') || 'recent';
+  const findParam = searchParams.get('find') || '';
+  const submittedKeyword = findParam;
   const region = useRegionStore((s) => s.region);
+
+  // keyword는 로컬 상태로 관리 (입력 중에는 URL과 독립적)
+  const [keyword, setKeyword] = useState(findParam);
+
+  // URL의 find 파라미터가 변경될 때만 keyword 동기화 (검색 실행 후)
+  useEffect(() => {
+    setKeyword(findParam);
+  }, [findParam]);
 
   useEffect(() => {
     const fetchNotices = async () => {
@@ -37,17 +60,38 @@ const NoticeListPage = () => {
           setTotalCount(allData.length);
 
           // 클라이언트 사이드 페이지네이션
-          const startIndex = (currentPage - 1) * pageSize;
-          const endIndex = startIndex + pageSize;
+          const startIndex = (currentPage - 1) * LIST_PAGE_SIZE;
+          const endIndex = startIndex + LIST_PAGE_SIZE;
           const paginatedData = allData.slice(startIndex, endIndex);
           setNotices(paginatedData);
         } else {
-          // region 파라미터 전달
-          const response: NoticeSearchResponse = await getAllNoticesAPI(
-            currentPage,
-            pageSize,
-            region
-          );
+          // 검색/정렬 기반 조회 (공지사항만). 실패 시 기본 목록 API로 폴백
+          let response: NoticeSearchResponse;
+          try {
+            response = await searchAnnouncementsAPI({
+              page: currentPage,
+              page_size: LIST_PAGE_SIZE,
+              region,
+              announcement_type: 'NOTICE',
+              find: submittedKeyword || undefined,
+              search_type: 'title_content',
+              sort_by: sortBy,
+              keyword_ids:
+                category !== '전체'
+                  ? [CATEGORY_KEYWORD_MAP[category]].filter((v) => v && v > 0)
+                  : undefined,
+            });
+          } catch (e) {
+            console.warn(
+              '[NoticeList] search endpoint failed. Falling back to /announcements/notice.',
+              e
+            );
+            response = await getAllNoticesAPI(
+              currentPage,
+              LIST_PAGE_SIZE,
+              region
+            );
+          }
           setTotalCount(response.meta.total);
 
           // 백엔드 API 응답 구조 변환 (NoticeSearchItem -> NoticeListItem)
@@ -74,7 +118,8 @@ const NoticeListPage = () => {
     };
 
     fetchNotices();
-  }, [useMockAPI, currentPage, region]);
+    // CATEGORY_KEYWORD_MAP은 정적 상수이므로 의존성에서 제외
+  }, [useMockAPI, currentPage, region, submittedKeyword, sortBy, category]);
 
   const formatDate = (isoDate: string): string => {
     const date = new Date(isoDate);
@@ -86,26 +131,74 @@ const NoticeListPage = () => {
 
   return (
     <Box px="pageX">
-      <VStack align="stretch" gap={{ base: 8, md: 10 }}>
+      <VStack align="stretch" gap={0}>
         {/* 배너 - 페이지 패딩 제거하여 전체 너비 */}
         <Box mx="-pageX">
-          <BannerSection
+          <BannerFullBackground
             title="우리 동네 소식,"
             highlight={
-              <>
-                <Box as="span" fontWeight="800">
+              <Text>
+                <Text as="span" fontWeight="800">
                   여기서 한번에
-                </Box>{' '}
+                </Text>{' '}
                 확인하세요
-              </>
+              </Text>
             }
             description="지자체와 주민센터의 소식을 이곳에서 쉽고 빠르게 만나볼 수 있습니다."
+            imageSrc={noticeBannerImage}
+            overlayOpacity={0.5}
+            minHeight={{ base: '280px', md: '320px' }}
+            contentPx={{ base: 6, md: 16 }}
           />
         </Box>
+        <Box>
+          {/* 검색 및 정렬 영역 */}
+          <Box mx="-pageX" px="pageX" py="4" bg="gray.50">
+            <SearchFilterBar
+              categoryOptions={CATEGORY_OPTIONS}
+              category={category}
+              onCategoryChange={(newCategory) => {
+                const params: Record<string, string> = { page: '1' };
+                if (newCategory && newCategory !== '전체') {
+                  params.category = newCategory;
+                }
+                if (sortBy) params.sortBy = sortBy;
+                if (submittedKeyword) params.find = submittedKeyword;
+                setSearchParams(params);
+              }}
+              keyword={keyword}
+              onKeywordChange={setKeyword}
+              onSearch={(searchKeyword) => {
+                const params: Record<string, string> = { page: '1' };
+                if (category && category !== '전체') params.category = category;
+                if (sortBy) params.sortBy = sortBy;
+                if (searchKeyword) params.find = searchKeyword;
+                setSearchParams(params);
+              }}
+              searchPlaceholder="검색어를 입력하세요"
+            />
+          </Box>
 
+          {/* 정렬 드롭다운 */}
+          <ListHeader
+            totalCount={totalCount}
+            sortOptions={SORT_OPTIONS}
+            sortBy={sortBy}
+            onSortChange={(newSort) => {
+              const newSortValue =
+                (newSort as 'popular' | 'recent') ?? 'recent';
+              const params: Record<string, string> = { page: '1' };
+              if (category && category !== '전체') params.category = category;
+              params.sortBy = newSortValue;
+              if (submittedKeyword) params.find = submittedKeyword;
+              setSearchParams(params);
+            }}
+            py={2}
+          />
+        </Box>
         {/* 공지사항 목록 */}
-        <Stack gap={4}>
-          {notices.map((notice, index) => (
+        <Stack>
+          {notices.map((notice) => (
             <Box key={notice.id}>
               <AnnouncementCard
                 title={notice.title}
@@ -115,9 +208,6 @@ const NoticeListPage = () => {
                 thumbnailUrl={notice.thumbnail_url || ''}
                 onClick={() => navigate(`/notice/${notice.id}`)}
               />
-              {index !== notices.length - 1 && (
-                <Separator my={4} borderColor="gray.200" />
-              )}
             </Box>
           ))}
         </Stack>
@@ -135,9 +225,15 @@ const NoticeListPage = () => {
           <Flex justify="center" py={6}>
             <CommonPagination
               count={totalCount}
-              pageSize={pageSize}
+              pageSize={LIST_PAGE_SIZE}
               page={currentPage}
-              onPageChange={(page) => setCurrentPage(page)}
+              onPageChange={(page) => {
+                const params: Record<string, string> = { page: String(page) };
+                if (category && category !== '전체') params.category = category;
+                if (sortBy) params.sortBy = sortBy;
+                if (submittedKeyword) params.find = submittedKeyword;
+                setSearchParams(params);
+              }}
             />
           </Flex>
         )}

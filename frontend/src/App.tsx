@@ -6,6 +6,7 @@ import AppRouter from "./routes/AppRouter";
 import { useAuthStore } from "./stores/authStore";
 import { Toaster } from "./components/ui/toaster";
 import Footer from "./components/common/footer/Footer";
+import ScrollToTop from "./components/common/ScrollToTop/ScrollToTop";
 
 
 function App() {
@@ -23,6 +24,7 @@ function App() {
         </Box>
         <Footer />
         <Toaster />
+        <ScrollToTop />
       </Flex>
     </BrowserRouter>
   );

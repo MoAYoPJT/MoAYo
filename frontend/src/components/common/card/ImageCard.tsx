@@ -1,15 +1,15 @@
 import { forwardRef } from 'react';
-import { Card, Text, Image } from '@chakra-ui/react';
+import { Card, Text, Image, Skeleton } from '@chakra-ui/react';
 import type { ImageProps } from '@chakra-ui/react';
 import defaultFestivalImage from '@/assets/imgs/default-festival.png';
 
 export interface ImageCardProps {
   /** 상단 라벨 (예: 날짜, 카테고리 등) */
-  label?: string;
+  label?: string | React.ReactNode;
   /** 메인 제목 */
-  title: string;
+  title: string | React.ReactNode;
   /** 본문 내용 */
-  content?: string;
+  content?: string | React.ReactNode;
   /** 이미지 URL */
   imageUrl?: string;
   /** 이미지 alt 텍스트 */
@@ -39,6 +39,7 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
     ref
   ) => {
     const resolvedImageUrl = imageUrl?.trim() ? imageUrl : defaultFestivalImage;
+    const isSkeleton = !imageUrl || imageUrl === '';
 
     return (
       <Card.Root
@@ -77,9 +78,9 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
             color="black"
             lineHeight="shorter"
             css={{
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
+              whiteSpace: typeof title === 'string' ? 'nowrap' : 'normal',
+              overflow: typeof title === 'string' ? 'hidden' : 'visible',
+              textOverflow: typeof title === 'string' ? 'ellipsis' : 'clip',
             }}
           >
             {title}
@@ -91,12 +92,12 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
               color="gray.600"
               lineHeight="relaxed"
               css={{
-                display: '-webkit-box',
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                minHeight: '3.25rem',
+                display: typeof content === 'string' ? '-webkit-box' : 'block',
+                WebkitLineClamp: typeof content === 'string' ? 2 : 'none',
+                WebkitBoxOrient: typeof content === 'string' ? 'vertical' : 'initial',
+                overflow: typeof content === 'string' ? 'hidden' : 'visible',
+                textOverflow: typeof content === 'string' ? 'ellipsis' : 'clip',
+                minHeight: typeof content === 'string' ? '3.25rem' : 'auto',
               }}
             >
               {content}
@@ -105,17 +106,25 @@ const ImageCard = forwardRef<HTMLDivElement, ImageCardProps>(
         </Card.Body>
 
         {/* 이미지 섹션 */}
-        <Image
-          src={resolvedImageUrl}
-          alt={imageAlt}
-          width="100%"
-          height="200px"
-          objectFit="cover"
-          onError={(event) => {
-            event.currentTarget.src = defaultFestivalImage;
-          }}
-          {...imageProps}
-        />
+        {isSkeleton ? (
+          <Skeleton
+            height={{ base: '260px', md: '300px' }}
+            width="100%"
+            flexShrink={0}
+          />
+        ) : (
+          <Image
+            src={resolvedImageUrl}
+            alt={imageAlt}
+            width="100%"
+            height={{ base: '260px', md: '300px' }}
+            objectFit="cover"
+            onError={(event) => {
+              event.currentTarget.src = defaultFestivalImage;
+            }}
+            {...imageProps}
+          />
+        )}
       </Card.Root>
     );
   }

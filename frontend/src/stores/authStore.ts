@@ -3,6 +3,7 @@ import { create } from 'zustand';
 /**
  * 사용자 정보 타입 (백엔드 /api/users/me 스펙 기준)
  *
+ * - id: 사용자 ID
  * - email: 이메일 주소
  * - username: 사용자 이름
  * - profile_url: 프로필 이미지 URL (없으면 null)
@@ -10,10 +11,9 @@ import { create } from 'zustand';
  * - email_opt_in: 이메일 수신 동의 여부
  * - location: 지역 정보 (없으면 null)
  * - role: 사용자 역할 ('user' | 'admin')
- *
- * 하위 호환을 위해 기존 선택 필드(id 등)는 optional로 유지합니다.
  */
 export interface User {
+  id: number; // 사용자 ID
   email: string;
   username: string;
   profile_url: string | null;
@@ -41,6 +41,7 @@ export interface AuthState {
   initAuth: () => void;
   isLoggedIn: () => boolean;
   getUser: () => User | null;
+  getUserId: () => number | null;
   isAdmin: () => boolean;
 }
 
@@ -133,6 +134,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
    */
   getUser: () => {
     return get().user;
+  },
+
+  /**
+   * 현재 유저 ID 반환
+   */
+  getUserId: () => {
+    const user = get().user;
+    return user?.id ?? null;
   },
 
   /**

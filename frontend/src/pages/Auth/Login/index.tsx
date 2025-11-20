@@ -77,6 +77,7 @@ const LoginPage = () => {
 
       // 1) 우선 최소 User 형태로 저장(백엔드 me로 보강)
       useAuthStore.getState().setAuth(accessToken, refreshToken, {
+        id: r.id,
         email,
         username: r.username,
         profile_url: null,
@@ -88,6 +89,7 @@ const LoginPage = () => {
       // 2) 상세 사용자 정보 동기화 (/api/users/me)
       try {
         const me = await getRequest<{
+          id: number;
           email: string;
           username: string;
           profile_url: string | null;
@@ -187,12 +189,13 @@ const LoginPage = () => {
                   </Checkbox.Label>
                 </Checkbox.Root>
                 <Link
-                  href="#"
+                  onClick={() => navigate('/reset-password')}
                   color="brand.500"
                   textStyle="body-sm"
                   _hover={{ textDecoration: 'underline' }}
+                  cursor="pointer"
                 >
-                  비밀번호 찾기
+                  비밀번호 재설정
                 </Link>
               </HStack>
 
