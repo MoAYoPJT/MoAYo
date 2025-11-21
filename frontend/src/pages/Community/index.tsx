@@ -16,7 +16,7 @@ import HotTopicCard, {
   type HotTopicItem,
 } from '@/components/features/community/HotTopicCard';
 import MyTopicList from '@/components/features/community/MyTopicList';
-import noTopicIllustration from '@/assets/imgs/no-topic.png';
+import noTopicIllustration from '@/assets/imgs/no-topic.webp';
 import { COMMUNITY_TOPICS, getTopicNameById } from '@/constants/topics';
 import {
   getMyCommunityTopics,

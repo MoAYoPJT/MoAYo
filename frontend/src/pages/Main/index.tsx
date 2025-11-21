@@ -24,10 +24,10 @@ import MoreButton from '@/components/common/button/morebutton/MoreButton';
 import BannerFullBackground from '@/components/common/section/BannerFullBackground';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import mainBanner04 from '@/assets/imgs/banner/main-banner-04.png';
-import mainBanner05 from '@/assets/imgs/banner/main-banner-05.png';
-import mainBanner06 from '@/assets/imgs/banner/main-banner-06.png';
-import festivalSectionBg from '@/assets/imgs/festival-section.png';
+import mainBanner04 from '@/assets/imgs/banner/main-banner-04.webp';
+import mainBanner05 from '@/assets/imgs/banner/main-banner-05.webp';
+import mainBanner06 from '@/assets/imgs/banner/main-banner-06.webp';
+import festivalSectionBg from '@/assets/imgs/festival-section.webp';
 import {
   getMainAnnouncements,
   type AnnouncementItem,

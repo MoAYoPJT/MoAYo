@@ -1,15 +1,15 @@
-import topicYouthJobIcon from '@/assets/imgs/topic/youth_job.png';
-import topicFamilyIcon from '@/assets/imgs/topic/family.png';
-import topicHealthIcon from '@/assets/imgs/topic/health.png';
-import topicCultureFestivalIcon from '@/assets/imgs/topic/culture_festival.png';
-import topicHousingIcon from '@/assets/imgs/topic/housing.png';
-import topicTrafficIcon from '@/assets/imgs/topic/traffic.png';
-import topicPetsIcon from '@/assets/imgs/topic/pets.png';
-import topicEnvironmentIcon from '@/assets/imgs/topic/environment.png';
-import topicSmallBusinessIcon from '@/assets/imgs/topic/small_business.png';
-import topicVolunteerIcon from '@/assets/imgs/topic/volunteer.png';
-import topicGeneralInfoIcon from '@/assets/imgs/topic/general_info.png';
-import topicSportsIcon from '@/assets/imgs/topic/sports.png';
+import topicYouthJobIcon from '@/assets/imgs/topic/youth_job.webp';
+import topicFamilyIcon from '@/assets/imgs/topic/family.webp';
+import topicHealthIcon from '@/assets/imgs/topic/health.webp';
+import topicCultureFestivalIcon from '@/assets/imgs/topic/culture_festival.webp';
+import topicHousingIcon from '@/assets/imgs/topic/housing.webp';
+import topicTrafficIcon from '@/assets/imgs/topic/traffic.webp';
+import topicPetsIcon from '@/assets/imgs/topic/pets.webp';
+import topicEnvironmentIcon from '@/assets/imgs/topic/environment.webp';
+import topicSmallBusinessIcon from '@/assets/imgs/topic/small_business.webp';
+import topicVolunteerIcon from '@/assets/imgs/topic/volunteer.webp';
+import topicGeneralInfoIcon from '@/assets/imgs/topic/general_info.webp';
+import topicSportsIcon from '@/assets/imgs/topic/sports.webp';
 
 export interface Topic {
   id: string;
@@ -50,7 +50,7 @@ export const TOPIC_ID_MAP: Record<string, number> = {
   SPORTS: 12,
 } as const;
 
-const DEFAULT_TOPIC_ICON = '/images/topic_temp.png';
+const DEFAULT_TOPIC_ICON = '/images/topic_temp.webp';
 
 const topicIconMap: Record<keyof typeof TOPIC_NAMES, string> = {
   YOUTH_JOB: topicYouthJobIcon,

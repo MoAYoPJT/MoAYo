@@ -12,7 +12,7 @@ import {
   type NoticeSearchResponse,
 } from '@/api/announcements';
 import BannerFullBackground from '@/components/common/section/BannerFullBackground';
-import festivalBannerImage from '@/assets/imgs/banner/festival-banner3.png';
+import festivalBannerImage from '@/assets/imgs/banner/festival-banner3.webp';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { LIST_PAGE_SIZE } from '@/constants/pagination';
 import SearchFilterBar from '@/components/common/searchfilter/SearchFilterBar';

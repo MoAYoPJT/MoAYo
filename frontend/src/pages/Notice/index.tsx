@@ -14,7 +14,7 @@ import {
   type NoticeSearchResponse,
 } from '@/api/announcements';
 import BannerFullBackground from '@/components/common/section/BannerFullBackground';
-import noticeBannerImage from '@/assets/imgs/banner/notice-banner2.png';
+import noticeBannerImage from '@/assets/imgs/banner/notice-banner2.webp';
 import CommonPagination from '@/components/common/pagination/Pagination';
 import { useRegionStore } from '@/stores/regionStore';
 import { LIST_PAGE_SIZE } from '@/constants/pagination';
