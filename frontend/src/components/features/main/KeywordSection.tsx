@@ -2,7 +2,7 @@ import { Box, Text, VStack, Image } from '@chakra-ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MoreButton from '@/components/common/button/morebutton/MoreButton';
-import keywordSectionImg from '@/assets/imgs/keyword-section.png';
+import keywordSectionImg from '@/assets/imgs/keyword-section.webp';
 
 const KEYWORDS = [
   '#행사/이벤트',

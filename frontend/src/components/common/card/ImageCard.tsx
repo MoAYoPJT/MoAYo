@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { Card, Text, Image, Skeleton } from '@chakra-ui/react';
 import type { ImageProps } from '@chakra-ui/react';
-import defaultFestivalImage from '@/assets/imgs/default-festival.png';
+import defaultFestivalImage from '@/assets/imgs/default-festival.webp';
 
 export interface ImageCardProps {
   /** 상단 라벨 (예: 날짜, 카테고리 등) */

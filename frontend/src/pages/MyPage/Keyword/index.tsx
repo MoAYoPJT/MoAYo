@@ -10,7 +10,7 @@ import {
   Spinner,
 } from '@chakra-ui/react';
 import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
-import keywordImage from '@/assets/imgs/keyword.png';
+import keywordImage from '@/assets/imgs/keyword.webp';
 import {
   getKeywordSubscriptions,
   updateKeywordSubscriptions,

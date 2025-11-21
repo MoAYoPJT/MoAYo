@@ -19,12 +19,12 @@ import {
 } from '@chakra-ui/react';
 import { LuCamera, LuX, LuChevronRight } from 'react-icons/lu';
 import { Info } from 'lucide-react';
-import carrot1 from '@/assets/imgs/carrot/carrot1.png';
-import carrot2 from '@/assets/imgs/carrot/carrot2.png';
-import carrot3 from '@/assets/imgs/carrot/carrot3.png';
-import carrot4 from '@/assets/imgs/carrot/carrot4.png';
-import carrot5 from '@/assets/imgs/carrot/carrot5.png';
-import carrot6 from '@/assets/imgs/carrot/carrot6.png';
+import carrot1 from '@/assets/imgs/carrot/carrot1.webp';
+import carrot2 from '@/assets/imgs/carrot/carrot2.webp';
+import carrot3 from '@/assets/imgs/carrot/carrot3.webp';
+import carrot4 from '@/assets/imgs/carrot/carrot4.webp';
+import carrot5 from '@/assets/imgs/carrot/carrot5.webp';
+import carrot6 from '@/assets/imgs/carrot/carrot6.webp';
 import MyPageSidebar from '@/components/features/mypage/MyPageSidebar';
 import BaseButton from '@/components/common/basebutton/BaseButton';
 import RegionSelector from '@/components/common/region/RegionSelector';

@@ -1,5 +1,5 @@
 import { Box, Text, Avatar } from "@chakra-ui/react";
-import profile_bg from "@/assets/imgs/profile_bg.png";
+import profile_bg from "@/assets/imgs/profile_bg.webp";
 
 interface ProfileCardProps {
   name: string;
