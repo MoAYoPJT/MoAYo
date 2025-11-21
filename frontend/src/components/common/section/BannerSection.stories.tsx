@@ -63,7 +63,7 @@ export const WithImage: Story = {
       </>
     ),
     description: "지자체와 주민센터의 소식을 이곳에서 쉽고 빠르게 만나볼 수 있습니다.",
-    imageSrc: "/banner_speaker.png",
+    imageSrc: "/banner_speaker.webp",
   },
 };
 
@@ -111,7 +111,7 @@ export const Festival: Story = {
       </>
     ),
     description: "우리 동네에서 열리는 다양한 축제와 행사 정보를 한눈에 확인하세요.",
-    imageSrc: "/banner_speaker.png",
+    imageSrc: "/banner_speaker.webp",
   },
 };
 
@@ -128,4 +128,3 @@ export const Notice: Story = {
     description: "주민센터와 지자체의 공지사항을 실시간으로 확인할 수 있습니다.",
   },
 };
-
