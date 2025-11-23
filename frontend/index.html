@@ -36,6 +36,16 @@
     <meta name="twitter:title" content="모아요 - 축제와 공지사항 한눈에" />
     <meta name="twitter:description" content="지역 축제와 공지사항을 한눈에 확인하는 커뮤니티 웹 애플리케이션" />
     <meta name="twitter:image" content="/vite.svg" />
+    
+    <!-- HTTP/2 Resource Hints for Performance Optimization -->
+    <link rel="preconnect" href="https://k13s301.p.ssafy.io" crossorigin />
+    <link rel="dns-prefetch" href="https://k13s301.p.ssafy.io" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" href="/logo.svg" as="image/svg+xml" />
+    
+    <!-- Preload critical CSS and JS (Vite will handle these during build) -->
+    <link rel="preload" href="/src/main.tsx" as="module" />
   </head>
   <body>
     <div id="root"></div>
