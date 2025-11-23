@@ -5,9 +5,69 @@
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>모아요 - 축제와 공지사항 한눈에</title>
+    
+    <!-- PWA 메타 태그 -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#667eea" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="모아요" />
+    
+    <!-- iOS 아이콘 -->
+    <link rel="apple-touch-icon" href="/vite.svg" />
+    
+    <!-- Windows 타일 -->
+    <meta name="msapplication-TileColor" content="#667eea" />
+    <meta name="msapplication-TileImage" content="/vite.svg" />
+    
+    <!-- SEO 최적화 -->
+    <meta name="description" content="지역 축제와 공지사항을 한눈에 확인하는 커뮤니티 웹 애플리케이션" />
+    <meta name="keywords" content="축제, 공지사항, 커뮤니티, 지역, 행사" />
+    <meta name="author" content="Festival Community" />
+    
+    <!-- Open Graph -->
+    <meta property="og:title" content="모아요 - 축제와 공지사항 한눈에" />
+    <meta property="og:description" content="지역 축제와 공지사항을 한눈에 확인하는 커뮤니티 웹 애플리케이션" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/vite.svg" />
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="모아요 - 축제와 공지사항 한눈에" />
+    <meta name="twitter:description" content="지역 축제와 공지사항을 한눈에 확인하는 커뮤니티 웹 애플리케이션" />
+    <meta name="twitter:image" content="/vite.svg" />
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    
+    <!-- Service Worker 등록 -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .then((registration) => {
+              console.log('Service Worker 등록 성공:', registration);
+              
+              // Service Worker 업데이트 체크
+              registration.addEventListener('updatefound', () => {
+                const newWorker = registration.installing;
+                newWorker?.addEventListener('statechange', () => {
+                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    // 새로운 Service Worker가 설치됨
+                    if (confirm('새로운 버전이 있습니다. 페이지를 새로고침하시겠습니까?')) {
+                      newWorker.postMessage({ type: 'SKIP_WAITING' });
+                      window.location.reload();
+                    }
+                  }
+                });
+              });
+            })
+            .catch((error) => {
+              console.log('Service Worker 등록 실패:', error);
+            });
+        });
+      }
+    </script>
   </body>
 </html>
