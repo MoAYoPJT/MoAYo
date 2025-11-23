@@ -1,0 +1,66 @@
+{
+  "name": "Festival Community",
+  "short_name": "FestivalApp",
+  "description": "지역 축제 및 공지사항 커뮤니티 웹 애플리케이션",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#667eea",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/vite.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["community", "entertainment", "social"],
+  "lang": "ko",
+  "scope": "/",
+  "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "메인",
+      "short_name": "메인",
+      "description": "메인 페이지로 이동",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/vite.svg",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "공지사항",
+      "short_name": "공지",
+      "description": "공지사항 페이지로 이동",
+      "url": "/notice",
+      "icons": [
+        {
+          "src": "/vite.svg",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "축제",
+      "short_name": "축제",
+      "description": "축제 페이지로 이동",
+      "url": "/festival",
+      "icons": [
+        {
+          "src": "/vite.svg",
+          "sizes": "96x96"
+        }
+      ]
+    }
+  ]
+}
