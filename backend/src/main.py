@@ -1,12 +1,14 @@
 """
 메인 애플리케이션 파일
 """
+
 import asyncio
 import logging
 
 from fastapi import FastAPI, Depends
 from fastapi.security import HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from dotenv import load_dotenv
@@ -23,7 +25,11 @@ from .gpu.router import router as gpu
 
 from .keyword.router import router as keyword
 from .crawling.router import router as crawling
-from .crawling.scheduler import init_scheduler, start_scheduler, load_schedules_from_json
+from .crawling.scheduler import (
+    init_scheduler,
+    start_scheduler,
+    load_schedules_from_json
+)
 from .crawling import models  # 모델 등록을 위해 import
 from .community.router import router as community
 from .community import models
@@ -46,6 +52,8 @@ app = FastAPI(
         {"url": "https://k13s301.p.ssafy.io", "description": "Production server"},
     ]
 )
+
+
 
 bearer_scheme = HTTPBearer()
 
@@ -71,6 +79,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 async def periodic_cleanup_task():
     """
     주기적으로 만료된 블랙리스트 토큰을 정리하는 백그라운드 작업.
@@ -85,6 +94,7 @@ async def periodic_cleanup_task():
             logger.error(f"백그라운드 정리 작업 중 오류 발생: {e}", exc_info=True)
         # 24시간 대기 (86400초)
         await asyncio.sleep(86400)
+
 
 @app.on_event("startup")
 async def startup():
@@ -109,6 +119,7 @@ async def startup():
     except Exception as e:
         logger.error(f"크롤링 스케줄러 초기화 실패: {e}", exc_info=True)
 
+
 # 라우터 포함
 app.include_router(auth, prefix="/api/auth", tags=["auth"])
 app.include_router(users, prefix="/api/users", tags=["users"])
@@ -120,12 +131,14 @@ app.include_router(keyword, prefix="/api/notifications", tags=["keywords"])
 app.include_router(crawling, prefix="/api/crawling", tags=["crawling"])
 app.include_router(community, prefix="/api/community", tags=["community"])
 
+
 @app.get("/api")
 def read_root():
     """
     루트 엔드포인트
     """
     return {"Hello": "World"}
+
 
 @app.get("/api/test-db")
 async def test_db(db: AsyncSession = Depends(get_db)):
