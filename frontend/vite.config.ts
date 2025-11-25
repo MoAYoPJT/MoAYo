@@ -13,9 +13,21 @@ const dirname =
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
+import viteCompression from 'vite-plugin-compression';
+
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
-  plugins: [react(), tsconfigPaths()],
+  plugins: [
+    react(),
+    tsconfigPaths(),
+    viteCompression({
+      verbose: true,
+      disable: false,
+      threshold: 10240,
+      algorithm: 'gzip',
+      ext: '.gz',
+    })
+  ],
   resolve: {
     // [중요] React 중복 로딩 방지
     dedupe: ['react', 'react-dom'],
@@ -49,10 +61,10 @@ export default defineConfig({
           // 'AsyncMode' 에러나 'Initialization' 에러가 사라집니다.
           if (id.includes('node_modules')) {
             if (
-              id.includes('react') || 
-              id.includes('react-dom') || 
-              id.includes('react-router') || 
-              id.includes('@emotion') || 
+              id.includes('react') ||
+              id.includes('react-dom') ||
+              id.includes('react-router') ||
+              id.includes('@emotion') ||
               id.includes('@chakra-ui') ||
               id.includes('framer-motion') ||
               id.includes('axios') ||
@@ -60,9 +72,9 @@ export default defineConfig({
             ) {
               return 'vendor'; // 핵심 라이브러리는 모두 여기로!
             }
-            
+
             // 그 외 나머지 라이브러리들
-            return 'libs'; 
+            return 'libs';
           }
         },
         // 파일명 패턴 설정
