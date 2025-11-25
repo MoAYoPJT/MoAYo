@@ -29,6 +29,10 @@ services:
             - backend
             - n8n
               # - jenkins
+        ulimits:
+            nofile:
+                soft: 20480
+                hard: 20480
         networks:
             - shared_net
     postgres:
@@ -41,6 +45,7 @@ services:
             - ./postgres/data:/var/lib/postgresql/data
             - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
             - ./postgres:/docker-entrypoint-initdb.d
+        command: postgres -c max_connections=200
               #- ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
               #- ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf
         healthcheck:
