@@ -18,7 +18,12 @@ load_dotenv()
 DATABASE_URL = f"postgresql+asyncpg://{os.getenv('POSTGRES_USER')}:{os.getenv('POSTGRES_PASSWORD')}@{os.getenv('POSTGRES_HOST')}:{os.getenv('POSTGRES_PORT')}/{os.getenv('POSTGRES_NAME')}"
 
 # 비동기 데이터베이스 엔진 생성
-engine = create_async_engine(DATABASE_URL, echo=True)
+engine = create_async_engine(
+    DATABASE_URL,
+    echo=False,
+    pool_size=20,
+    max_overflow=10
+)
 # 비동기 세션 생성
 async_session = sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
 
