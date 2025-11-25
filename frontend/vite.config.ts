@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tsconfigPaths from "vite-tsconfig-paths";
+import viteCompression from 'vite-plugin-compression';
 
 // https://vite.dev/config/
 import path from "node:path";
@@ -12,8 +13,6 @@ const dirname =
   typeof __dirname !== "undefined"
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
-
-import viteCompression from 'vite-plugin-compression';
 
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
@@ -85,7 +84,7 @@ export default defineConfig({
       treeshake: 'recommended', // 트리쉐이킹 활성화
     },
     target: 'es2020',
-    sourcemap: true, // 디버깅을 위해 true 추천 (배포 시 꺼도 됨)
+    sourcemap: false, // 디버깅을 위해 true 추천 (배포 시 꺼도 됨)
     chunkSizeWarningLimit: 2000 // 청크 크기 경고 한도 늘림 (vendor가 커지므로)
   },
   test: {
