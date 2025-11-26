@@ -10,6 +10,7 @@ export default function Footer() {
       py={{ base: 8, md: 10 }}
       px="pageX"
       mt="auto"
+      minH={{base : "300px", md : "200px"}}
     >
       <VStack gap={{ base: 6, md: 8 }} align="stretch">
         {/* 팀 정보 */}
