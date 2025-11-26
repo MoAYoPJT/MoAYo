@@ -113,12 +113,16 @@ const NavBar = () => {
                 src="/logo.svg"
                 alt="모아요 로고"
                 h={{ base: '32px', md: '40px' }}
+                htmlWidth="200"
+                htmlHeight="50"
+                w="100%"
                 objectFit="contain"
               />
               <Text
                 fontSize={{ base: 'lg', md: 'xl' }}
                 fontWeight="bold"
                 color="gray.800"
+                whiteSpace="nowrap"
               >
                 모아요
               </Text>
